@@ -82,7 +82,8 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 - **Color, filament and plate** - per object, and typed once for the whole selection (the box is
   empty while the selected parts differ); a picked assembly's plate takes its hidden and locked
   parts along. 3MF carries color and filament; the plate is the project's own - **Export** can
-  write a file for each.
+  write a file for each. The filament is picked from a list of 16; **...** beside it gives each a
+  color and a name, kept with the project.
 
 ### Align
 
@@ -200,7 +201,7 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 
 - Axis views, **Orthographic** (no perspective; every part's edges drawn dark, so a plan from the
   top reads), **Wireframe**, **X-ray** (X), **Outline**, **Overhangs** (faces that will need
-  support), **Grid**. The window comes back where it was, maximised if it was. A selected part of more than 200,000 triangles has no outline - tracing it
+  support), **Filament color** (every part in its filament's color), **Grid**. The window comes back where it was, maximised if it was. A selected part of more than 200,000 triangles has no outline - tracing it
   would cost more than it is worth - so its color deepens instead.
 - **Scene** - the grid, and in Advanced mode the **light**: presets, your own among them, a slider
   for each lamp, and the key light placed on a sun disc or with **Alt**+right-drag, following the
