@@ -1408,7 +1408,7 @@ public partial class MainWindow : Window
 
         // A tool's panel leaves the viewport live for looking round its preview, not for picking:
         // a click that changed the selection would change what the tool is working on.
-        if (viewModel.HasOpenPanel) return;
+        if (viewModel.PanelHoldsScene) return;
 
         // Sketching: a click places a point on the plate and nothing else. The press is kept from
         // the camera, so clicks do not turn the view; right-drag and the wheel still pan and zoom.

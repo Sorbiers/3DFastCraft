@@ -912,7 +912,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var before = turnsOnEntering;
         turnsOnEntering = null;
-        if (before is null || panelHandles || HasOpenPanel || IsBusy) return null;
+        if (before is null || panelHandles || PanelHoldsScene || IsBusy) return null;
 
         var turned = Scene.Objects.Where(o =>
             before.TryGetValue(o, out var was) && o.Rotation != was && o.Rotation != Vector3.Zero && !o.IsLocked).ToList();
@@ -2153,7 +2153,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// underneath and leaving it to the pointer to decide which was meant.
     /// </summary>
     public bool IsToolRunning => isSplitMode || isEngraveMode || isEmbossMode || isWallMountMode || isLayMode || isExtrudeMode || isConnectMode || isSketchMode || isPivotMode
-                                 || isAlignFaceMode || isCentreFaceMode || isSurfaceInfoMode || openPanel is not null;
+                                 || isAlignFaceMode || isCentreFaceMode || isSurfaceInfoMode || PanelHoldsScene;
 
     /// <summary>
     /// Whether a tool has the object in hand, counting the two that do not take the handles
@@ -2185,6 +2185,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public bool HasOpenPanel => openPanel is not null;
 
+    /// <summary>A tool's panel is open and the scene stands down for it - any panel but the Library.</summary>
+    public bool PanelHoldsScene => openPanel is { HoldsScene: true };
+
     /// <summary>The object's properties give way to a tool's panel, which needs the room.</summary>
     public bool PropertiesVisible => openPanel is null;
 
@@ -2199,6 +2202,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(OpenPanel));
         Raise(nameof(HasOpenPanel));
         Raise(nameof(PropertiesVisible));
+        Raise(nameof(PanelHoldsScene));
         Raise(nameof(IsToolRunning));
         RaiseToolInHand();
         Raise(nameof(ShowManipulatorBar));
@@ -2206,6 +2210,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void RaiseToolInHand()
     {
+        // A tool taken up while the Library is open puts it away: the side panel is the tool's.
+        if (openPanel is { HoldsScene: false } library && IsToolInHand) library.Close();
+
         Raise(nameof(IsToolInHand));
         Raise(nameof(NothingInHand));
     }

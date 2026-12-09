@@ -51,6 +51,14 @@ public class ToolPanel : UserControl
     /// </summary>
     public bool IsBeta { get; set; }
 
+    /// <summary>
+    /// Whether the scene stands down while the panel is open: true for a tool with a preview, which
+    /// a change behind it would pull from under. False for a panel that only lists things - the
+    /// Library - which is shown with <c>Host</c> and left open, not waited on with ShowDialog, so
+    /// the plate stays workable beside it.
+    /// </summary>
+    public bool HoldsScene { get; set; } = true;
+
     /// <summary>Setting it closes the panel, as it closes a dialog.</summary>
     public bool? DialogResult
     {

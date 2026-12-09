@@ -53,6 +53,24 @@ public sealed class LibraryView : UserControl
         close.SetResourceReference(StyleProperty, "PanelButton");
         close.Click += (_, _) => Closed?.Invoke();
 
+        // Close again at the top: the one under the catalogue is a long scroll away.
+        var closeTop = new Button { Content = "Close", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        closeTop.SetResourceReference(StyleProperty, "PanelButton");
+        AutomationProperties.SetAutomationId(closeTop, "LibraryCloseTop");
+        closeTop.Click += (_, _) => Closed?.Invoke();
+
+        var topRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(closeTop, Dock.Right);
+        topRow.Children.Add(closeTop);
+        topRow.Children.Add(new TextBlock
+        {
+            Text = "Select a tool to set its sizes, or Close to go back to the scene.",
+            TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brush(0xFF3A4550),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
         var searchRow = new DockPanel();
         var label = new TextBlock { Text = "Search", Width = 52, VerticalAlignment = VerticalAlignment.Center };
         label.SetResourceReference(StyleProperty, "FieldLabel");
@@ -61,6 +79,7 @@ public sealed class LibraryView : UserControl
         searchRow.Children.Add(search);
 
         var panel = new StackPanel();
+        panel.Children.Add(topRow);
         panel.Children.Add(new TextBlock
         {
             Text = "Parts made to your numbers. Pick one to set its sizes, with the preview on the plate.",

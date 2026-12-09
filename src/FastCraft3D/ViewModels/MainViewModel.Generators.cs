@@ -64,23 +64,28 @@ public sealed partial class MainViewModel
 
     private Printer CurrentPrinter => printer ??= PrinterProfile.Load();
 
+    /// <summary>
+    /// Shows the catalogue and leaves it open rather than waiting on it: it only lists things, so
+    /// the plate stays workable beside it. It held the scene as a tool's panel does, for no reason
+    /// but that it was shown the way they are. Any tool taken up puts it away.
+    /// </summary>
     private void OpenLibrary()
     {
-        var view = new LibraryView(GeneratorRegistry.All.Where(g => g.Listed).ToList(), LibraryMemory.Shared, LibraryPictures.Shared);
-        var panel = new ToolPanel { Title = "Library", IsBeta = true, Content = view };
+        if (openPanel is { HoldsScene: false }) return;
 
-        Generator? chosen = null;
+        var view = new LibraryView(GeneratorRegistry.All.Where(g => g.Listed).ToList(), LibraryMemory.Shared, LibraryPictures.Shared);
+        var panel = new ToolPanel { Title = "Library", IsBeta = true, HoldsScene = false, Content = view };
+
+        panel.Closed += (_, _) => { if (openPanel == panel) ShowPanel(null); };
+        view.Closed += panel.Close;
         view.Chosen += generator =>
         {
-            chosen = generator;
-            panel.DialogResult = true;
+            panel.Close();
+            // Through the command, so the repeat key opens this generator again rather than the catalogue.
+            InsertGeneratedCommand.Execute(generator);
         };
-        view.Closed += () => panel.DialogResult = false;
 
-        panel.ShowDialog();
-
-        // Through the command, so the repeat key opens this generator again rather than the catalogue.
-        if (chosen is not null) InsertGeneratedCommand.Execute(chosen);
+        ShowPanel(panel);
     }
 
     /// <summary>
