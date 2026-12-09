@@ -39,7 +39,7 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 - **Library** (Ctrl+L) - parts made to your numbers, previewed as you type, remade later with
   **Edit settings**: boxes and Gridfinity, organizers, hinges, clips, threads, washers, knobs,
   gears and mechanisms, stairs, windows, doors, roofs with dormers, lithophanes and lamps,
-  calibration prints.
+  calibration prints. The plate stays workable while the Library is open.
   - **Working model** - any mechanism as a set to print and turn by hand: base, D-shafts,
     crank or handwheel, guides that print without supports. **Turn it** plays the motion first
     and stops at a jam.
