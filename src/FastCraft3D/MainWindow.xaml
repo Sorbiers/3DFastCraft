@@ -872,6 +872,10 @@
                                   IsChecked="{Binding ShowOverhangs, Mode=TwoWay}" MinWidth="76"
                                   AutomationProperties.Name="Overhangs"
                                   ToolTip="Mark faces steeper than the overhang angle - what the slicer will support. Faces flat on the plate are skipped. The angle and color are set in the side panel." />
+                    <ToggleButton Style="{StaticResource ToolToggle}" Content="Filament color" Tag="{StaticResource IconColour}"
+                                  IsChecked="{Binding ShowFilamentColours}" MinWidth="86"
+                                  AutomationProperties.AutomationId="FilamentColours"
+                                  ToolTip="Draw every part in the color of the filament that prints it. The colors are set with the ... button beside Filament." />
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Scene" Tag="{StaticResource IconGrid}"
                                   IsChecked="{Binding IsGridPanelOpen, Mode=TwoWay}"
                                   AutomationProperties.Name="Scene"
@@ -2731,9 +2735,26 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <TextBlock Text="Filament" Style="{StaticResource FieldLabel}" Width="62"
                                                ToolTip="Which filament prints the selection on a multi-material printer (an AMS slot, an MMU tool). Saved with the project, a 3MF slicers read; STL and OBJ can't carry it." />
-                                    <TextBox AutomationProperties.AutomationId="ObjectFilament" Width="48"
-                                             Style="{StaticResource NumberBox}" Tag="number"
-                                             Text="{Binding ObjectFilament, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" />
+                                    <!-- Empty when the selected parts are on different ones. -->
+                                    <ComboBox AutomationProperties.AutomationId="ObjectFilament" MinWidth="70" MaxWidth="230"
+                                              ItemsSource="{Binding FilamentChoices}" SelectedValuePath="Number"
+                                              SelectedValue="{Binding ObjectFilament, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="12" Height="12" BorderBrush="#FF9AA0A8" BorderThickness="1"
+                                                            Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
+                                                            VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <TextBlock Text="{Binding Number}" MinWidth="16" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Name}" Foreground="#FF6A7078" MaxWidth="170"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button Content="..." Command="{Binding EditFilamentsCommand}" Width="26" Margin="4,0,0,0"
+                                            AutomationProperties.AutomationId="EditFilaments"
+                                            ToolTip="The color and name of each filament, kept with the project" />
                                     <TextBlock Text="{Binding FilamentHint}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="6,0,0,0" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">

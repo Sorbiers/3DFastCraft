@@ -227,12 +227,9 @@ public sealed partial class MainViewModel
             a.AllLocked = members.All(o => o.IsLocked);
         }
 
+        RefreshTints();
         foreach (var o in Scene.Objects)
-        {
-            Vector3? tint = o.Assembly is { IsSelected: true, Colour: { } colour } ? colour : null;
-            if (o.Tint != tint) o.Tint = tint;
             o.InPickedAssembly = o.IsSelected && o.Assembly is { IsSelected: true };
-        }
 
         Raise(nameof(SelectedAssembly));
         Raise(nameof(AssemblyName));

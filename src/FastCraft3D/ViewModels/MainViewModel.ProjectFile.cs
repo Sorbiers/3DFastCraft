@@ -234,6 +234,7 @@ public partial class MainViewModel
         {
             ModelScale = 1f;
             projectNotes = "";
+            SetFilaments(null);
         }
 
         Scene.Objects.Clear();

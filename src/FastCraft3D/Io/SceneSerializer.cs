@@ -21,7 +21,9 @@ public readonly record struct SceneVersion(string Label, DateTime SavedUtc, int 
 /// <param name="Unit">What the boxes read in - "mm", "in" and so on.</param>
 /// <param name="ModelScale">87 for a model drawn at 1:87.</param>
 /// <param name="Notes">What the Project page's notes say, or null for none.</param>
-public readonly record struct ProjectSettings(float PlateWidth, float PlateDepth, float PlateHeight, string Unit, float ModelScale, string? Notes = null);
+/// <param name="Filaments">The colour and name of each filament, from the first, or null while none is set.</param>
+public readonly record struct ProjectSettings(float PlateWidth, float PlateDepth, float PlateHeight, string Unit, float ModelScale,
+    string? Notes = null, IReadOnlyList<FilamentSlot>? Filaments = null);
 
 /// <summary>
 /// The project format: a 3MF with the project inside it, beside the model.
@@ -184,7 +186,8 @@ public static class SceneSerializer
         float? width = dto.PlateWidth ?? dto.PlateSize;
         float? depth = dto.PlateDepth ?? dto.PlateSize;
         return width is { } w && depth is { } d && dto.Unit is { } unit && dto.ModelScale is { } scale
-            ? new ProjectSettings(w, d, dto.PlateHeight ?? Scene.PrintHeight, unit, scale, dto.Notes)
+            ? new ProjectSettings(w, d, dto.PlateHeight ?? Scene.PrintHeight, unit, scale, dto.Notes,
+                dto.Filaments?.Select(f => new FilamentSlot(f.Colour is { Length: 3 } c ? ToVector(c) : Vector3.One, f.Name ?? "")).ToList())
             : null;
     }
 
@@ -253,6 +256,11 @@ public static class SceneSerializer
         dto.Unit = s.Unit;
         dto.ModelScale = s.ModelScale;
         dto.Notes = string.IsNullOrWhiteSpace(s.Notes) ? null : s.Notes;
+        dto.Filaments = s.Filaments?.Select(f => new FilamentDto
+        {
+            Colour = ToArray(f.Colour),
+            Name = string.IsNullOrEmpty(f.Name) ? null : f.Name
+        }).ToList();
     }
 
     /// <summary>The id of the .3dfp a project is kept with, or null for one kept without, or no project at all.</summary>
@@ -600,6 +608,9 @@ public static class SceneSerializer
         public float? ModelScale { get; set; }
         public string? Notes { get; set; }
 
+        /// <summary>The colour and name of each filament, from the first. Null while every one is blank.</summary>
+        public List<FilamentDto>? Filaments { get; set; }
+
         /// <summary>The id of the .3dfp kept beside the file. Dropped, like all of this, by a slicer that saves over it.</summary>
         public string? ProjectFile { get; set; }
     }
@@ -613,6 +624,12 @@ public static class SceneSerializer
 
         /// <summary>A PNG, as base64 in the JSON. Added without a format bump: a version without one still reads.</summary>
         public byte[]? Thumbnail { get; set; }
+    }
+
+    private sealed class FilamentDto
+    {
+        public float[]? Colour { get; set; }
+        public string? Name { get; set; }
     }
 
     private sealed class AssemblyDto

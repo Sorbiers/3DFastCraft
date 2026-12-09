@@ -248,7 +248,7 @@ public sealed class SceneObject : INotifyPropertyChanged
 
     /// <summary>
     /// A colour to draw this in for now instead of its own: its assembly's, while the assembly is
-    /// selected. Never saved and never copied - the colour the part really is stays in
+    /// selected, or its filament's, while the view shows filaments. Never saved and never copied - the colour the part really is stays in
     /// <see cref="Colour"/>, so saving or undoing in the middle of it cannot keep the stand-in.
     /// </summary>
     public Vector3? Tint

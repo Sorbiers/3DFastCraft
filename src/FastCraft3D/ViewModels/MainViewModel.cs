@@ -5729,7 +5729,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     /// <summary>The bed, the unit and the scale, as the project file and the local settings keep them.</summary>
     public ProjectSettings ViewSettings => new(plateWidth, plateDepth, plateHeight, unit.Label, modelScale,
-        projectNotes.Length > 0 ? projectNotes : null);
+        projectNotes.Length > 0 ? projectNotes : null, KeptFilaments);
 
     /// <summary>Raised when the bed, the unit or the scale changes, for the window to remember it.</summary>
     public event Action? SettingsChanged;
@@ -5743,6 +5743,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         ModelScale = settings.ModelScale;
         projectNotes = settings.Notes ?? "";
         Raise(nameof(ProjectNotes));
+        SetFilaments(settings.Filaments);
     }
 
     /// <summary>The bed and unit last used; the scale belongs to a project and is not carried over.</summary>
@@ -5901,6 +5902,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 Undo.Execute(command);
             }
 
+            RefreshTints();
             RaisePrintFields();
             Status = wanted == 1
                 ? "Prints in the first filament"
@@ -5946,7 +5948,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// <summary>Whether an assembly is picked by its name, which puts a Plate box at the top of the panel.</summary>
     public bool HasPickedAssemblies => Scene.Assemblies.Any(a => a.IsSelected);
 
-    public string FilamentHint => $"of {SceneObject.MostFilaments}" + ForSelection(ObjectFilament);
+    public string FilamentHint => ForSelection(ObjectFilament).TrimStart(' ', '-');
 
     public string PlateHint => ForSelection(ObjectPlate).TrimStart(' ', '-');
 
@@ -10972,6 +10974,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         inventedName = null; // a new project, so a new name for it
         ModelScale = 1f; // the scale was the last project's, not this one's
         projectNotes = ""; // and so were the notes
+        SetFilaments(null); // and the filaments
         IsDirty = false;
         RefreshSelection();
         BeginNewProject();
@@ -11028,6 +11031,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             {
                 ModelScale = 1f;
                 projectNotes = "";
+                SetFilaments(null);
             }
             Scene.Objects.Clear();
             foreach (var o in loaded) Scene.Objects.Add(o);
@@ -11063,6 +11067,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         projectFileId = null;
         versionsSource = null;
         projectNotes = "";
+        SetFilaments(null);
         ImportFiles([path]);
         Undo.Clear();
         openedFrom = path;

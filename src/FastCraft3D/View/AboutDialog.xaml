@@ -32,6 +32,11 @@
             <Hyperlink NavigateUri="https://github.com/Sorbiers/3DFastCraft"
                        RequestNavigate="OnNavigate">github.com/Sorbiers/3DFastCraft</Hyperlink>
         </TextBlock>
+        <TextBlock Margin="0,6,0,0" Foreground="#FF33383F">
+            <Run Text="Support the project: " />
+            <Hyperlink NavigateUri="https://ko-fi.com/sorbiers" RequestNavigate="OnNavigate"
+                       AutomationProperties.AutomationId="AboutDonate">ko-fi.com/sorbiers</Hyperlink>
+        </TextBlock>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CopyButton" Content="Copy details" Click="OnCopy" MinWidth="96" Padding="10,6" Margin="0,0,8,0"
