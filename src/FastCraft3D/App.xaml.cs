@@ -30,12 +30,53 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         DispatcherUnhandledException += OnUnhandled;
+
+        // Before anything is read or written: the window would otherwise put back the settings,
+        // the recent list and the file association on its way up and down.
+        if (Uninstall.Asked(e.Args))
+        {
+            bool done = RunUninstall(quiet: Uninstall.Quiet(e.Args));
+            // Not Shutdown(): the window named in StartupUri is still made after OnStartup returns,
+            // and StartupUri refuses null. Exiting here is the one way to be sure it never is.
+            Environment.Exit(done ? 0 : 1);
+        }
+
         Opening = IncomingFiles.Wanted(e.Args);
 
         // Off the UI thread: telling Explorer an association changed can take a moment.
         Task.Run(ShellRegistration.RegisterProjectFile);
 
         base.OnStartup(e);
+    }
+
+    /// <summary>
+    /// Asks first, because the recovery copies are unsaved work and go with everything else.
+    /// With --yes it neither asks nor reports: a script cannot click OK, so it learns how it went
+    /// from the exit code - 0 when everything went, 1 when something was left.
+    /// </summary>
+    private static bool RunUninstall(bool quiet)
+    {
+        if (quiet) return Uninstall.Run().Count == 0;
+
+        string question =
+            "Remove everything 3DFastCraft keeps on this computer?" + Environment.NewLine + Environment.NewLine +
+            "Settings, recent and pinned files, window position, saved recipes, Library pictures, " +
+            "recovery copies of unsaved work, and the .3dfp file association." + Environment.NewLine + Environment.NewLine +
+            "Your projects and models are not touched. Delete 3DFastCraft.exe afterwards to finish.";
+        if (MessageBox.Show(question, "Uninstall 3DFastCraft", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes) return true;
+
+        var failed = Uninstall.Run();
+        if (failed.Count == 0)
+        {
+            MessageBox.Show("Done. You can delete 3DFastCraft.exe now.", "Uninstall 3DFastCraft",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return true;
+        }
+        MessageBox.Show("Some of it could not be removed - is 3DFastCraft still open?" + Environment.NewLine +
+                        Environment.NewLine + string.Join(Environment.NewLine, failed),
+            "Uninstall 3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
     }
 
     /// <summary>

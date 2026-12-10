@@ -59,6 +59,48 @@ public static class ShellRegistration
         }
     }
 
+    /// <summary>
+    /// Takes back what <see cref="RegisterProjectFile"/> wrote. The extension's own key is left
+    /// when something else has claimed it since; only this app's entries go. False when the
+    /// registry would not let go.
+    /// </summary>
+    public static bool UnregisterProjectFile()
+    {
+        try
+        {
+            using var classes = Registry.CurrentUser.OpenSubKey(@"Software\Classes", writable: true);
+            if (classes is null) return true;
+            string extension = ProjectFile.Extension;
+
+            using (var key = classes.OpenSubKey(extension, writable: true))
+            {
+                if (key?.GetValue(null) as string == ProgId) key.DeleteValue("", throwOnMissingValue: false);
+            }
+            using (var key = classes.OpenSubKey(extension + @"\OpenWithProgids", writable: true))
+            {
+                key?.DeleteValue(ProgId, throwOnMissingValue: false);
+            }
+            classes.DeleteSubKeyTree(extension + @"\ShellEx", throwOnMissingSubKey: false);
+            using (var key = classes.OpenSubKey(extension))
+            {
+                bool empty = key is not null && key.ValueCount == 0 && key.GetSubKeyNames().All(name =>
+                {
+                    using var sub = key.OpenSubKey(name);
+                    return sub is not null && sub.ValueCount == 0 && sub.SubKeyCount == 0;
+                });
+                if (empty) classes.DeleteSubKeyTree(extension, throwOnMissingSubKey: false);
+            }
+            classes.DeleteSubKeyTree(ProgId, throwOnMissingSubKey: false);
+
+            SHChangeNotify(AssociationChanged, IdList, IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static bool Set(RegistryKey classes, string path, string? name, string value)
     {
         using var key = classes.CreateSubKey(path);

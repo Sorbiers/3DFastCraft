@@ -9,7 +9,8 @@ namespace FastCraft3D.View;
 /// <param name="WallMm">How thick to leave the wall.</param>
 /// <param name="Resolution">Voxels along the model's longest side.</param>
 /// <param name="Open">A side to leave open, so the cavity reaches daylight.</param>
-public readonly record struct HollowSettings(float WallMm, int Resolution, OpenSide Open);
+/// <param name="Method">How the shell is made.</param>
+public readonly record struct HollowSettings(float WallMm, int Resolution, OpenSide Open, HollowMethod Method);
 
 /// <summary>
 /// Asks how thick a wall to leave.
@@ -49,6 +50,7 @@ public partial class HollowDialog : ToolPanel
 
     private float Wall => (float)WallSlider.Value;
     private int Resolution => (int)Math.Round(DetailSlider.Value);
+    private HollowMethod Method => (HollowMethod)Math.Max(MethodBox.SelectedIndex, 0);
 
     private static float Longest(SceneObject o)
     {
@@ -68,6 +70,11 @@ public partial class HollowDialog : ToolPanel
 
         float voxel = longestSideMm > 0 ? longestSideMm / Resolution : 0;
 
+        // Shrink has no grid, so the detail means nothing to it.
+        bool gridded = Method != HollowMethod.Shrink;
+        DetailSlider.IsEnabled = gridded;
+        DetailLabel.Opacity = DetailText.Opacity = gridded ? 1 : 0.45;
+
         DetailText.Text = voxel > 0 ? $"{Resolution} voxels, {voxel:0.###} mm each" : $"{Resolution}";
 
         // A wall the part has no room for, and a wall the grid cannot measure, are the two ways
@@ -76,13 +83,20 @@ public partial class HollowDialog : ToolPanel
             Wall * 2 >= thinnestMm
                 ? $"A {Wall:0.#} mm wall on both sides leaves nothing in a part {thinnestMm:0.#} mm "
                   + "thick - it will come back solid."
-                : voxel > 0 && Wall < voxel * 2
+                : gridded && voxel > 0 && Wall < voxel * 2
                     ? $"A {Wall:0.#} mm wall is thinner than two voxels at this detail, so it will "
                       + "come out uneven. Raise the detail or thicken the wall."
                     : Wall < 1f
                         ? $"{Wall:0.#} mm is a thin wall - fine on resin, fragile on FDM."
-                        : $"About {VoxelRebuild.EstimateTriangles(surfaceAreaMm2, voxel) * 2:N0} "
-                          + "triangles - the outside and the cavity both.";
+                        : Method switch
+                        {
+                            HollowMethod.Shrink => "Shrink is exact on both surfaces, but a feature thinner than "
+                                                   + "two walls folds the offset - such a part is left as it was.",
+                            HollowMethod.KeepOutside => $"The outside stays as it is; the cavity adds about "
+                                                        + $"{VoxelRebuild.EstimateTriangles(surfaceAreaMm2, voxel):N0} triangles.",
+                            _ => $"About {VoxelRebuild.EstimateTriangles(surfaceAreaMm2, voxel) * 2:N0} "
+                                 + "triangles - the outside and the cavity both."
+                        };
 
         WarningText.Text = warning + Environment.NewLine + Environment.NewLine
                            + "The cavity is sealed. A resin print needs a drain hole, which a "
@@ -95,6 +109,8 @@ public partial class HollowDialog : ToolPanel
 
     private void OnWallDragged(object sender, RoutedPropertyChangedEventArgs<double> e) => Describe();
 
+    private void OnMethodChanged(object sender, SelectionChangedEventArgs e) => Describe();
+
     private void OnWallTyped(object sender, TextChangedEventArgs e)
     {
         if (updating) return;
@@ -105,7 +121,7 @@ public partial class HollowDialog : ToolPanel
 
     private void OnAccept(object sender, RoutedEventArgs e)
     {
-        Result = new HollowSettings(Wall, Resolution, (OpenSide)Math.Max(OpenBox.SelectedIndex, 0));
+        Result = new HollowSettings(Wall, Resolution, (OpenSide)Math.Max(OpenBox.SelectedIndex, 0), Method);
         DialogResult = true;
     }
 }

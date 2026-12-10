@@ -9685,7 +9685,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             // millimetres, so a wall on a stretched object would otherwise come out stretched.
             var meshes = selection.Select(o => o.ToWorldMesh()).ToList();
             var shells = await Task.Run(() => meshes
-                .Select(m => MeshHollow.Hollow(m, settings.WallMm, settings.Resolution, settings.Open, token, Progress))
+                .Select(m => MeshHollow.Hollow(m, settings.WallMm, settings.Resolution, settings.Open, token, Progress, settings.Method))
                 .ToList());
 
             var produced = new List<SceneObject>();
@@ -9707,6 +9707,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             if (produced.Count == 0)
             {
+                if (shells.Select(s => s.Note).FirstOrDefault(n => n is not null) is { } why)
+                {
+                    Status = $"Not hollowed: {why}";
+                    return;
+                }
+
                 Status = $"Nothing to hollow - a {settings.WallMm:0.##} mm wall leaves no room in "
                          + (selection.Count == 1 ? "this part" : "any of these parts");
                 return;
@@ -9717,7 +9723,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             RefreshSelection();
 
             double saved = shells.Sum(s => s.VolumeSavedCm3);
-            Status = untouched == 0
+            // A method that could not do what was asked says why, rather than the status claiming
+            // the part simply had no room.
+            string? note = shells.Select(s => s.Note).FirstOrDefault(n => n is not null);
+            Status = note is not null
+                ? $"Hollowed {produced.Count}, left {untouched}: {note}"
+                : untouched == 0
                 ? $"Hollowed {produced.Count} object(s) to a {settings.WallMm:0.##} mm wall - {saved:0.#} cm3 saved"
                 : $"Hollowed {produced.Count}; {untouched} had no room for a {settings.WallMm:0.##} mm wall";
         }

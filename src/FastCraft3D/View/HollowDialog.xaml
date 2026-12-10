@@ -7,6 +7,19 @@
     <StackPanel>
         <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
 
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Method" Style="{DynamicResource FieldLabel}" Width="62" />
+            <ComboBox x:Name="MethodBox" Width="150" SelectedIndex="0" SelectionChanged="OnMethodChanged"
+                      AutomationProperties.AutomationId="HollowMethod">
+                <ComboBoxItem Content="Keep outside"
+                              ToolTip="The outside stays exactly as it was; only the cavity is cut from a grid. Works on any shape." />
+                <ComboBoxItem Content="Shrink"
+                              ToolTip="Every face moved in by the wall and subtracted: both surfaces exact. Refused where a feature is thinner than two walls." />
+                <ComboBoxItem Content="Grid"
+                              ToolTip="Both surfaces rebuilt from the grid: always closed, but flat faces and texture come back resampled." />
+            </ComboBox>
+        </StackPanel>
+
         <StackPanel Orientation="Horizontal">
             <TextBlock Text="Wall" Style="{DynamicResource FieldLabel}" Width="62" />
             <TextBox x:Name="WallBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
@@ -17,7 +30,7 @@
                 IsSnapToTickEnabled="True" ValueChanged="OnWallDragged" Margin="0,4,0,8" />
 
         <DockPanel>
-            <TextBlock Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
+            <TextBlock x:Name="DetailLabel" Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="Voxels along the model's longest side. The wall is measured on this grid." />
             <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="#FF33383F" TextWrapping="Wrap" />
         </DockPanel>

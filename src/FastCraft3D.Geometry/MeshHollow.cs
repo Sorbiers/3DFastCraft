@@ -5,7 +5,28 @@ namespace FastCraft3D.Geometry;
 /// <param name="Mesh">The hollowed mesh: an outer surface and an inner one facing into the cavity.</param>
 /// <param name="WallMm">The wall thickness actually achieved, which the grid may round.</param>
 /// <param name="VolumeSavedCm3">How much material the cavity removes.</param>
-public readonly record struct HollowResult(Mesh Mesh, float WallMm, double VolumeSavedCm3);
+/// <param name="Note">Why the part came back untouched, or which method was used instead; null when all went as asked.</param>
+public readonly record struct HollowResult(Mesh Mesh, float WallMm, double VolumeSavedCm3, string? Note = null);
+
+/// <summary>How the shell is made.</summary>
+public enum HollowMethod
+{
+    /// <summary>
+    /// The cavity is found on the grid and subtracted from the original, so the outside is the
+    /// model as it was - flat faces flat, edges sharp, texture intact - and only the inside,
+    /// which nobody sees, is grid-made. What PrusaSlicer, Meshmixer and PreForm do too.
+    /// </summary>
+    KeepOutside,
+
+    /// <summary>
+    /// The model offset inward by a wall - every face moved in along its normal - and subtracted.
+    /// Both surfaces exact, but a feature thinner than two walls folds the offset, and is refused.
+    /// </summary>
+    Shrink,
+
+    /// <summary>Both surfaces rebuilt from the grid: works on anything, but the outside is resampled too.</summary>
+    Voxel
+}
 
 /// <summary>
 /// Turns a solid into a shell of a given wall thickness.
@@ -19,6 +40,13 @@ public readonly record struct HollowResult(Mesh Mesh, float WallMm, double Volum
 /// so hollowing is: measure how deep inside the material each point sits, and keep only the
 /// points within one wall thickness of the surface. What is left is the shell, and the surface
 /// around it - outer and inner both - comes out of the same extraction, correctly facing.
+///
+/// That rebuilt the outside as well, though: a flat face came back faintly wavy, edges rounded and
+/// a brick texture blurred, because every surface was resampled at the grid's spacing. So by
+/// default only the cavity is taken from the grid and subtracted from the model as it was - the
+/// way PrusaSlicer, Meshmixer and PreForm hollow - and the all-grid shell stays as the fallback
+/// for when the boolean will not take it. An inward offset subtracted is offered too: exact on both
+/// surfaces, where the shape is simple enough for an offset not to fold.
 ///
 /// The cavity is sealed. A resin print needs a drain hole cut in it afterwards, which a cylinder
 /// and Subtract will do.
@@ -58,11 +86,13 @@ public static class MeshHollow
     public static HollowResult Hollow(
         Mesh mesh, float wallMm, int resolution = VoxelRebuild.DefaultResolution,
         OpenSide open = OpenSide.None, CancellationToken token = default,
-        IProgress<WorkProgress>? progress = null)
+        IProgress<WorkProgress>? progress = null, HollowMethod method = HollowMethod.Voxel)
     {
         token.ThrowIfCancellationRequested();
 
         wallMm = Math.Max(wallMm, MinimumWallMm);
+
+        if (method == HollowMethod.Shrink) return Shrunk(mesh, wallMm, open, token);
 
         var grid = VoxelRebuild.Sample(mesh, resolution, token, progress);
         if (grid.Inside.Length == 0) return new HollowResult(mesh, wallMm, 0);
@@ -79,6 +109,17 @@ public static class MeshHollow
         // The shell is what lies within one wall of the surface. Everything deeper becomes the
         // cavity, and the extraction finds both faces of the wall in one pass.
         float wallInVoxels = wallMm / grid.Voxel;
+
+        string? note = null;
+        if (method == HollowMethod.KeepOutside)
+        {
+            if (KeptOutside(mesh, grid, depth, wallInVoxels, wallMm, outward, token) is { } kept) return kept;
+
+            // The boolean would not take it, or gave back something torn. The grid shell is
+            // always closed, so the part is still hollowed - only with its outside resampled.
+            note = "the outside could not be kept, so the whole surface was rebuilt on the grid";
+        }
+
         var shell = new bool[grid.Inside.Length];
         int hollowed = 0, opened = 0;
 
@@ -115,18 +156,145 @@ public static class MeshHollow
         var surface = VoxelRebuild.SurfaceNets(shell, grid.Origin, grid.Voxel, grid.Nx, grid.Ny, grid.Nz);
         double removed = (hollowed + opened) * Math.Pow(grid.Voxel, 3) / 1000.0;
 
-        return new HollowResult(MeshSmoothing.Smooth(surface, passes: 2), wallMm, removed);
+        return new HollowResult(MeshSmoothing.Smooth(surface, passes: 2), wallMm, removed, note);
     }
 
     /// <summary>
-    /// How far inside the material each point sits, in voxels.
+    /// The original with the grid's cavity taken out of it; null when the boolean fails or tears.
     ///
-    /// A chamfer transform: two sweeps over the grid, one forward and one back, each taking the
-    /// best distance any already-visited neighbour can offer plus the step to it. Weights of
-    /// 3, 4 and 5 for face, edge and corner neighbours approximate true distance to within a few
-    /// per cent, which is far closer than counting steps along the axes - that would leave the
-    /// wall half again as thick across a diagonal as along one.
+    /// The cavity is everything deeper than a wall, so it never touches the outside and the
+    /// subtraction leaves every outer face as it was. With a side open, the cavity is carried
+    /// straight out through that side to past the model, the way a drill would go, so the walls
+    /// round the opening keep their full height and their exact outer faces.
     /// </summary>
+    private static HollowResult? KeptOutside(
+        Mesh mesh, VoxelRebuild.Grid grid, float[] depth, float wallInVoxels, float wallMm,
+        Vector3 outward, CancellationToken token)
+    {
+        var cavity = new bool[grid.Inside.Length];
+        int deep = 0;
+        for (int i = 0; i < cavity.Length; i++)
+        {
+            if (!grid.Inside[i] || depth[i] <= wallInVoxels) continue;
+            cavity[i] = true;
+            deep++;
+        }
+
+        // Too thin for the wall: handed back untouched, the same as the grid method does.
+        if (deep == 0) return new HollowResult(mesh, wallMm, 0);
+
+        if (outward != Vector3.Zero) Drill(cavity, grid, outward);
+        token.ThrowIfCancellationRequested();
+
+        var cut = MeshSmoothing.Smooth(
+            VoxelRebuild.SurfaceNets(cavity, grid.Origin, grid.Voxel, grid.Nx, grid.Ny, grid.Nz), passes: 2);
+        var result = Csg.ManifoldCsg.Subtract(mesh, cut, token);
+        if (result is null || result.TriangleCount == 0 || !result.CheckHealth().IsWatertight) return null;
+
+        double removed = (Math.Abs(mesh.ComputeSignedVolume()) - Math.Abs(result.ComputeSignedVolume())) / 1000.0;
+        return removed > 0 ? new HollowResult(result, wallMm, removed) : null;
+    }
+
+    /// <summary>
+    /// Carries the cavity out through the open side: along every line of the grid in that
+    /// direction, everything past the first cavity point becomes cavity too. Stops one point short
+    /// of the grid's edge, because a surface is only found between two points of the grid and the
+    /// cavity has to end in one; the grid's margin still takes it past the model.
+    /// </summary>
+    private static void Drill(bool[] cavity, VoxelRebuild.Grid grid, Vector3 outward)
+    {
+        int axis = outward.X != 0 ? 0 : outward.Y != 0 ? 1 : 2;
+        int step = (axis == 0 ? outward.X : axis == 1 ? outward.Y : outward.Z) > 0 ? 1 : -1;
+        int[] n = [grid.Nx, grid.Ny, grid.Nz];
+        int across = (axis + 1) % 3, other = (axis + 2) % 3;
+        int start = step > 0 ? 0 : n[axis] - 1, last = step > 0 ? n[axis] - 1 : 0;
+        var p = new int[3];
+
+        for (p[across] = 0; p[across] < n[across]; p[across]++)
+        for (p[other] = 0; p[other] < n[other]; p[other]++)
+        {
+            bool open = false;
+            for (p[axis] = start; p[axis] != last; p[axis] += step)
+            {
+                int i = (p[2] * grid.Ny + p[1]) * grid.Nx + p[0];
+                if (cavity[i]) open = true;
+                else if (open) cavity[i] = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The model shrunk by a wall - every face moved in along its normal by the same distance, by
+    /// <see cref="MeshOffset"/>, not scaled - and taken from the original. Both surfaces are exact:
+    /// the outside is the model, the inside its offset, corners kept sharp.
+    ///
+    /// An offset folds through itself wherever a feature is thinner than two walls, so each step
+    /// is checked and the part is handed back untouched, with the reason, rather than broken:
+    /// the offset refuses a result with triangles turned over; the shrunk copy has to be closed;
+    /// the subtraction has to come back watertight; and it has to remove exactly what the copy
+    /// holds. If it removes less, part of the copy lay outside the model and has cut a hole in
+    /// the wall - an offset that crossed itself without turning anything over.
+    /// </summary>
+    private static HollowResult Shrunk(Mesh mesh, float wallMm, OpenSide open, CancellationToken token)
+    {
+        var bounds = mesh.ComputeBounds();
+        var size = bounds.Size;
+        if (size.X <= wallMm * 2 || size.Y <= wallMm * 2 || size.Z <= wallMm * 2)
+            return new HollowResult(mesh, wallMm, 0);
+
+        var offset = MeshOffset.Offset(mesh, -wallMm);
+        if (!offset.Changed) return Refused(mesh, wallMm, $"shrinking failed - {offset.Refusal}");
+        var shrunk = offset.Mesh;
+        if (shrunk.TriangleCount == 0 || !shrunk.CheckHealth().IsWatertight)
+            return Refused(mesh, wallMm, "the shrunk copy is not a closed solid");
+        token.ThrowIfCancellationRequested();
+
+        // With a side open, the end of the copy nearest that side is pushed out through it to a
+        // wall past the model, so no skin is left over the opening; what the copy should then
+        // remove is only the part of it inside the model's bounds.
+        var cutter = shrunk;
+        double expected = Math.Abs(shrunk.ComputeSignedVolume());
+        var outward = Outward(open);
+        if (outward != Vector3.Zero)
+        {
+            cutter = PushedOut(shrunk, outward, Vector3.Dot(outward, Corner(bounds, outward)), wallMm);
+            var within = Primitives.Box(size.X, size.Y, size.Z);
+            within = new Mesh(within.Positions.Select(p => p + (bounds.Min + bounds.Max) / 2), within.Indices);
+            if (Csg.ManifoldCsg.Intersect(cutter, within, token) is not { } inside)
+                return Refused(mesh, wallMm, "the opening could not be measured");
+            expected = Math.Abs(inside.ComputeSignedVolume());
+        }
+
+        var result = Csg.ManifoldCsg.Subtract(mesh, cutter, token);
+        if (result is null || result.TriangleCount == 0 || !result.CheckHealth().IsWatertight)
+            return Refused(mesh, wallMm, "the subtraction failed");
+
+        double removed = Math.Abs(mesh.ComputeSignedVolume()) - Math.Abs(result.ComputeSignedVolume());
+        if (removed < expected * 0.99)
+            return Refused(mesh, wallMm, "the shrunk copy breaks through the wall");
+
+        return new HollowResult(result, wallMm, removed / 1000.0);
+    }
+
+    private static HollowResult Refused(Mesh mesh, float wallMm, string why) =>
+        new(mesh, wallMm, 0, why + " - a part this shape needs Keep outside or Grid");
+
+    /// <summary>
+    /// The copy with every point within a wall of its end nearest the open side moved out to a
+    /// wall past the model's face there. A straight push, so a box's walls stay square to it; a
+    /// face sloping into the opening is bent only in that last band.
+    /// </summary>
+    private static Mesh PushedOut(Mesh shrunk, Vector3 outward, float face, float wallMm)
+    {
+        float near = shrunk.Positions.Max(p => Vector3.Dot(outward, p));
+        float to = face + wallMm;
+        return new Mesh(shrunk.Positions.Select(p =>
+        {
+            float along = Vector3.Dot(outward, p);
+            return along > near - wallMm ? p + outward * (to - near) : p;
+        }), shrunk.Indices);
+    }
+
     /// <summary>The world position of one voxel. The grid runs x fastest, then y, then z.</summary>
     private static Vector3 At(VoxelRebuild.Grid grid, int index)
     {
@@ -154,6 +322,15 @@ public static class MeshHollow
         outward.Y >= 0 ? bounds.Max.Y : bounds.Min.Y,
         outward.Z >= 0 ? bounds.Max.Z : bounds.Min.Z);
 
+    /// <summary>
+    /// How far inside the material each point sits, in voxels.
+    ///
+    /// A chamfer transform: two sweeps over the grid, one forward and one back, each taking the
+    /// best distance any already-visited neighbour can offer plus the step to it. Weights of
+    /// 3, 4 and 5 for face, edge and corner neighbours approximate true distance to within a few
+    /// per cent, which is far closer than counting steps along the axes - that would leave the
+    /// wall half again as thick across a diagonal as along one.
+    /// </summary>
     private static float[] DepthInside(VoxelRebuild.Grid grid)
     {
         int nx = grid.Nx, ny = grid.Ny, nz = grid.Nz;
