@@ -69,6 +69,9 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   grows a part away from its pivot, so the arrow on a face that lies on the pivot is left out
   (**One way only** keeps every arrow).
 - **Round edges**, **Twist / Taper / Bend**, **Simplify**, **Smooth**, **Hollow**.
+- **Hollow** keeps the outside exactly as it was by default and cuts only the cavity; **Shrink**
+  offsets every face inward for an exact inside too and refuses a part too thin for it; **Grid**
+  rebuilds both surfaces, as before.
 - **Grow / Shrink** - every face moved out or in by the same distance, not a scale: walls get
   thicker or thinner and gaps narrower or wider, corners stay sharp. Untick **Z** to keep the
   height. More than a part is wide would fold it through itself and is refused.
@@ -261,6 +264,10 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 - **Direct3D 11** graphics (feature level 11_0) - any integrated GPU since about 2010. Without it
   the app says so and stops: a VM without a display driver, some remote desktops, or a fresh
   Windows still on the Basic Display Adapter.
+
+No installer. To remove everything the app keeps (settings, recent files, recovery copies, the
+`.3dfp` association), run `3DFastCraft.exe --uninstall`, then delete the exe. `--yes` skips the
+question, for a script.
 
 ## Building
 
