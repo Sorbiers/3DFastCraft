@@ -17,9 +17,10 @@ namespace FastCraft3D.Render;
 /// <param name="Labels">Distances along the positive X and Y axes.</param>
 /// <param name="UnitLabel">What the labels are written in - "mm", "in".</param>
 /// <param name="UnitMillimetres">How many millimetres one of those is.</param>
+/// <param name="Endless">The board carried on past the printable area, fading out, as 3D Builder drew its table.</param>
 public readonly record struct PlateLook(
     float Width, float Depth, float Height, bool Axes, bool ZAxis, bool Labels,
-    string UnitLabel, float UnitMillimetres);
+    string UnitLabel, float UnitMillimetres, bool Endless = false);
 
 /// <summary>
 /// The checkerboard build plate.
@@ -70,6 +71,9 @@ public static class BuildPlateVisual
 
         yield return Tile(light, Color.FromRgb(0xF2, 0xF3, 0xF5));
         yield return Tile(dark, Color.FromRgb(0xDD, 0xDF, 0xE3));
+        if (look.Endless)
+            foreach (var band in Table(halfX, halfY))
+                yield return band;
         yield return Outline(halfX, halfY);
 
         if (look.Axes)
@@ -89,12 +93,127 @@ public static class BuildPlateVisual
             yield return Writing(writing);
     }
 
+    /// <summary>How many rings the table fades out in, and how far it reaches past the plate.</summary>
+    private const int Bands = 10;
+
+    /// <summary>
+    /// The table round the plate, as 3D Builder had it: the same squares carried on in every
+    /// direction, in rings that fade to nothing, so the board has no edge to be seen. The squares
+    /// stay in step with the plate's own, and the plate keeps its outline, so the printable area
+    /// still shows. Rings rather than a fade per vertex: a phong material takes one colour, and ten
+    /// steps a few squares wide read as a smooth fade at any distance the camera usually is.
+    ///
+    /// Solid, each ring already the colour the see-through plate would show over the background,
+    /// faded further toward it. See-through, the table put the whole view through the ordered
+    /// transparency pass, and on a maximized window with an NVIDIA card that pass was still running
+    /// when the frame was handed over: the squares went missing, or the view came up black.
+    ///
+    /// It reaches about ten half-plates out, a metre and a half at most: ten-millimetre squares to the horizon
+    /// would be millions of triangles, and past that the board is a few pixels a square anyway.
+    /// </summary>
+    private static IEnumerable<MeshGeometryModel3D> Table(float halfX, float halfY)
+    {
+        float reach = Math.Clamp(10f * MathF.Max(halfX, halfY), 600f, 1500f);
+        float inner = MathF.Max(halfX, halfY);
+        if (reach <= inner + SquareSize) yield break; // a plate that big is its own table
+
+        int count = (int)MathF.Ceiling(reach / SquareSize);
+
+        var lights = Enumerable.Range(0, Bands).Select(_ => new Mesh()).ToArray();
+        var darks = Enumerable.Range(0, Bands).Select(_ => new Mesh()).ToArray();
+
+        // Squares counted from the plate's corner, so the pattern runs on unbroken across its edge.
+        for (int ix = -count; ix < count; ix++)
+        {
+            for (int iy = -count; iy < count; iy++)
+            {
+                float x0 = -halfX + ix * SquareSize;
+                float y0 = -halfY + iy * SquareSize;
+                float x1 = x0 + SquareSize;
+                float y1 = y0 + SquareSize;
+
+                // Whatever the plate covers is the plate's: the table only fills round it. A
+                // square cut by the plate's edge is cut to the part outside it.
+                if (x0 >= -halfX && x1 <= halfX && y0 >= -halfY && y1 <= halfY) continue;
+
+                float cx = (x0 + x1) / 2f, cy = (y0 + y1) / 2f;
+                float distance = MathF.Sqrt(cx * cx + cy * cy) - inner;
+                int band = (int)(MathF.Max(distance, 0f) / (reach - inner) * Bands);
+                if (band >= Bands) continue;
+
+                bool lit = (((ix + iy) % 2) + 2) % 2 == 0;
+                var target = lit ? lights[band] : darks[band];
+                foreach (var (a0, b0, a1, b1) in OutsidePlate(x0, y0, x1, y1, halfX, halfY))
+                {
+                    target.AddTriangle(new Numerics.Vector3(a0, b0, 0), new Numerics.Vector3(a1, b0, 0), new Numerics.Vector3(a1, b1, 0));
+                    target.AddTriangle(new Numerics.Vector3(a0, b0, 0), new Numerics.Vector3(a1, b1, 0), new Numerics.Vector3(a0, b1, 0));
+                }
+            }
+        }
+
+        for (int band = 0; band < Bands; band++)
+        {
+            // From as solid as the plate at its edge to nothing at the far ring.
+            float fade = 1f - (band + 0.5f) / Bands;
+            if (lights[band].TriangleCount > 0) yield return Ground(lights[band], Color.FromRgb(0xF2, 0xF3, 0xF5), fade);
+            if (darks[band].TriangleCount > 0) yield return Ground(darks[band], Color.FromRgb(0xDD, 0xDF, 0xE3), fade);
+        }
+    }
+
+    /// <summary>
+    /// The part of a square outside the plate, as up to four rectangles. Only the squares along the
+    /// plate's edge are cut at all, and only when the plate is not a whole number of squares.
+    /// </summary>
+    private static IEnumerable<(float X0, float Y0, float X1, float Y1)> OutsidePlate(
+        float x0, float y0, float x1, float y1, float halfX, float halfY)
+    {
+        if (x1 <= -halfX || x0 >= halfX || y1 <= -halfY || y0 >= halfY)
+        {
+            yield return (x0, y0, x1, y1);
+            yield break;
+        }
+
+        if (x0 < -halfX) yield return (x0, y0, -halfX, y1);
+        if (x1 > halfX) yield return (halfX, y0, x1, y1);
+        float left = MathF.Max(x0, -halfX), right = MathF.Min(x1, halfX);
+        if (y0 < -halfY) yield return (left, y0, right, -halfY);
+        if (y1 > halfY) yield return (left, halfY, right, y1);
+    }
+
     /// <summary>
     /// How solid the board is. Enough to read as a surface from above, little enough to see a
     /// part through it from below - which is where you look to check what a cut left behind, and
     /// an opaque board simply hid it.
     /// </summary>
     private const float Solidity = 0.55f;
+
+    /// <summary>The view's background, which the table fades into; as MainWindow's viewport has it.</summary>
+    private static readonly Color Background = Color.FromRgb(0xB8, 0xBC, 0xC2);
+
+    /// <summary>
+    /// A ring of the table: solid, in the colour the see-through plate shows over the background,
+    /// taken the given part of the way back toward the background.
+    /// </summary>
+    private static MeshGeometryModel3D Ground(Mesh mesh, Color colour, float fade)
+    {
+        byte Mix(byte tile, byte back) => (byte)Math.Round(back + (Solidity * tile + (1 - Solidity) * back - back) * fade);
+        var shown = Color.FromRgb(Mix(colour.R, Background.R), Mix(colour.G, Background.G), Mix(colour.B, Background.B));
+
+        return new MeshGeometryModel3D
+        {
+            Geometry = MeshConverter.ToGeometry(mesh),
+            Material = new PhongMaterial
+            {
+                DiffuseColor = shown.ToColor4(),
+                SpecularColor = new SharpDX.Color4(0, 0, 0, 1),
+                AmbientColor = new SharpDX.Color4(0.55f, 0.55f, 0.58f, 1f),
+                RenderShadowMap = true
+            },
+            DepthBias = 8,
+            CullMode = SharpDX.Direct3D11.CullMode.None,
+            IsHitTestVisible = false
+        };
+    }
 
     private static MeshGeometryModel3D Tile(Mesh mesh, Color colour)
     {

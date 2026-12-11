@@ -25,6 +25,10 @@
                            Text="BSD 3-Clause with the Commons Clause - free to use, change and pass on, including in a business; selling the software itself needs a commercial license. Models you make are your own. See LICENSE in the repository." />
                 <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,6,0,0"
                            Text="Built on HelixToolkit and SharpDX, each under its own MIT license - listed in THIRD-PARTY-NOTICES.md." />
+                <!-- Said plainly, since Classic mode is laid out after 3D Builder: the layout is
+                     borrowed as an idea, the name and the product are Microsoft's. -->
+                <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,6,0,0"
+                           Text="Not affiliated with or endorsed by Microsoft. 3D Builder is a trademark of Microsoft Corporation." />
             </StackPanel>
         </Border>
 

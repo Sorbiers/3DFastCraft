@@ -36,7 +36,16 @@ public sealed class ViewportRepaint
     private readonly Viewport3DX viewport;
     private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer again;
+    private readonly DispatcherTimer resized;
     private bool queued;
+
+    /// <summary>
+    /// Long enough for the host to have replaced its surface after the view changed size. Classic's
+    /// tool bar pushes the view down as a tool opens; maximized, the view came up black and stayed
+    /// so until the camera moved. Every frame asked for had gone to the old surface, and the new one
+    /// was never drawn on. A frame asked for this long after the last resize lands on it.
+    /// </summary>
+    private static readonly TimeSpan Resettled = TimeSpan.FromMilliseconds(600);
 
     public ViewportRepaint(Viewport3DX viewport)
     {
@@ -48,6 +57,21 @@ public sealed class ViewportRepaint
             again.Stop();
             Draw();
         };
+
+        resized = new DispatcherTimer(DispatcherPriority.Render, dispatcher) { Interval = Resettled };
+        resized.Tick += (_, _) =>
+        {
+            resized.Stop();
+            Draw();
+        };
+    }
+
+    /// <summary>A frame now, as Ask, and one more once the view has kept its new size a while.</summary>
+    public void AskAfterResize()
+    {
+        Ask();
+        resized.Stop();
+        resized.Start();
     }
 
     /// <summary>

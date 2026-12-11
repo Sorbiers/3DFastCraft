@@ -15,7 +15,10 @@ namespace FastCraft3D.Io;
 /// file from before it has none, and the reader fills a missing flag with false rather than with
 /// the default written here - the section has to come back open.
 /// </param>
-/// <param name="ClassicMode">Only the tools 3D Builder had on the ribbon. Advanced, the default, when missing.</param>
+/// <param name="ClassicMode">
+/// Only the tools 3D Builder had on the ribbon - the level called Beginner since 4.12, and still
+/// written for it, so a version from before reads the same. Read only when Mode is missing.
+/// </param>
 /// <param name="ShowShadows">Objects cast a shadow onto the plate and each other.</param>
 /// <param name="ShowReflections">The plate reflects what stands on it.</param>
 /// <param name="SingleSelection">
@@ -30,13 +33,14 @@ namespace FastCraft3D.Io;
 /// <param name="LightPresets">The light presets saved by name; the built-in ones are not stored.</param>
 /// <param name="LockFreeMove">Parts are moved by dragging them only while Move is chosen in the bar under the view.</param>
 /// <param name="ProjectFileDefault">Whether a new project keeps a .3dfp: null asks each time.</param>
+/// <param name="Mode">Beginner, Classic or Advanced, by name; none, as a file from before 4.12 reads.</param>
 public readonly record struct RememberedSettings(
     float PlateWidth, float PlateDepth, float PlateHeight, string Unit,
     bool ShowAxes = true, bool ShowZAxis = false, bool ShowGridLabels = false, bool FoldProperties = false,
     bool ClassicMode = false, bool ShowShadows = false, bool ShowReflections = false,
     bool SingleSelection = false, float SidePanelWidth = 0f, string[]? CustomButtons = null,
     LightSettings? Light = null, LightPreset[]? LightPresets = null, bool LockFreeMove = false,
-    bool? ProjectFileDefault = null);
+    bool? ProjectFileDefault = null, string? Mode = null);
 
 /// <summary>A light kept under a name, to be picked from the Light section.</summary>
 public sealed record LightPreset(string Name, LightSettings Light)

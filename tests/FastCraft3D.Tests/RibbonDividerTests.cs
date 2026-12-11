@@ -34,12 +34,12 @@ public class RibbonDividerTests(ITestOutputHelper log)
         return reader.ReadToEnd();
     }
 
-    /// <summary>Which mode an element first appears in: 0 Classic, 1 Advanced.</summary>
+    /// <summary>Which mode an element first appears in: 0 Beginner (and Classic's own ribbon), 1 Advanced.</summary>
     private static int LevelOf(string attributes) =>
         attributes.Contains("IsAdvancedMode") ? 1 : 0;
 
     [Theory]
-    [InlineData(0, "Classic")]
+    [InlineData(0, "Beginner")]
     [InlineData(1, "Advanced")]
     public void NoTabShowsADividerWithNothingBesideIt(int level, string mode)
     {

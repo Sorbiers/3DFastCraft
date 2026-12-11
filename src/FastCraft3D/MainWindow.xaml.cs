@@ -117,12 +117,18 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         // Before the plate is first drawn, or it is drawn at the default size and then redrawn.
-        if (LocalSettings.Load() is { } remembered)
+        // No settings at all is the first run, when the mode is asked for.
+        var remembered = LocalSettings.Load();
+        bool firstRun = remembered is null;
+        if (remembered is { } kept)
         {
-            viewModel.ApplySettings(remembered);
-            if (remembered.SidePanelWidth >= 260f) SidePanel.Width = remembered.SidePanelWidth;
+            viewModel.ApplySettings(kept);
+            if (kept.SidePanelWidth >= 260f) SidePanel.Width = kept.SidePanelWidth;
         }
         viewModel.SettingsChanged += () => LocalSettings.Save(viewModel.Remembered);
+
+        toolStrip = new ToolStrip(SidePanel, ClassicToolHost, ClassicToolBar);
+        toolStrip.Place(viewModel.IsClassicMode);
         viewModel.UseSavedPrinter();
 
         ToolPanel.Host = viewModel.ShowPanel;
@@ -136,6 +142,13 @@ public partial class MainWindow : Window
         ConfigureCameraGestures();
 
         repaint = new ViewportRepaint(View);
+
+        // A first frame, asked for once the view is up. Everything asked for before then went to
+        // a host that was not yet drawing, and nothing asked again: started in Classic the view
+        // stayed black until something changed. In Beginner and Advanced the ribbon happened to
+        // ask - its rows settle over a second layout pass, which resizes the view, which asks -
+        // and Classic's one row of buttons settles in one.
+        View.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(Repaint));
 
         RebuildPlate();
         viewModel.ViewChanged += ApplyViewSettings;
@@ -312,7 +325,7 @@ public partial class MainWindow : Window
             gizmo?.Reposition();
             measure?.Reposition();
             ShowSketchTags();
-            Repaint();
+            repaint?.AskAfterResize();
         };
 
         viewModel.ZoomExtentsRequested += () => Dispatcher.BeginInvoke(new Action(ZoomExtents));
@@ -419,14 +432,47 @@ public partial class MainWindow : Window
         // Anything left over from an earlier run, and then whatever the app was double-clicked
         // with. Queued rather than done here: both raise the busy panel and can put a message box
         // up, and neither has a window to belong to until this constructor has finished.
+        //
+        // On the first run the mode is asked for before any of it, which needs the window drawn:
+        // a dialog cannot belong to a window that has never been shown.
         var opening = App.Opening;
-        Dispatcher.BeginInvoke(new Action(() =>
+        void Begin()
         {
+            if (firstRun) AskForMode();
             if (OfferRecovery()) return;
 
             if (opening.Count > 0) OpenOnStartup(opening);
             else if (StartPage.ShowAtStartup) ShowStartPage();
-        }));
+        }
+
+        if (firstRun)
+        {
+            void Once(object? sender, EventArgs e)
+            {
+                ContentRendered -= Once;
+                Begin();
+            }
+
+            ContentRendered += Once;
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(new Action(Begin));
+        }
+    }
+
+    /// <summary>
+    /// Which mode to start in, asked once. Saved whatever the answer, Cancel included, so it is
+    /// not asked again: Advanced is the default and choosing it changes nothing that would
+    /// otherwise write the settings.
+    /// </summary>
+    private void AskForMode()
+    {
+        var dialog = new ModeDialog { Owner = this };
+        dialog.ShowDialog();
+
+        viewModel.UiLevel = dialog.Chosen;
+        LocalSettings.Save(viewModel.Remembered);
     }
 
     /// <summary>
@@ -1142,7 +1188,35 @@ public partial class MainWindow : Window
     private void OnRenderFault(object? sender, HelixToolkit.SharpDX.Core.Utilities.RelayExceptionEventArgs e)
     {
         e.Handled = true;
+        LogRenderFault(e.Exception);
         MarkRenderBroken();
+    }
+
+    private int renderFaultsLogged;
+
+    /// <summary>Classic's tool bar, which takes the side panel's tool panels while Classic is chosen.</summary>
+    private readonly ToolStrip toolStrip;
+
+    /// <summary>
+    /// What broke the drawing, written down: a fault here is swallowed and the drawing restarted,
+    /// so one that comes back every frame left a black view and nothing anywhere to say why. The
+    /// first few of a run, beside the crash log; a fault every frame would otherwise fill the disk.
+    /// </summary>
+    private void LogRenderFault(Exception? fault)
+    {
+        if (fault is null || renderFaultsLogged++ >= 5) return;
+
+        try
+        {
+            string log = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft", "render.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {viewModel.UiMode.Name}{Environment.NewLine}{fault}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch
+        {
+            // Nowhere to write it: the drawing is restarted all the same.
+        }
     }
 
     private void MarkRenderBroken()
@@ -2508,7 +2582,7 @@ public partial class MainWindow : Window
     private PlateLook PlateNow() => new(
         viewModel.PlateWidth, viewModel.PlateDepth, viewModel.PlateHeight,
         viewModel.ShowAxes, viewModel.ShowZAxis, viewModel.ShowGridLabels,
-        viewModel.Unit.Label, viewModel.Unit.Millimetres);
+        viewModel.Unit.Label, viewModel.Unit.Millimetres, Endless: viewModel.IsClassicMode);
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -2529,6 +2603,14 @@ public partial class MainWindow : Window
 
         // The labels are written in the current unit, so a change of unit redraws them.
         if (e.PropertyName is nameof(MainViewModel.UnitLabel)) ApplyViewSettings();
+
+        // Classic draws the table on past the plate, as 3D Builder did, and shows a tool's settings
+        // in the bar over the ribbon rather than in the side panel.
+        if (e.PropertyName is nameof(MainViewModel.IsClassicMode))
+        {
+            ApplyViewSettings();
+            toolStrip.Place(viewModel.IsClassicMode);
+        }
 
         if (e.PropertyName is nameof(MainViewModel.UniformScale) && gizmo is not null)
             gizmo.UniformScale = viewModel.UniformScale;
@@ -3265,6 +3347,48 @@ public partial class MainWindow : Window
 
     private void OnAbout(object sender, RoutedEventArgs e) =>
         new AboutDialog { Owner = this }.ShowDialog();
+
+    // --- Classic mode's ribbon and menu ------------------------------------------------------
+
+    /// <summary>
+    /// Every row of the menu: it is a popup, which stays open over a click on a button inside it,
+    /// so each row closes it before its command takes over the window with a dialog.
+    /// </summary>
+    private void OnClassicMenuItem(object sender, RoutedEventArgs e) => ClassicMenu.IsOpen = false;
+
+    /// <summary>The settings beside the menu fold away with it, so it opens as a menu again next time.</summary>
+    private void OnClassicMenuClosed(object? sender, EventArgs e) => ClassicSettingsToggle.IsChecked = false;
+
+    private void OnClassicAbout(object sender, RoutedEventArgs e)
+    {
+        ClassicMenu.IsOpen = false;
+        OnAbout(sender, e);
+    }
+
+    private void OnClassicFeedback(object sender, RoutedEventArgs e)
+    {
+        ClassicMenu.IsOpen = false;
+        OpenInBrowser("https://github.com/Sorbiers/3DFastCraft/discussions");
+    }
+
+    private void OnUserGuide(object sender, RoutedEventArgs e) => OpenInBrowser("https://3dfastcraft.com/#guides");
+
+    // UseShellExecute, or .NET tries to run the URL as a program and throws.
+    private static void OpenInBrowser(string url) =>
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+
+    /// <summary>
+    /// Mirror is one button in Classic, as in 3D Builder; a click opens its menu of axes under it,
+    /// as a right-click would.
+    /// </summary>
+    private void OnClassicMirror(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 
     private void OnZoomExtents(object sender, RoutedEventArgs e) => ZoomExtents();
 

@@ -7,7 +7,9 @@
     <StackPanel>
         <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <!-- Classic hides the method, the detail and the open side, as 3D Builder asked only for a
+             wall: see HollowDialog's simple. -->
+        <StackPanel x:Name="MethodRow" Orientation="Horizontal" Margin="0,0,0,6">
             <TextBlock Text="Method" Style="{DynamicResource FieldLabel}" Width="62" />
             <ComboBox x:Name="MethodBox" Width="150" SelectedIndex="0" SelectionChanged="OnMethodChanged"
                       AutomationProperties.AutomationId="HollowMethod">
@@ -29,7 +31,7 @@
         <Slider x:Name="WallSlider" Minimum="0.4" Maximum="15" TickFrequency="0.2"
                 IsSnapToTickEnabled="True" ValueChanged="OnWallDragged" Margin="0,4,0,8" />
 
-        <DockPanel>
+        <DockPanel x:Name="DetailRow">
             <TextBlock x:Name="DetailLabel" Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="Voxels along the model's longest side. The wall is measured on this grid." />
             <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="#FF33383F" TextWrapping="Wrap" />
@@ -37,7 +39,7 @@
         <Slider x:Name="DetailSlider" Minimum="40" Maximum="240" TickFrequency="10"
                 IsSnapToTickEnabled="True" ValueChanged="OnWallDragged" Margin="0,4,0,8" />
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel x:Name="OpenRow" Orientation="Horizontal">
             <TextBlock Text="Leave open" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="A shell open on one side - the underside of a roof, the back of a facade. Nothing seals it all round." />
             <ComboBox x:Name="OpenBox" Width="120" SelectedIndex="0"

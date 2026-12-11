@@ -8,7 +8,8 @@ using Xunit;
 namespace FastCraft3D.Tests;
 
 /// <summary>
-/// The two levels of ribbon: Classic with only the tools 3D Builder had, and Advanced with every tool.
+/// The three levels of ribbon: Beginner with only the tools 3D Builder had, Classic laid out as 3D
+/// Builder's own ribbon was, and Advanced with every tool.
 /// </summary>
 public class UiModeTests
 {
@@ -35,9 +36,9 @@ public class UiModeTests
     });
 
     [Fact]
-    public void TheSwitchOffersTwoAndPicksTheOneItIsOn() => WithModel(model =>
+    public void TheSwitchOffersThreeAndPicksTheOneItIsOn() => WithModel(model =>
     {
-        Assert.Equal(2, model.UiModes.Count);
+        Assert.Equal(3, model.UiModes.Count);
 
         foreach (var choice in model.UiModes)
         {
@@ -49,12 +50,12 @@ public class UiModeTests
     });
 
     [Fact]
-    public void ClassicListsNoKeysForToolsItDoesNotShowButLeavesTheRest() => WithModel(model =>
+    public void BeginnerListsNoKeysForToolsItDoesNotShowButLeavesTheRest() => WithModel(model =>
     {
         int events = 0;
         model.SettingsChanged += () => events++;
 
-        model.UiMode = model.UiModes.Single(m => m.Level == UiLevel.Classic);
+        model.UiMode = model.UiModes.Single(m => m.Level == UiLevel.Beginner);
 
         Assert.False(model.IsAdvancedMode);
         Assert.Equal(1, events);
@@ -68,12 +69,28 @@ public class UiModeTests
         Assert.Contains(Shortcuts.Keyed, s => s.Command == "PrintDrawingCommand");
     });
 
+    /// <summary>Only Classic has a ribbon of its own; Beginner and Advanced share the app's.</summary>
     [Fact]
-    public void OverhangsAreTurnedOffWhenTheirButtonGoesAway() => WithModel(model =>
+    public void OnlyClassicSwapsTheRibbon() => WithModel(model =>
+    {
+        foreach (var level in Enum.GetValues<UiLevel>())
+        {
+            model.UiLevel = level;
+
+            Assert.Equal(level == UiLevel.Classic, model.IsClassicMode);
+            Assert.Equal(level != UiLevel.Classic, model.IsRibbonLayout);
+            Assert.Equal(level == UiLevel.Advanced, model.IsAdvancedMode);
+        }
+    });
+
+    [Theory]
+    [InlineData(UiLevel.Beginner)]
+    [InlineData(UiLevel.Classic)]
+    public void OverhangsAreTurnedOffWhenTheirButtonGoesAway(UiLevel level) => WithModel(model =>
     {
         model.ShowOverhangs = true;
 
-        model.UiLevel = UiLevel.Classic;
+        model.UiLevel = level;
 
         Assert.False(model.ShowOverhangs);
     });
@@ -101,7 +118,8 @@ public class UiModeTests
 
             foreach (var (settings, wanted) in new (RememberedSettings, UiLevel)[]
             {
-                (new RememberedSettings(200f, 200f, 200f, "mm", ClassicMode: true), UiLevel.Classic),
+                // Classic before 4.12 is what is called Beginner now.
+                (new RememberedSettings(200f, 200f, 200f, "mm", ClassicMode: true), UiLevel.Beginner),
                 (new RememberedSettings(200f, 200f, 200f, "mm"), UiLevel.Advanced)
             })
             {
@@ -112,6 +130,42 @@ public class UiModeTests
                 {
                     model.ApplySettings(remembered);
                     Assert.Equal(wanted, model.UiLevel);
+                });
+            }
+        }
+        finally
+        {
+            File.Delete(store);
+        }
+    }
+
+    /// <summary>
+    /// Each level comes back as it was left. Beginner still writes the old flag, so a version from
+    /// before 4.12 opens it as the Classic it was.
+    /// </summary>
+    [Fact]
+    public void EveryLevelIsRememberedByName()
+    {
+        string store = Path.Combine(Path.GetTempPath(), $"modes-{Guid.NewGuid():N}.json");
+        try
+        {
+            foreach (var level in Enum.GetValues<UiLevel>())
+            {
+                RememberedSettings written = default;
+                WithModel(model =>
+                {
+                    model.UiLevel = level;
+                    written = model.Remembered;
+                });
+
+                Assert.Equal(level == UiLevel.Beginner, written.ClassicMode);
+                LocalSettings.Save(written, store);
+                var read = LocalSettings.Load(store)!.Value;
+
+                WithModel(model =>
+                {
+                    model.ApplySettings(read);
+                    Assert.Equal(level, model.UiLevel);
                 });
             }
         }

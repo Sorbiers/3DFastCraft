@@ -27,9 +27,24 @@ public partial class HollowDialog : ToolPanel
     private readonly float surfaceAreaMm2;
     private bool updating;
 
-    public HollowDialog(IReadOnlyList<SceneObject> objects)
+    /// <summary>
+    /// Classic's panel: the wall alone, as 3D Builder asked for, with the outside kept, nothing left
+    /// open, and the detail set from the wall - fine enough that the wall is at least two voxels -
+    /// since there is no slider to raise it.
+    /// </summary>
+    private readonly bool simple;
+
+    public HollowDialog(IReadOnlyList<SceneObject> objects, bool simple = false)
     {
         InitializeComponent();
+        this.simple = simple;
+        if (simple)
+        {
+            MethodRow.Visibility = Visibility.Collapsed;
+            DetailRow.Visibility = Visibility.Collapsed;
+            DetailSlider.Visibility = Visibility.Collapsed;
+            OpenRow.Visibility = Visibility.Collapsed;
+        }
 
         longestSideMm = objects.Max(o => Longest(o));
         thinnestMm = objects.Min(o => Thinnest(o));
@@ -68,6 +83,11 @@ public partial class HollowDialog : ToolPanel
     {
         if (!IsInitialized) return;
 
+        // Changing the slider calls back here, and with the same value the second time, so this settles.
+        if (simple && longestSideMm > 0)
+            DetailSlider.Value = Math.Clamp(Math.Ceiling(longestSideMm * 2 / Wall / 10) * 10,
+                VoxelRebuild.DefaultResolution, DetailSlider.Maximum);
+
         float voxel = longestSideMm > 0 ? longestSideMm / Resolution : 0;
 
         // Shrink has no grid, so the detail means nothing to it.
@@ -85,7 +105,7 @@ public partial class HollowDialog : ToolPanel
                   + "thick - it will come back solid."
                 : gridded && voxel > 0 && Wall < voxel * 2
                     ? $"A {Wall:0.#} mm wall is thinner than two voxels at this detail, so it will "
-                      + "come out uneven. Raise the detail or thicken the wall."
+                      + (simple ? "come out uneven. Thicken the wall." : "come out uneven. Raise the detail or thicken the wall.")
                     : Wall < 1f
                         ? $"{Wall:0.#} mm is a thin wall - fine on resin, fragile on FDM."
                         : Method switch

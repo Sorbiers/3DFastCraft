@@ -111,6 +111,33 @@ public class ViewSettingsTests
         });
     }
 
+    /// <summary>
+    /// Classic's endless table: more board round the plate, fading out in rings, and few enough
+    /// triangles to draw every frame even round a big plate - or none past a plate as big as the table.
+    /// </summary>
+    [Theory]
+    [InlineData(200f, 200f)]
+    [InlineData(400f, 300f)]
+    [InlineData(4000f, 4000f)]
+    public void TheEndlessTableFadesRoundThePlateAndStaysSmall(float width, float depth)
+    {
+        RunSta(() =>
+        {
+            var plain = BuildPlateVisual.Create(new PlateLook(width, depth, 200f, false, false, false, "mm", 1f)).ToList();
+            var endless = BuildPlateVisual.Create(new PlateLook(width, depth, 200f, false, false, false, "mm", 1f, Endless: true)).ToList();
+
+            int added = endless.Count - plain.Count;
+            if (width >= 4000f) Assert.Equal(0, added);
+            else Assert.InRange(added, 2, 20);
+
+            static int Triangles(IEnumerable<HelixToolkit.Wpf.SharpDX.Element3D> elements) =>
+                elements.OfType<HelixToolkit.Wpf.SharpDX.MeshGeometryModel3D>().Sum(m => m.Geometry.Indices?.Count / 3 ?? 0);
+
+            int triangles = Triangles(endless) - Triangles(plain);
+            Assert.True(triangles < 250_000, $"{triangles} triangles in the table");
+        });
+    }
+
     /// <summary>A round step between labels: 50 mm on a 200 mm bed, an inch on the same bed in inches.</summary>
     [Theory]
     [InlineData(100f, 1f, 50f)]

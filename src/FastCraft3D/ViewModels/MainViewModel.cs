@@ -1839,8 +1839,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Whether dragging a part by its body moves it just now.</summary>
-    public bool CanDragParts => !lockFreeMove || gizmoMode == GizmoMode.Move;
+    /// <summary>Whether dragging a part by its body moves it just now. Classic has no lock, as 3D Builder had none, so it is off there whatever was set in the other modes.</summary>
+    public bool CanDragParts => !lockFreeMove || IsClassicMode || gizmoMode == GizmoMode.Move;
 
     public bool StickySelection
     {
@@ -2112,6 +2112,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Raise(nameof(SnapOff));
             Raise(nameof(SnapOne));
             Raise(nameof(SnapFive));
+            Raise(nameof(Snapping));
             Status = value <= 0 ? "Snapping off" : $"Snapping to {value:0.##} mm";
         }
     }
@@ -2119,6 +2120,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public bool SnapOff { get => snapStep <= 0; set { if (value) SnapStep = 0; } }
     public bool SnapOne { get => Math.Abs(snapStep - 1) < 1e-6; set { if (value) SnapStep = 1; } }
     public bool SnapFive { get => Math.Abs(snapStep - 5) < 1e-6; set { if (value) SnapStep = 5; } }
+
+    /// <summary>Classic's settings, after 3D Builder's: snapping on or off, and on is to whole millimetres.</summary>
+    public bool Snapping { get => snapStep > 0; set => SnapStep = value ? 1 : 0; }
 
     /// <summary>Snap rotation to 15 degree steps.</summary>
     public bool SnapRotation
@@ -5643,11 +5647,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             Set(ref uiLevel, value);
             Raise(nameof(IsAdvancedMode));
+            Raise(nameof(IsClassicMode));
+            Raise(nameof(IsRibbonLayout));
             Raise(nameof(UiMode));
             Raise(nameof(ShortcutGroups));
 
             // Otherwise the red stays drawn over the model with no button left to turn it off.
-            if (value == UiLevel.Classic && ShowOverhangs) ShowOverhangs = false;
+            if (value != UiLevel.Advanced && ShowOverhangs) ShowOverhangs = false;
             SettingsChanged?.Invoke();
         }
     }
@@ -5656,12 +5662,19 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public bool IsAdvancedMode
     {
         get => uiLevel >= UiLevel.Advanced;
-        set => UiLevel = value ? UiLevel.Advanced : UiLevel.Classic;
+        set => UiLevel = value ? UiLevel.Advanced : UiLevel.Beginner;
     }
+
+    /// <summary>Classic shows a ribbon of its own, laid out as 3D Builder's was; see MainWindow.</summary>
+    public bool IsClassicMode => uiLevel == UiLevel.Classic;
+
+    /// <summary>Beginner and Advanced share the app's own ribbon, Beginner with the buttons 3D Builder never had hidden.</summary>
+    public bool IsRibbonLayout => !IsClassicMode;
 
     public IReadOnlyList<UiModeChoice> UiModes { get; } =
     [
-        new(UiLevel.Classic, "Classic mode", "#FF3FA34D", "The tools 3D Builder had"),
+        new(UiLevel.Beginner, "Beginner mode", "#FF3FA34D", "The tools 3D Builder had, on this app's tabs"),
+        new(UiLevel.Classic, "Classic mode", "#FF2F7FD6", "3D Builder's own tabs and buttons, laid out as it had them"),
         new(UiLevel.Advanced, "Advanced mode", "#FFD9482B", "Every tool - sketches, holes, threads, gears, pivots, the session recorder")
     ];
 
@@ -5767,7 +5780,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         ShowProperties = !settings.FoldProperties;
         // A file written when there was an Extended level has its flag still, and it is not read:
         // those who chose it have Advanced, which now has everything it had.
-        UiLevel = settings.ClassicMode ? UiLevel.Classic : UiLevel.Advanced;
+        //
+        // Mode is by name, from 4.12, when there came to be three. Before it there was only the
+        // ClassicMode flag, and the level it meant is called Beginner now.
+        UiLevel = Enum.TryParse<UiLevel>(settings.Mode, out var level) && Enum.IsDefined(level)
+            ? level
+            : settings.ClassicMode ? UiLevel.Beginner : UiLevel.Advanced;
         ShowShadows = settings.ShowShadows;
         ShowReflections = settings.ShowReflections;
         StickySelection = !settings.SingleSelection;
@@ -5781,8 +5799,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public RememberedSettings Remembered =>
         new(plateWidth, plateDepth, plateHeight, unit.Label, showAxes, showZAxis, showGridLabels, !showProperties,
-            uiLevel == UiLevel.Classic, showShadows, showReflections, !stickySelection,
-            sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault);
+            uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
+            sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
+            uiLevel.ToString());
 
     private float sidePanelWidth;
 
@@ -9673,7 +9692,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         var selection = Scene.Selection.ToList();
         if (selection.Count == 0) return;
 
-        var dialog = new HollowDialog(selection);
+        var dialog = new HollowDialog(selection, simple: IsClassicMode);
         if (dialog.ShowDialog() != true || dialog.Result is not { } settings) return;
 
         if (IsBusy) return;

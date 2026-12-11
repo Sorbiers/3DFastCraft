@@ -256,6 +256,186 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Classic mode's ribbon, after 3D Builder's: the icon beside the label rather than over
+             it, so a tab is one low row. -->
+        <ControlTemplate x:Key="ClassicChrome" TargetType="ButtonBase">
+            <Border x:Name="Chrome" Background="Transparent" BorderThickness="1"
+                    BorderBrush="Transparent" CornerRadius="3" Padding="9,7" Margin="1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{TemplateBinding Tag}" Width="21" Height="21"
+                          Stretch="Uniform" Fill="{x:Null}"
+                          Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3"
+                          StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" VerticalAlignment="Center"
+                          SnapsToDevicePixels="True" />
+                    <TextBlock Text="{TemplateBinding Content}" FontSize="13.5" Margin="8,0,0,0"
+                               VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="#FFE7EDF5" />
+                    <Setter TargetName="Chrome" Property="BorderBrush" Value="#FFBCCADC" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="#FFD3E0EF" />
+                </Trigger>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="#FFD3E0EF" />
+                    <Setter TargetName="Chrome" Property="BorderBrush" Value="#FF8FAFD0" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.35" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style x:Key="ClassicButton" TargetType="Button">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF2C3037" />
+            <Setter Property="Template" Value="{StaticResource ClassicChrome}" />
+        </Style>
+        <Style x:Key="ClassicToggle" TargetType="ToggleButton">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF2C3037" />
+            <Setter Property="Template" Value="{StaticResource ClassicChrome}" />
+        </Style>
+
+        <!-- An icon alone: Save, Undo and Redo at the top right in Classic, and the menu button. -->
+        <!-- Classic's header row: the app's own blue, the darker of the logo's two, rather than
+             3D Builder's - laid out after it, not dressed up as it. -->
+        <SolidColorBrush x:Key="ClassicBlue" Color="#FF2F6FD0" />
+
+        <Style x:Key="CornerButton" TargetType="ButtonBase">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="3"
+                                Width="42" Height="38" BorderThickness="1" BorderBrush="Transparent">
+                            <Path Data="{TemplateBinding Tag}" Width="22" Height="22" Stretch="Uniform"
+                                  Fill="{x:Null}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.4"
+                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#33FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#4DFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A row of Classic's menu: icon and label side by side, the width of the menu. -->
+        <Style x:Key="MenuRowButton" TargetType="ButtonBase">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF2C3037" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Chrome" Background="Transparent" Padding="16,11">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{TemplateBinding Tag}" Width="21" Height="21" Stretch="Uniform"
+                                      Fill="{x:Null}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.35"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                                <TextBlock Text="{TemplateBinding Content}" FontSize="14.5" Margin="14,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFE7EDF5" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFD3E0EF" />
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFD3E0EF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- An on/off switch, as 3D Builder's settings had: a pill with a knob, and the word beside it. -->
+        <Style x:Key="SwitchToggle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Track" Width="42" Height="20" CornerRadius="10" BorderThickness="1.5"
+                                    BorderBrush="#FF33383F" Background="Transparent">
+                                <Ellipse x:Name="Knob" Width="10" Height="10" Fill="#FF33383F"
+                                         HorizontalAlignment="Left" Margin="4,0" />
+                            </Border>
+                            <TextBlock x:Name="Word" Text="Off" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="#FF5A5F66" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#FF1D5FA8" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#FF1D5FA8" />
+                                <Setter TargetName="Knob" Property="Fill" Value="White" />
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Word" Property="Text" Value="On" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Units as a set of round choices in two columns, as 3D Builder's settings had them: a list
+             whose rows draw as radio buttons, so the choice is the list's selection. -->
+        <Style x:Key="RadioList" TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <RadioButton Content="{Binding}" Margin="0,4" IsHitTestVisible="False" Focusable="False"
+                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <view:ColourToBrushConverter x:Key="ColourToBrush" />
         <view:OutlinesToGeometryConverter x:Key="OutlinesToGeometry" />
@@ -398,6 +578,65 @@
                 </MultiTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Classic's bar under the view, after 3D Builder's: big square mode buttons, the
+             one in use filled; each number with its letter over it and no box round it, a
+             line in its axis's colour under it. -->
+        <Style x:Key="ClassicModeButton" TargetType="ToggleButton">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="46" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Chrome" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFE7EAEE" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFC9CED5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ClassicAxisLabel" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="#FF5A5F66" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <Style x:Key="ClassicGizmoBox" TargetType="TextBox" BasedOn="{StaticResource GizmoBox}">
+            <Setter Property="Width" Value="58" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="1,1" />
+        </Style>
+
+        <Style x:Key="ClassicGizmoMixedBox" TargetType="TextBox" BasedOn="{StaticResource GizmoMixedBox}">
+            <Setter Property="Width" Value="58" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="1,1" />
+        </Style>
+
+        <!-- The line under each number, in its axis's colour, faint as 3D Builder had it. -->
+        <Style x:Key="ClassicAxisLine" TargetType="Border">
+            <Setter Property="Height" Value="3" />
+            <Setter Property="Margin" Value="2,1,2,3" />
+            <Setter Property="CornerRadius" Value="1" />
+        </Style>
         <!-- Right-click on an object, in the view or the list: what is done to the selection most,
              not the ribbon again. A fresh one for each owner, since the list keeps its own. The
              Plate and Filament lists are filled as it opens; the items with a tag are found by it. -->
@@ -446,11 +685,12 @@
     <Grid>
     <DockPanel>
 
-        <!-- Ribbon -->
-        <!-- Standing down while a tool has the object: see MainViewModel.IsToolInHand. Buttons
-             bound to IsAdvancedMode are the ones 3D Builder never had, left out in Classic. -->
+        <!-- Ribbon, in Beginner and Advanced; Classic has its own, below. Standing down while a
+             tool has the object: see MainViewModel.IsToolInHand. Buttons bound to IsAdvancedMode
+             are the ones 3D Builder never had, left out in Beginner. -->
         <TabControl x:Name="Ribbon" DockPanel.Dock="Top" Background="#FFFAFAFB" BorderThickness="0,0,0,1"
                     IsEnabled="{Binding NothingInHand}"
+                    Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}"
                     BorderBrush="#FFD8DBE0" Padding="6">
             <TabControl.Resources>
                 <!-- A separator between groups of buttons, standing upright. WPF's own draws a
@@ -918,6 +1158,268 @@
             </TabItem>
         </TabControl>
 
+        <!-- Classic: 3D Builder's ribbon - its six tabs in its order, the buttons it had on each,
+             a menu behind the three lines, and Save, Undo and Redo at the top right (beside the
+             mode switch, further down). A ribbon of its own rather than buttons hidden in the one
+             above, because the tabs themselves differ, and Beginner and Advanced are left exactly
+             as they were. What 3D Builder had and this app has no counterpart for is left out:
+             Material, Shading, Colors, Smoothing, Compatible printers, online orders, printer status. -->
+        <Grid DockPanel.Dock="Top" Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
+            <TabControl x:Name="ClassicRibbon" Background="#FFFAFAFB" BorderThickness="0,0,0,1"
+                        IsEnabled="{Binding NothingInHand}" BorderBrush="#FFD8DBE0" Padding="6,4">
+                <TabControl.Template>
+                    <!-- Room at the left of the tabs for the menu button. -->
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel KeyboardNavigation.TabNavigation="Local">
+                            <Border DockPanel.Dock="Top" Background="{StaticResource ClassicBlue}" Panel.ZIndex="1">
+                                <TabPanel IsItemsHost="True" Margin="54,0,0,0" />
+                            </Border>
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter ContentSource="SelectedContent" />
+                            </Border>
+                        </DockPanel>
+                    </ControlTemplate>
+                </TabControl.Template>
+                <TabControl.ItemContainerStyle>
+                    <Style TargetType="TabItem">
+                        <Setter Property="FontSize" Value="20" />
+                        <Setter Property="Foreground" Value="White" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="TabItem">
+                                    <Border x:Name="Tab" Padding="18,7" Margin="0,6,0,0" Background="Transparent">
+                                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Tab" Property="Background" Value="#33FFFFFF" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Tab" Property="Background" Value="#FFFAFAFB" />
+                                            <Setter Property="Foreground" Value="#FF2C3037" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </TabControl.ItemContainerStyle>
+                <TabControl.Resources>
+                    <Style TargetType="Separator">
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Separator">
+                                    <Border Width="1" Margin="8,6" Background="#FFC8CCD2" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </TabControl.Resources>
+
+                <TabItem Header="Insert">
+                    <WrapPanel>
+                        <Button Style="{StaticResource ClassicButton}" Content="Add" Tag="{StaticResource IconPlus}"
+                                Command="{Binding ImportCommand}" ToolTip="Bring in an STL, an OBJ, a 3MF or another project - its objects join what is already on the plate (Ctrl+I)" />
+                        <Separator />
+                        <Button Style="{StaticResource ClassicButton}" Content="Custom" Tag="{StaticResource IconCustom}"
+                                Command="{Binding InsertCustomCommand}"
+                                ToolTip="A cube, cylinder, cone, sphere or torus with its size, segments and roundness chosen before it is made" />
+                        <Separator />
+                        <Button Style="{StaticResource ClassicButton}" Content="Cube" Tag="{StaticResource IconCube}"
+                                Command="{Binding InsertCommand}" CommandParameter="Cube" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Cylinder" Tag="{StaticResource IconCylinder}"
+                                Command="{Binding InsertCommand}" CommandParameter="Cylinder" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Pyramid" Tag="{StaticResource IconPyramid}"
+                                Command="{Binding InsertCommand}" CommandParameter="Pyramid" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Cone" Tag="{StaticResource IconCone}"
+                                Command="{Binding InsertCommand}" CommandParameter="Cone" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Sphere" Tag="{StaticResource IconSphere}"
+                                Command="{Binding InsertCommand}" CommandParameter="Sphere" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Hexagon" Tag="{StaticResource IconHexagon}"
+                                Command="{Binding InsertCommand}" CommandParameter="Hexagon" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Wedge" Tag="{StaticResource IconWedge}"
+                                Command="{Binding InsertCommand}" CommandParameter="Wedge" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Torus" Tag="{StaticResource IconTorus}"
+                                Command="{Binding InsertCommand}" CommandParameter="Torus" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Tetrahedron" Tag="{StaticResource IconTetrahedron}"
+                                Command="{Binding InsertCommand}" CommandParameter="Tetrahedron" />
+                    </WrapPanel>
+                </TabItem>
+
+                <TabItem Header="Object">
+                    <WrapPanel>
+                        <Button Style="{StaticResource ClassicButton}" Content="Duplicate" Tag="{StaticResource IconDuplicate}"
+                                Command="{Binding DuplicateCommand}" ToolTip="Copy the selection and set it beside the original (Ctrl+D)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Copy" Tag="{StaticResource IconCopy}"
+                                Command="{Binding CopyCommand}" ToolTip="Copy the selection (Ctrl+C)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Cut" Tag="{StaticResource IconCut}"
+                                Command="{Binding CutCommand}" ToolTip="Copy the selection and take it away (Ctrl+X)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Paste" Tag="{StaticResource IconPaste}"
+                                Command="{Binding PasteCommand}" ToolTip="Paste exactly where it was copied from (Ctrl+V)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Delete" Tag="{StaticResource IconDelete}"
+                                Command="{Binding DeleteCommand}" ToolTip="Remove the selection (Del)" />
+                        <Separator />
+                        <Button Style="{StaticResource ClassicButton}" Content="Settle" Tag="{StaticResource IconDropToPlate}"
+                                Command="{Binding AlignToPlateCommand}" ToolTip="Set the selection down on the plate" />
+                        <!-- One button, as 3D Builder had; the axis is picked from its menu. -->
+                        <Button Style="{StaticResource ClassicButton}" Content="Mirror" Tag="{StaticResource IconMirror}"
+                                Click="OnClassicMirror" ToolTip="Mirror the selection across X, Y or Z">
+                            <Button.ContextMenu>
+                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="Mirror X" Command="{Binding MirrorCommand}" CommandParameter="X" />
+                                    <MenuItem Header="Mirror Y" Command="{Binding MirrorCommand}" CommandParameter="Y" />
+                                    <MenuItem Header="Mirror Z" Command="{Binding MirrorCommand}" CommandParameter="Z" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource ClassicButton}" Content="Measure" Tag="{StaticResource IconMeasure}"
+                                Command="{Binding BeginMeasureCommand}" ToolTip="Click two points to measure between them" />
+                    </WrapPanel>
+                </TabItem>
+
+                <TabItem Header="Edit">
+                    <WrapPanel>
+                        <Button Style="{StaticResource ClassicButton}" Content="Simplify" Tag="{StaticResource IconSimplify}"
+                                Command="{Binding SimplifyCommand}" ToolTip="Cut the triangle count down while keeping the shape" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Split" Tag="{StaticResource IconSplit}"
+                                Command="{Binding BeginSplitCommand}" ToolTip="Cut the selected object in two with a plane" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Smooth" Tag="{StaticResource IconSmooth}"
+                                Command="{Binding SmoothCommand}" ToolTip="Round the facets off" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Emboss" Tag="{StaticResource IconText}"
+                                Command="{Binding BeginEmbossCommand}" ToolTip="Raise lettering or a drawing off a face, or cut it in. Select one object." />
+                        <Button Style="{StaticResource ClassicButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
+                                Command="{Binding BeginExtrudeCommand}" ToolTip="Cut the model at a height and extend its outline straight down to a flat base" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Merge" Tag="{StaticResource IconMerge}"
+                                Command="{Binding BooleanCommand}" CommandParameter="Union" ToolTip="Fuse the selection into one solid (Ctrl+=)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Intersect" Tag="{StaticResource IconIntersect}"
+                                Command="{Binding BooleanCommand}" CommandParameter="Intersect" ToolTip="Keep only the overlapping volume" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Subtract" Tag="{StaticResource IconSubtract}"
+                                Command="{Binding BeginSubtractCommand}" ToolTip="Cut the last picked object out of the others (Ctrl+-)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Hollow" Tag="{StaticResource IconHollow}"
+                                Command="{Binding HollowCommand}" ToolTip="Turn a solid into a shell of a chosen wall thickness" />
+                    </WrapPanel>
+                </TabItem>
+
+                <TabItem Header="Paint">
+                    <WrapPanel>
+                        <Button Style="{StaticResource ClassicButton}" Content="Color" Tag="{StaticResource IconColour}"
+                                Command="{Binding PickColourCommand}" ToolTip="Paint the selection" />
+                        <Button Style="{StaticResource ClassicButton}" Content="Texture" Tag="{StaticResource IconTexture}"
+                                Command="{Binding BeginTextureCommand}" ToolTip="Cover a face with a pattern, raised in the model. Select one object." />
+                    </WrapPanel>
+                </TabItem>
+
+                <TabItem Header="View">
+                    <WrapPanel>
+                        <Button Style="{StaticResource ClassicButton}" Content="Center view" Tag="{StaticResource IconZoomFit}"
+                                Click="OnZoomExtents" ToolTip="Frame everything on the plate (F)" />
+                        <Separator />
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="Shadows" Tag="{StaticResource IconShadow}"
+                                      IsChecked="{Binding ShowShadows}" ToolTip="Shadows cast on the plate" />
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="Reflections" Tag="{StaticResource IconReflection}"
+                                      IsChecked="{Binding ShowReflections}" ToolTip="The model reflected in the plate" />
+                        <Separator />
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="Wireframe" Tag="{StaticResource IconWireframe}"
+                                      IsChecked="{Binding ShowWireframe}" ToolTip="Draw every triangle edge" />
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="Grid" Tag="{StaticResource IconGrid}"
+                                      IsChecked="{Binding ShowPlate}" ToolTip="Show or hide the plate and its grid" />
+                        <Separator />
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="X-ray" Tag="{StaticResource IconXray}"
+                                      IsChecked="{Binding ShowXray}" ToolTip="Fade everything not selected, to see parts hidden inside others (X)" />
+                    </WrapPanel>
+                </TabItem>
+
+                <TabItem Header="Help">
+                    <WrapPanel>
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="Get started" Tag="{StaticResource IconHelp}"
+                                      IsChecked="{Binding IsShortcutsPanelOpen, Mode=TwoWay}"
+                                      ToolTip="Every key the app answers to, and the drags worth knowing (F1)" />
+                        <Button Style="{StaticResource ClassicButton}" Content="User guide" Tag="{StaticResource IconGuide}"
+                                Click="OnUserGuide" ToolTip="The guides to each tool, on 3dfastcraft.com" />
+                    </WrapPanel>
+                </TabItem>
+            </TabControl>
+
+            <!-- The menu: 3D Builder's file and app commands, behind the three lines. -->
+            <ToggleButton x:Name="ClassicMenuButton" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,6,0,0"
+                          Tag="{StaticResource IconMenu}" AutomationProperties.Name="Menu" ToolTip="Menu"
+                          IsEnabled="{Binding NothingInHand}">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton" BasedOn="{StaticResource CornerButton}">
+                        <!-- Otherwise a click on the button while the menu is open closes it on the
+                             press and opens it again on the release. -->
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsOpen, ElementName=ClassicMenu}" Value="True">
+                                <Setter Property="IsHitTestVisible" Value="False" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ToggleButton.Style>
+            </ToggleButton>
+            <Popup x:Name="ClassicMenu" PlacementTarget="{Binding ElementName=ClassicMenuButton}" Placement="Bottom"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Closed="OnClassicMenuClosed"
+                   IsOpen="{Binding IsChecked, ElementName=ClassicMenuButton, Mode=TwoWay}">
+                <Border Background="White" BorderBrush="#FFD8DBE0" BorderThickness="1" Margin="0,0,8,8" TextElement.FontSize="14">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.22" />
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Width="260" Margin="0,6">
+                        <Button Style="{StaticResource MenuRowButton}" Content="New scene" Tag="{StaticResource IconNew}"
+                                Command="{Binding NewCommand}" Click="OnClassicMenuItem" ToolTip="Start an empty plate (Ctrl+N)" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Open" Tag="{StaticResource IconOpen}"
+                                Command="{Binding OpenCommand}" Click="OnClassicMenuItem" ToolTip="Open a project, replacing what is on the plate (Ctrl+O)" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Save" Tag="{StaticResource IconSave}"
+                                Command="{Binding SaveCommand}" Click="OnClassicMenuItem" ToolTip="Save the project (Ctrl+S)" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Save as" Tag="{StaticResource IconSaveAs}"
+                                Command="{Binding SaveAsCommand}" Click="OnClassicMenuItem" ToolTip="Save the project under a new name (Ctrl+Shift+S)" />
+                        <Border Height="1" Background="#FFE3E6EA" Margin="0,6" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Export STL / OBJ" Tag="{StaticResource IconExport}"
+                                Command="{Binding ExportCommand}" Click="OnClassicMenuItem"
+                                ToolTip="Export the selection, or everything when nothing is selected, for the slicer (Ctrl+E)" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Print drawing" Tag="{StaticResource IconDrawing}"
+                                Command="{Binding PrintDrawingCommand}" Click="OnClassicMenuItem"
+                                ToolTip="Front, top and right views and an isometric, with dimensions - to print or save as PDF (Ctrl+P)" />
+                        <Border Height="1" Background="#FFE3E6EA" Margin="0,6" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Project info" Tag="{StaticResource IconProject}"
+                                Command="{Binding ProjectCommand}" Click="OnClassicMenuItem"
+                                ToolTip="Notes kept in this project, and a summary of what is in it" />
+                        <Border Height="1" Background="#FFE3E6EA" Margin="0,6" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Feedback" Tag="{StaticResource IconFeedback}"
+                                Click="OnClassicFeedback" ToolTip="Questions, ideas and problems, on GitHub" />
+                        <ToggleButton x:Name="ClassicSettingsToggle" Style="{StaticResource MenuRowButton}" Content="Settings"
+                                      Tag="{StaticResource IconSettings}" ToolTip="Units, snapping and collision" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="About" Tag="{StaticResource IconAbout}"
+                                Click="OnClassicAbout" ToolTip="Version, license and where the source lives" />
+                    </StackPanel>
+
+                    <!-- Settings, beside the menu as 3D Builder opened them. App color mode is left
+                         out: the app has only the light one. -->
+                    <Border Width="250" Background="#FFF6F7F9" BorderBrush="#FFE3E6EA" BorderThickness="1,0,0,0" Padding="18,14"
+                            Visibility="{Binding IsChecked, ElementName=ClassicSettingsToggle, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Units" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,0,0,4" />
+                            <ListBox Style="{StaticResource RadioList}" ItemsSource="{Binding Units}"
+                                     SelectedItem="{Binding Unit, Mode=TwoWay}" AutomationProperties.Name="Units"
+                                     ToolTip="The unit the boxes read in. Models are stored and exported in millimeters." />
+
+                            <TextBlock Text="Snapping" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
+                            <ToggleButton Style="{StaticResource SwitchToggle}" IsChecked="{Binding Snapping, Mode=TwoWay}"
+                                          AutomationProperties.Name="Snapping" ToolTip="Moves snap to whole millimeters" />
+
+                            <TextBlock Text="Collision" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
+                            <ToggleButton Style="{StaticResource SwitchToggle}" IsChecked="{Binding StopOnContact, Mode=TwoWay}"
+                                          AutomationProperties.Name="Collision" ToolTip="A part being moved stops where it meets another rather than passing through it (C)" />
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </Grid>
+
         <!-- Status bar -->
         <Border DockPanel.Dock="Bottom" Background="#FFEDEEF0" BorderBrush="#FFD8DBE0" BorderThickness="0,1,0,0">
             <Grid Margin="10,5">
@@ -968,7 +1470,9 @@
                 <StackPanel IsEnabled="{Binding NothingInHand}">
                     <view:GroupWrap>
                         <WrapPanel>
+                            <!-- Assembly and Lock move are the app's own, so Classic, after 3D Builder, has neither. -->
                             <Button Style="{StaticResource SideToolButton}" Content="Assembly" Tag="{StaticResource IconAssembly}"
+                                    Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}"
                                     Command="{Binding AssembleCommand}" AutomationProperties.Name="Assembly"
                                     ToolTip="Keep the selected objects together in the objects list. They stay separate objects: click the assembly's name to select them all, and Reassemble puts them back where they are now. With an assembly picked by its name, the other selected objects are added to it. Needs at least one object selected." />
                             <Button Style="{StaticResource SideToolButton}" Content="Group" Tag="{StaticResource IconGroup}"
@@ -978,7 +1482,7 @@
                                     Command="{Binding UngroupCommand}" AutomationProperties.Name="Ungroup"
                                     ToolTip="Split the selection into its separate pieces (Ctrl+Shift+G). With an assembly picked by its name, remove the assembly instead: its parts stay where they are, as they are." />
                         </WrapPanel>
-                        <WrapPanel>
+                        <WrapPanel Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}">
                             <ToggleButton Style="{StaticResource SideToolToggle}" Content="Lock move" Tag="{StaticResource IconLockMove}"
                                           IsChecked="{Binding LockFreeMove, Mode=TwoWay}" AutomationProperties.Name="Lock move"
                                           ToolTip="Lock move - on: a part is moved by dragging it only while Move is chosen in the bar under the view. In Rotate and Scale, dragging a part does nothing; its rings and handles still work." />
@@ -1228,7 +1732,7 @@
 
                 <!-- Split panel, shown only while a split is being set up. Blue like every other
                      tool's panel; beige is kept for printing advice. -->
-                <Border Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -1449,7 +1953,7 @@
 
                 <!-- Align-to-face panel, shown only while that tool is running. Shares Split's row:
                      the two never run together. -->
-                <Border Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsAlignFaceMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow x:Name="AlignFacePanel">
@@ -1526,7 +2030,7 @@
 
                 <!-- Centre-face-to-face panel, shown only while that tool is running. Shares
                      Split's row: none of them ever run together. -->
-                <Border Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsCentreFaceMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -1561,7 +2065,7 @@
 
                 <!-- Sketch panel, shown only while sketching. Shares a row with Measure: the two are
                      never out at once. -->
-                <Border Grid.Row="3" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="3" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         AutomationProperties.AutomationId="SketchPanel"
                         Visibility="{Binding IsSketchMode, Converter={StaticResource BoolToVisibility}}">
@@ -1664,7 +2168,7 @@
                 </Border>
 
                 <!-- Measure panel, shown only while measuring -->
-                <Border Grid.Row="3" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="3" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsMeasureMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -1695,7 +2199,7 @@
                 </Border>
 
                 <!-- Engrave panel, shown only while a face is being picked -->
-                <Border Grid.Row="4" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="4" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsEngraveMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -1804,7 +2308,7 @@
                 </Border>
 
                 <!-- Keyhole panel, shown while keyholes are being placed on a face -->
-                <Border Grid.Row="5" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsWallMountMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -1900,7 +2404,7 @@
                 </Border>
 
                 <!-- Lettering panel, shown only while a face is being lettered -->
-                <Border Grid.Row="5" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsEmbossMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2214,7 +2718,7 @@
                      applies to the whole selection and Selected is null once more than one
                      object is picked. -->
                 <!-- Connect objects panel: pins through the face two parts rest against each other on. -->
-                <Border Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsConnectMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2324,7 +2828,7 @@
                 </Border>
 
                 <!-- Extrude down panel. The plane on the model shows where the cut goes. -->
-                <Border Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsExtrudeMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2353,7 +2857,7 @@
 
                 <!-- Subtract panel. A boolean cannot be taken back except by undo, and the two
                      settings here change what it produces, so it asks before it cuts. -->
-                <Border Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsSubtractMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2888,7 +3392,8 @@
                      than running off the bottom of the window. See View/ToolPanel. -->
                 <ScrollViewer Grid.Row="9" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0"
                               Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}">
-                    <Border Padding="8" Background="#FFEFF5FF" BorderBrush="#FFB8D2F0"
+                    <Border view:ToolStrip.IsSection="True" Padding="8" Background="#FFEFF5FF" BorderBrush="#FFB8D2F0"
+                            Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}"
                             BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
                         <view:ColumnFlow>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -3096,6 +3601,8 @@
             </Border>
 
             <!-- Floating manipulator bar: mode buttons, then the live values for that mode -->
+            <!-- In Beginner and Advanced; Classic has its own, below. -->
+            <Grid Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}">
             <Border VerticalAlignment="Bottom" HorizontalAlignment="Center"
                     Margin="0,0,0,18" Padding="6,4" CornerRadius="6"
                     Background="#F2FFFFFF" BorderBrush="#FFC8CCD2" BorderThickness="1"
@@ -3449,6 +3956,208 @@
                     </ToggleButton>
                 </StackPanel>
             </Border>
+            </Grid>
+
+            <!-- Classic: the bar as 3D Builder had it - Move, Rotate and Scale as big square
+                 buttons, then X, Y and Z, and the unit. The same values and the same commands as
+                 the bar above; only the switches 3D Builder never had (snap, stop on contact, keep
+                 on plate, per cent, the scale readings, Each) are left to Beginner and Advanced. -->
+            <Grid Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
+            <Border VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                    Margin="0,0,0,18" Padding="0" CornerRadius="2"
+                    Background="#F7FFFFFF" BorderBrush="#FFD5D9DE" BorderThickness="1"
+                    Visibility="{Binding ShowManipulatorBar, Converter={StaticResource BoolToVisibility}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.15" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Style="{StaticResource ClassicModeButton}" ToolTip="Move (M)"
+                                  AutomationProperties.Name="Move"
+                                  IsChecked="{Binding IsMoveMode, Mode=TwoWay}">
+                        <Path Data="M10,0 L13,3 L11,3 L11,9 L17,9 L17,7 L20,10 L17,13 L17,11 L11,11 L11,17 L13,17 L10,20 L7,17 L9,17 L9,11 L3,11 L3,13 L0,10 L3,7 L3,9 L9,9 L9,3 L7,3 Z"
+                              Fill="#FF33383F" Stretch="Uniform" Width="20" Height="20" />
+                    </ToggleButton>
+                    <ToggleButton Style="{StaticResource ClassicModeButton}" ToolTip="Rotate (R)"
+                                  AutomationProperties.Name="Rotate"
+                                  IsChecked="{Binding IsRotateMode, Mode=TwoWay}">
+                        <Viewbox Width="20" Height="20">
+                            <Canvas Width="20" Height="20">
+                                <Path Data="M10,3.5 A6.5,6.5 0 1 1 3.5,10"
+                                      Stroke="#FF33383F" StrokeThickness="1.9" Fill="{x:Null}"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                <Path Data="M9.4,0.4 L14.2,3.5 L9.4,6.6 Z" Fill="#FF33383F" />
+                            </Canvas>
+                        </Viewbox>
+                    </ToggleButton>
+                    <ToggleButton Style="{StaticResource ClassicModeButton}" ToolTip="Scale (S). While dragging a handle: Ctrl flips the lock, Shift snaps to whole millimeters."
+                                  AutomationProperties.Name="Resize"
+                                  Visibility="{Binding ResizeOffered, Converter={StaticResource BoolToVisibility}}"
+                                  IsChecked="{Binding IsScaleMode, Mode=TwoWay}">
+                        <Path Data="M2,2 L18,2 L18,18 L2,18 Z M2,2 L2,7 M2,2 L7,2 M18,18 L13,18 M18,18 L18,13"
+                              Stroke="#FF33383F" StrokeThickness="1.8" Fill="{x:Null}"
+                              Stretch="Uniform" Width="20" Height="20" />
+                    </ToggleButton>
+
+                    <!-- Move: where it is. -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0"
+                                Visibility="{Binding IsMoveMode, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" DataContext="{Binding Selected}"
+                                    Visibility="{Binding DataContext.HasOneSelected,
+                                                 RelativeSource={RelativeSource AncestorType=Window},
+                                                 Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding DataContext.ObjectPositionX, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding DataContext.ObjectPositionY, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding DataContext.ObjectPositionZ, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding HasManySelected, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupX, Converter={StaticResource Mixed}, ConverterParameter=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupY, Converter={StaticResource Mixed}, ConverterParameter=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupZ, Converter={StaticResource Mixed}, ConverterParameter=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="{Binding UnitLabel}" Style="{StaticResource GizmoUnit}" Margin="6,0,14,0" />
+                    </StackPanel>
+
+                    <!-- Rotate: the turn about each axis, in degrees. -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0"
+                                Visibility="{Binding IsRotateMode, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" DataContext="{Binding Selected}"
+                                    Visibility="{Binding DataContext.HasOneSelected,
+                                                 RelativeSource={RelativeSource AncestorType=Window},
+                                                 Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding RotationX, StringFormat=N1, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding RotationY, StringFormat=N1, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding RotationZ, StringFormat=N1, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding HasManySelected, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupRoll, Converter={StaticResource Mixed}, ConverterParameter=N1, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupPitch, Converter={StaticResource Mixed}, ConverterParameter=N1, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupYaw, Converter={StaticResource Mixed}, ConverterParameter=N1, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="deg" Style="{StaticResource GizmoUnit}" Margin="6,0,14,0" />
+                    </StackPanel>
+
+                    <!-- Scale: the size along each axis, and the lock that keeps its proportions. -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0"
+                                Visibility="{Binding IsScaleMode, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" DataContext="{Binding Selected}"
+                                    Visibility="{Binding DataContext.HasOneSelected,
+                                                 RelativeSource={RelativeSource AncestorType=Window},
+                                                 Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel ToolTip="Width - along X">
+                                <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding DataContext.ObjectSizeX, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                            </StackPanel>
+                            <StackPanel ToolTip="Depth - along Y">
+                                <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding DataContext.ObjectSizeY, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                            </StackPanel>
+                            <StackPanel ToolTip="Height - along Z">
+                                <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="transform"
+                                         Text="{Binding DataContext.ObjectSizeZ, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding HasManySelected, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel ToolTip="Width of the selection - along X">
+                                <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupSizeX, Converter={StaticResource Mixed}, ConverterParameter=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                            </StackPanel>
+                            <StackPanel ToolTip="Depth of the selection - along Y">
+                                <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupSizeY, Converter={StaticResource Mixed}, ConverterParameter=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                            </StackPanel>
+                            <StackPanel ToolTip="Height of the selection - along Z">
+                                <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                                <TextBox Style="{StaticResource ClassicGizmoMixedBox}" Tag="transform"
+                                         Text="{Binding GroupSizeZ, Converter={StaticResource Mixed}, ConverterParameter=0.####, UpdateSourceTrigger=LostFocus}" />
+                                <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="{Binding UnitLabel}" Style="{StaticResource GizmoUnit}" Margin="6,0,4,0" />
+                        <ToggleButton Style="{StaticResource ClassicModeButton}" Width="36"
+                                      ToolTip="Keep proportions while scaling. Hold Ctrl while dragging a handle to do the opposite."
+                                      AutomationProperties.Name="Keep proportions"
+                                      IsChecked="{Binding UniformScale, Mode=TwoWay}">
+                            <Path Data="M6,9 L6,5 A4,4 0 0 1 14,5 L14,9 M4,9 L16,9 L16,18 L4,18 Z"
+                                  Stroke="#FF33383F" StrokeThickness="1.8" Fill="{x:Null}"
+                                  Stretch="Uniform" Width="15" Height="15" />
+                        </ToggleButton>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            </Grid>
 
             <TextBlock Margin="16" VerticalAlignment="Top" HorizontalAlignment="Left"
                        Foreground="#FF4A4F55" FontSize="13"
@@ -3467,15 +4176,41 @@
         </Grid>
     </DockPanel>
 
+    <!-- Classic's tool bar: while a tool is in hand its settings take the ribbon's place, laid out
+         across, as 3D Builder did. The panels are the side panel's own, moved here while Classic is
+         chosen - see View/ToolStrip. Laid over the window rather than in the ribbon's row: in the
+         row, a bar taller than the ribbon pushed the view down, and a view that changes size is
+         black until it draws again - a flash every time a tool opened. Over it, the view keeps its
+         size and a tall bar only covers the top of it. At least as tall as the ribbon, to hide it. -->
+    <Border x:Name="ClassicToolBar" Visibility="Collapsed" view:ColumnFlow.Strip="True" VerticalAlignment="Top"
+            MinHeight="{Binding ActualHeight, ElementName=ClassicRibbon}"
+            Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="0,0,0,1">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel x:Name="ClassicToolHost" Orientation="Horizontal" Margin="14,6" VerticalAlignment="Center" />
+        </ScrollViewer>
+    </Border>
+
     <!-- Classic or Advanced: which tools the ribbon shows. At the right of the tab headers, where
          PrusaSlicer keeps its own switch, and outside the ribbon so a tool in hand does not grey it
          out. Not focusable, so a letter typed afterwards reaches the window's keys rather than
          picking a mode by its first letter. -->
-    <ComboBox HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,10,0" MinWidth="150"
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,10,0">
+    <!-- Classic: Save, Undo and Redo at the top right, where 3D Builder kept them. -->
+    <StackPanel Orientation="Horizontal" Margin="0,0,10,0" IsEnabled="{Binding NothingInHand}" VerticalAlignment="Center"
+                Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
+        <Button Style="{StaticResource CornerButton}" Tag="{StaticResource IconSave}" Command="{Binding SaveCommand}"
+                AutomationProperties.Name="Save" ToolTip="Save the project (Ctrl+S)" />
+        <Border Width="1" Margin="6,8" Background="#80FFFFFF" />
+        <Button Style="{StaticResource CornerButton}" Tag="{StaticResource IconUndo}" Command="{Binding UndoCommand}"
+                AutomationProperties.Name="Undo" ToolTip="{Binding UndoLabel, StringFormat='{}{0} (Ctrl+Z)'}" />
+        <Button Style="{StaticResource CornerButton}" Tag="{StaticResource IconRedo}" Command="{Binding RedoCommand}"
+                AutomationProperties.Name="Redo" ToolTip="Redo what was undone (Ctrl+Y)" />
+    </StackPanel>
+    <ComboBox MinWidth="150" VerticalAlignment="Center"
               Focusable="False"
               ItemsSource="{Binding UiModes}" SelectedItem="{Binding UiMode, Mode=TwoWay}"
               AutomationProperties.AutomationId="UiMode"
-              ToolTip="Classic: the tools 3D Builder had. Advanced: every tool - sketches, holes, the Library, blueprints, pivots, the session recorder. Keys work at both levels; only buttons are hidden.">
+              ToolTip="Beginner: the tools 3D Builder had, on this app's tabs. Classic: 3D Builder's own tabs and buttons, as it had them. Advanced: every tool - sketches, holes, the Library, blueprints, pivots, the session recorder. Keys work at both levels; only buttons are hidden.">
         <ComboBox.ItemTemplate>
             <DataTemplate>
                 <StackPanel Orientation="Horizontal" ToolTip="{Binding Hint}">
@@ -3485,6 +4220,7 @@
             </DataTemplate>
         </ComboBox.ItemTemplate>
     </ComboBox>
+    </StackPanel>
 
     <!-- Over everything while a long operation runs.
          A filled Border takes every mouse event that would have reached the ribbon or the

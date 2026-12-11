@@ -1,7 +1,7 @@
 namespace FastCraft3D.ViewModels;
 
 /// <summary>
-/// How much of the ribbon is shown.
+/// How much of the ribbon is shown, and in Classic, which ribbon.
 ///
 /// Only ribbon buttons are ever hidden - never a tool's own settings, and never a key - so
 /// nothing a project holds and no habit anybody has depends on which is chosen. There was a third
@@ -10,7 +10,13 @@ namespace FastCraft3D.ViewModels;
 /// </summary>
 public enum UiLevel
 {
-    /// <summary>Only the tools 3D Builder had, for anyone carrying on where it left off.</summary>
+    /// <summary>Only the tools 3D Builder had, on this app's own tabs. Was called Classic until 4.12.</summary>
+    Beginner,
+
+    /// <summary>
+    /// 3D Builder's own ribbon - its tabs in its order, its buttons on each, its menu - for anyone
+    /// carrying on where it left off. A ribbon of its own in the window, not the other one thinned.
+    /// </summary>
     Classic,
 
     /// <summary>Every tool there is.</summary>

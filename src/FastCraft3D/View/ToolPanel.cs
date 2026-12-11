@@ -32,6 +32,71 @@ public class ToolPanel : UserControl
         }));
     }
 
+    /// <summary>
+    /// In Classic's tool bar a panel lays its rows out across rather than down - see ToolStrip. Its
+    /// root is the stack of rows every tool panel has; each row is centred on the bar's height, a
+    /// slider given a width it no longer gets from the stack, and a note kept narrow enough to wrap.
+    /// What is changed is written down and put back when the panel leaves the bar.
+    /// </summary>
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == ColumnFlow.StripProperty) LayAcross((bool)e.NewValue);
+    }
+
+    private readonly List<(DependencyObject Owner, DependencyProperty Property, object Value)> beforeStrip = [];
+
+    /// <summary>The rows in the order the panel had them, while the bar has moved its buttons to the end.</summary>
+    private List<UIElement>? orderBeforeStrip;
+
+    private void LayAcross(bool across)
+    {
+        foreach (var (owner, property, value) in beforeStrip)
+        {
+            if (value == DependencyProperty.UnsetValue) owner.ClearValue(property);
+            else owner.SetValue(property, value);
+        }
+        beforeStrip.Clear();
+
+        if (orderBeforeStrip is not null && Content is StackPanel stack)
+        {
+            stack.Children.Clear();
+            foreach (var row in orderBeforeStrip) stack.Children.Add(row);
+            orderBeforeStrip = null;
+        }
+
+        if (!across || Content is not StackPanel { Orientation: Orientation.Vertical } root) return;
+
+        // Buttons last, as every other panel in the bar has them: down the side panel a note under
+        // the buttons reads as a footnote, across the bar it came after Apply and Cancel.
+        var rows = root.Children.OfType<UIElement>().ToList();
+        var buttons = rows.Where(r => r is Panel p && p.Children.Count > 0
+                                      && p.Children.OfType<UIElement>().All(c => c is Button)).ToList();
+        if (buttons.Count > 0 && rows.IndexOf(buttons[^1]) < rows.Count - 1)
+        {
+            orderBeforeStrip = rows;
+            root.Children.Clear();
+            foreach (var row in rows.Except(buttons).Concat(buttons)) root.Children.Add(row);
+        }
+
+        Change(root, StackPanel.OrientationProperty, Orientation.Horizontal);
+        foreach (var row in root.Children.OfType<FrameworkElement>())
+        {
+            Change(row, MarginProperty, new Thickness(0, 0, 14, 0));
+            Change(row, VerticalAlignmentProperty, VerticalAlignment.Center);
+            if (row is Slider && double.IsNaN(row.Width)) Change(row, WidthProperty, 150.0);
+            if (row is TextBlock { TextWrapping: not TextWrapping.NoWrap } or Border) Change(row, MaxWidthProperty, 280.0);
+        }
+
+        void Change(DependencyObject owner, DependencyProperty property, object value)
+        {
+            var before = owner.ReadLocalValue(property);
+            if (before is System.Windows.Data.BindingExpressionBase) return; // bound: leave it to its binding
+            beforeStrip.Add((owner, property, before));
+            owner.SetValue(property, value);
+        }
+    }
+
     /// <summary>Puts a panel in the window, or takes it away when given null. Set by the main window.</summary>
     public static Action<ToolPanel?>? Host { get; set; }
 
