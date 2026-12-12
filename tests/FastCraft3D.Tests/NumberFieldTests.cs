@@ -92,7 +92,7 @@ public class NumberFieldTests
     }
 
     /// <summary>
-    /// Every number box gets the behaviour through its style, so a box has to have one of the two.
+    /// Every number box gets the behaviour through its style, so a box has to have one of them - Classic's is based on the bar's own.
     /// A box tagged as a number with neither was the gap that left most tool panels without it.
     /// </summary>
     [Fact]
@@ -106,7 +106,7 @@ public class NumberFieldTests
         var bare = new List<string>();
         foreach (var file in files)
             foreach (Match m in Regex.Matches(File.ReadAllText(file), @"<TextBox\b[^>]*>", RegexOptions.Singleline))
-                if (m.Value.Contains("Tag=\"number\"") && !Regex.IsMatch(m.Value, @"Resource (NumberBox|GizmoBox)\}"))
+                if (m.Value.Contains("Tag=\"number\"") && !Regex.IsMatch(m.Value, @"Resource (NumberBox|GizmoBox|ClassicGizmoBox)\}"))
                     bare.Add($"{Path.GetFileName(file)}: {m.Value[..Math.Min(80, m.Value.Length)]}");
 
         Assert.Empty(bare);
