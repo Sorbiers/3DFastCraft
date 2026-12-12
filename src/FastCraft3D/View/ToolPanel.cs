@@ -46,8 +46,10 @@ public class ToolPanel : UserControl
 
     private readonly List<(DependencyObject Owner, DependencyProperty Property, object Value)> beforeStrip = [];
 
-    /// <summary>The rows in the order the panel had them, while the bar has moved its buttons to the end.</summary>
+    /// <summary>The rows in the order the panel had them, while the bar has moved its buttons to the front.</summary>
     private List<UIElement>? orderBeforeStrip;
+
+    private Action? undress;
 
     private void LayAcross(bool across)
     {
@@ -57,6 +59,8 @@ public class ToolPanel : UserControl
             else owner.SetValue(property, value);
         }
         beforeStrip.Clear();
+        undress?.Invoke();
+        undress = null;
 
         if (orderBeforeStrip is not null && Content is StackPanel stack)
         {
@@ -65,18 +69,19 @@ public class ToolPanel : UserControl
             orderBeforeStrip = null;
         }
 
+        // Before the rows are moved about, while they can still be told apart by where they stand.
+        if (across) undress = BarSkin.Dress(this);
+
         if (!across || Content is not StackPanel { Orientation: Orientation.Vertical } root) return;
 
-        // Buttons last, as every other panel in the bar has them: down the side panel a note under
-        // the buttons reads as a footnote, across the bar it came after Apply and Cancel.
+        // Cancel and Apply first, as every other panel in the bar has them, and 3D Builder had.
         var rows = root.Children.OfType<UIElement>().ToList();
-        var buttons = rows.Where(r => r is Panel p && p.Children.Count > 0
-                                      && p.Children.OfType<UIElement>().All(c => c is Button)).ToList();
-        if (buttons.Count > 0 && rows.IndexOf(buttons[^1]) < rows.Count - 1)
+        var buttons = rows.Where(BarSkin.IsActions).ToList();
+        if (buttons.Count > 0)
         {
             orderBeforeStrip = rows;
             root.Children.Clear();
-            foreach (var row in rows.Except(buttons).Concat(buttons)) root.Children.Add(row);
+            foreach (var row in buttons.Concat(rows.Except(buttons))) root.Children.Add(row);
         }
 
         Change(root, StackPanel.OrientationProperty, Orientation.Horizontal);
@@ -84,7 +89,7 @@ public class ToolPanel : UserControl
         {
             Change(row, MarginProperty, new Thickness(0, 0, 14, 0));
             Change(row, VerticalAlignmentProperty, VerticalAlignment.Center);
-            if (row is Slider && double.IsNaN(row.Width)) Change(row, WidthProperty, 150.0);
+            if (row is Slider && double.IsNaN(row.Width)) Change(row, WidthProperty, 220.0);
             if (row is TextBlock { TextWrapping: not TextWrapping.NoWrap } or Border) Change(row, MaxWidthProperty, 280.0);
         }
 

@@ -2579,9 +2579,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Everything the plate is drawn from, so a change to any of it redraws it.</summary>
+    /// <remarks>
+    /// Classic's table is 3D Builder's: no colored axes, and always the distances, whatever the
+    /// Scene panel of the other modes was left at - Classic has no such panel to change them in.
+    /// </remarks>
     private PlateLook PlateNow() => new(
         viewModel.PlateWidth, viewModel.PlateDepth, viewModel.PlateHeight,
-        viewModel.ShowAxes, viewModel.ShowZAxis, viewModel.ShowGridLabels,
+        viewModel.ShowAxes && !viewModel.IsClassicMode, viewModel.ShowZAxis && !viewModel.IsClassicMode,
+        viewModel.ShowGridLabels || viewModel.IsClassicMode,
         viewModel.Unit.Label, viewModel.Unit.Millimetres, Endless: viewModel.IsClassicMode);
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)

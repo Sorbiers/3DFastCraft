@@ -27,6 +27,9 @@ public class GizmoControllerTests
     {
         public const double PixelsPerMm = 4.0;
 
+        /// <summary>How far the view is zoomed, about the middle of the scene.</summary>
+        public double Zoom { get; set; } = 1.0;
+
         /// <summary>Set false to stand in for a viewport mid-resize.</summary>
         public bool Ready { get; set; } = true;
 
@@ -34,7 +37,7 @@ public class GizmoControllerTests
         {
             // A viewport that cannot project collapses everything onto one point.
             screen = Ready
-                ? new Point(500 + world.X * PixelsPerMm, 400 - world.Z * PixelsPerMm)
+                ? new Point(500 + world.X * PixelsPerMm * Zoom, 400 - world.Z * PixelsPerMm * Zoom)
                 : new Point(0, 0);
             return true;
         }
@@ -839,6 +842,25 @@ public class GizmoControllerTests
         Assert.True(gizmo.IsStale());
         gizmo.Reposition();
         Assert.Equal(Visibility.Visible, HandleFor(canvas, MinusX).Visibility);
+    });
+
+    /// <summary>Zooming straight at a part leaves its middle where it was on screen, and the arrows still have to follow its edges.</summary>
+    [Fact]
+    public void ZoomingStraightAtAPartMovesItsArrows() => RunSta(() =>
+    {
+        var scene = new Scene();
+        scene.Objects.Add(new SceneObject("A", Primitives.Box(20, 20, 20)) { IsSelected = true });
+        var projector = new FrontProjector();
+        var gizmo = new GizmoController(new Canvas(), projector, scene, new UndoStack(scene)) { Mode = GizmoMode.Move };
+        gizmo.Rebuild();
+        gizmo.Reposition();
+        Assert.False(gizmo.IsStale());
+
+        projector.Zoom = 0.4;
+        Assert.True(gizmo.IsStale());
+
+        gizmo.Reposition();
+        Assert.False(gizmo.IsStale());
     });
 
     [Fact]

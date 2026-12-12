@@ -25,9 +25,8 @@ public sealed class ColumnFlow : Panel
     public static void SetSpan(DependencyObject d, bool value) => d.SetValue(SpanProperty, value);
 
     /// <summary>
-    /// Laid out across, for Classic's tool bar (see <see cref="ToolStrip"/>): the title, then the
-    /// settings in columns no taller than <see cref="StripHeight"/>, then the buttons, all in one
-    /// row. Inherited, so the bar sets it once for every panel put in it.
+    /// Laid out across, for Classic's tool bar (see <see cref="ToolStrip"/>): the buttons, the
+    /// title, then the settings in columns no taller than <see cref="StripHeight"/>, all in one row. Inherited, so the bar sets it once for every panel put in it.
     /// </summary>
     public static readonly DependencyProperty StripProperty = DependencyProperty.RegisterAttached(
         "Strip", typeof(bool), typeof(ColumnFlow),
@@ -37,6 +36,12 @@ public sealed class ColumnFlow : Panel
 
     public static bool GetStrip(DependencyObject d) => (bool)d.GetValue(StripProperty);
     public static void SetStrip(DependencyObject d, bool value) => d.SetValue(StripProperty, value);
+
+    /// <summary>Between one setting and the next along the bar.</summary>
+    private const double StripGap = 20;
+
+    /// <summary>Between one row and the next in a column of the bar.</summary>
+    private const double StripRowGap = 4;
 
     /// <summary>The least a column of the bar is given, for a slider alone in one.</summary>
     private const double MinimumStripColumn = 160;
@@ -147,8 +152,8 @@ public sealed class ColumnFlow : Panel
     }
 
     /// <summary>
-    /// The bar's layout: the title, the settings filled down columns no taller than the strip and
-    /// then across, and the rows of buttons last, the title and buttons centred on the height.
+    /// The bar's layout: Cancel and Apply first, then the title if it is shown, then the settings
+    /// filled down columns no taller than the strip and across. Everything is centred on the height.
     /// A panel of tool settings (a ToolPanel's) is given all the width it wants, since it lays
     /// itself out across; anything else is a column wide, so a note wraps rather than running on.
     /// </summary>
@@ -156,79 +161,71 @@ public sealed class ColumnFlow : Panel
     {
         var children = InternalChildren;
         placed = new Rect[children.Count];
+        var actions = new List<int>();
         var settings = new List<int>();
-        var buttons = new List<int>();
 
         for (int i = 0; i < children.Count; i++)
         {
             var child = children[i];
+            bool wide = i == 0 || child is ContentControl or Panel;
+            if (measure) child.Measure(new Size(wide ? double.PositiveInfinity : ColumnWidth, double.PositiveInfinity));
             if (child.Visibility == Visibility.Collapsed) continue;
 
-            bool wide = i == 0 || child is ContentControl || IsButtonRow(child);
-            if (measure) child.Measure(new Size(wide ? double.PositiveInfinity : ColumnWidth, double.PositiveInfinity));
-
-            if (i == 0) continue;
-            if (IsButtonRow(child)) buttons.Add(i);
-            else settings.Add(i);
+            if (BarSkin.IsActions(child)) actions.Add(i);
+            else if (i > 0) settings.Add(i);
         }
 
         double x = 0, height = 0;
-        if (children.Count > 0 && children[0].Visibility != Visibility.Collapsed)
+        var columns = new List<List<int>>();
+
+        void Alone(int i)
         {
-            var title = children[0].DesiredSize;
-            placed[0] = new Rect(0, 0, title.Width, title.Height);
-            x = title.Width + 2 * Gap;
-            height = title.Height;
+            var size = children[i].DesiredSize;
+            placed[i] = new Rect(x, 0, size.Width, size.Height);
+            x += size.Width + StripGap;
+            height = Math.Max(height, size.Height);
+            columns.Add([i]);
         }
 
-        // Every setting in a column is given the column's width, as a column is in the side panel:
-        // a slider asks for almost none of its own and came out a stub.
-        double columnX = x, y = 0, columnWidth = 0;
+        foreach (int i in actions) Alone(i);
+        if (children.Count > 0 && children[0].Visibility != Visibility.Collapsed && !actions.Contains(0)) Alone(0);
+
+        double y = 0;
         var column = new List<int>();
         void EndColumn()
         {
-            columnWidth = Math.Max(columnWidth, MinimumStripColumn);
-            foreach (int k in column) placed[k].Width = columnWidth;
-            column.Clear();
+            if (column.Count == 0) return;
+
+            // Every setting in a column is given the column's width, as a column is in the side
+            // panel. A slider or a box to type in asks for almost none of its own.
+            double width = column.Max(k => children[k] is Slider or TextBox
+                ? Math.Max(children[k].DesiredSize.Width, MinimumStripColumn)
+                : children[k].DesiredSize.Width);
+            foreach (int k in column) placed[k].Width = width;
+            x += width + StripGap;
+            y = 0;
+            columns.Add(column);
+            column = [];
         }
 
         foreach (int i in settings)
         {
             var size = children[i].DesiredSize;
-            if (y > 0 && y + size.Height > StripHeight)
-            {
-                EndColumn();
-                columnX += columnWidth + Gap;
-                y = 0;
-                columnWidth = 0;
-            }
-
-            placed[i] = new Rect(columnX, y, size.Width, size.Height);
+            if (y > 0 && y + size.Height > StripHeight) EndColumn();
+            placed[i] = new Rect(x, y, size.Width, size.Height);
             column.Add(i);
-            y += size.Height;
-            columnWidth = Math.Max(columnWidth, size.Width);
-            height = Math.Max(height, y);
+            y += size.Height + StripRowGap;
+            height = Math.Max(height, y - StripRowGap);
         }
-        if (column.Count > 0) EndColumn();
+        EndColumn();
 
-        if (settings.Count > 0) x = columnX + columnWidth + 2 * Gap;
-
-        foreach (int i in buttons)
+        foreach (var c in columns)
         {
-            var size = children[i].DesiredSize;
-            placed[i] = new Rect(x, 0, size.Width, size.Height);
-            x += size.Width + Gap;
-            height = Math.Max(height, size.Height);
+            double down = Math.Max(0, (height - placed[c[^1]].Bottom) / 2);
+            foreach (int k in c) placed[k].Y += down;
         }
 
-        // The title and the buttons sit in the middle of whatever height the settings took.
-        foreach (int i in buttons.Prepend(0))
-        {
-            if (i >= children.Count || children[i].Visibility == Visibility.Collapsed) continue;
-            placed[i].Y = Math.Max(0, (height - placed[i].Height) / 2);
-        }
-
-        return new Size(Math.Max(0, x - Gap), height);
+        return new Size(Math.Max(0, x - StripGap), height);
     }
 
     private static double Finite(double width, double desired) => double.IsInfinity(width) ? desired : width;

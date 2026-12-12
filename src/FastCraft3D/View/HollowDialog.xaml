@@ -5,7 +5,7 @@
                 Title="Hollow">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+        <TextBlock x:Name="SubjectText" view:BarSkin.In="Hidden" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
 
         <!-- Classic hides the method, the detail and the open side, as 3D Builder asked only for a
              wall: see HollowDialog's simple. -->
@@ -23,7 +23,7 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Wall" Style="{DynamicResource FieldLabel}" Width="62" />
+            <TextBlock Text="Wall" view:BarSkin.Text="Wall thickness" Style="{DynamicResource FieldLabel}" Width="62" />
             <TextBox x:Name="WallBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnWallTyped" />
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
@@ -54,7 +54,7 @@
             </ComboBox>
         </StackPanel>
 
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
+        <Border view:BarSkin.In="Hidden" Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
                 Background="#FFFFF6E8" BorderBrush="#FFE8C88A" BorderThickness="1">
             <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#FF6B4E12" />
         </Border>

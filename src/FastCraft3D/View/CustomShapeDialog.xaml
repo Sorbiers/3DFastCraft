@@ -4,8 +4,8 @@
                 xmlns:view="clr-namespace:FastCraft3D.View"
                 Title="Custom shape">
 
-    <view:ColumnFlow>
-        <TextBlock Text="A shape with its size and smoothness chosen before it is made. The preview is on the plate."
+    <view:ColumnFlow StripHeight="40">
+        <TextBlock view:BarSkin.In="Hidden" Text="A shape with its size and smoothness chosen before it is made. The preview is on the plate."
                    TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -41,7 +41,7 @@
                        ToolTip="How many flat sides make up a curve: round the circumference, or round each rounded edge of a cube." />
             <TextBox x:Name="SegmentsBox" view:NumberField.Whole="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomSegments" />
-            <TextBlock x:Name="SegmentsNote" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="SegmentsNote" view:BarSkin.In="Hidden" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal">
@@ -49,7 +49,7 @@
                        ToolTip="Pole to pole on a sphere, round the tube on a ring." />
             <TextBox x:Name="RingsBox" view:NumberField.Whole="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomRings" />
-            <TextBlock x:Name="RingsNote" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="RingsNote" view:BarSkin.In="Hidden" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -57,10 +57,10 @@
                        ToolTip="The radius of the rounded edges. Only a cube or a cylinder has edges to round." />
             <TextBox x:Name="RoundnessBox" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomRoundness" />
-            <TextBlock x:Name="RoundnessNote" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="RoundnessNote" view:BarSkin.In="Hidden" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <CheckBox x:Name="WireframeBox" Content="Show the triangles"
+        <CheckBox x:Name="WireframeBox" view:BarSkin.Text="Wireframe" Content="Show the triangles"
                   Checked="OnWireframeChanged" Unchecked="OnWireframeChanged" />
 
         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
@@ -68,7 +68,7 @@
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>
 
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
+        <Border view:BarSkin.In="Hidden" Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
                 Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
         </Border>

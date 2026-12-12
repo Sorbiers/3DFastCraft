@@ -58,6 +58,7 @@ public sealed class GizmoController
     private Rect screenBox;
     private bool screenBoxValid;
     private Point lastLayoutCentre;
+    private Point lastLayoutMin, lastLayoutMax;
 
     /// <summary>Which arrows were left out of the last layout, one bit each. See <see cref="SitsOnPivot"/>.</summary>
     private int lastHidden;
@@ -237,6 +238,10 @@ public sealed class GizmoController
     /// camera or the geometry, and worse, the viewport may still be reporting the old answer at
     /// the moment the resize is signalled. Watching the result instead means any change is
     /// noticed on the next frame, whatever caused it and whenever it settles.
+    ///
+    /// Two corners as well as the centre. The centre alone missed a zoom straight at the part: it
+    /// stays put on screen while everything round it draws in, and the arrows were left standing
+    /// where the part had been large.
     /// </summary>
     public bool IsStale()
     {
@@ -252,8 +257,13 @@ public sealed class GizmoController
         if (HiddenArrows() != lastHidden) return true;
 
         if (!projector.TryProject(bounds.Center, out Point centre)) return true;
-        return Math.Abs(centre.X - lastLayoutCentre.X) > 0.5
-            || Math.Abs(centre.Y - lastLayoutCentre.Y) > 0.5;
+        if (Moved(centre, lastLayoutCentre)) return true;
+
+        return !projector.TryProject(bounds.Min, out Point min) || Moved(min, lastLayoutMin)
+            || !projector.TryProject(bounds.Max, out Point max) || Moved(max, lastLayoutMax);
+
+        static bool Moved(Point now, Point then) =>
+            Math.Abs(now.X - then.X) > 0.5 || Math.Abs(now.Y - then.Y) > 0.5;
     }
 
     /// <summary>Per-frame update: moves the existing handles instead of recreating them.</summary>
@@ -293,6 +303,8 @@ public sealed class GizmoController
         lastLayoutBounds = bounds;
         lastHidden = HiddenArrows();
         TryProject(centre, out lastLayoutCentre);
+        TryProject(bounds.Min, out lastLayoutMin);
+        TryProject(bounds.Max, out lastLayoutMax);
 
         foreach (var handle in handles)
         {

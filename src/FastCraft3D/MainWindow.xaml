@@ -1319,6 +1319,9 @@
                         <Separator />
                         <ToggleButton Style="{StaticResource ClassicToggle}" Content="Shadows" Tag="{StaticResource IconShadow}"
                                       IsChecked="{Binding ShowShadows}" ToolTip="Shadows cast on the plate" />
+                        <ToggleButton Style="{StaticResource ClassicToggle}" Content="Filament" Tag="{StaticResource IconColour}"
+                                      IsChecked="{Binding ShowFilamentColours}" AutomationProperties.AutomationId="ClassicFilament"
+                                      ToolTip="Draw every part in the color of the filament that prints it. The colors are set with the ... button beside Filament." />
                         <ToggleButton Style="{StaticResource ClassicToggle}" Content="Reflections" Tag="{StaticResource IconReflection}"
                                       IsChecked="{Binding ShowReflections}" ToolTip="The model reflected in the plate" />
                         <Separator />
@@ -1744,17 +1747,17 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <view:ColumnFlow>
-                        <TextBlock Text="Split with a plane" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <view:ColumnFlow StripHeight="40">
+                        <TextBlock view:BarSkin.In="Hidden" Text="Split with a plane" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="Axis" Style="{StaticResource FieldLabel}" />
                             <RadioButton x:Name="SplitAxisX" Content="X" Margin="0,0,8,0" Checked="OnSplitAxisChanged" Tag="X" />
                             <RadioButton x:Name="SplitAxisY" Content="Y" Margin="0,0,8,0" Checked="OnSplitAxisChanged" Tag="Y" />
                             <RadioButton x:Name="SplitAxisZ" Content="Z" IsChecked="True" Checked="OnSplitAxisChanged" Tag="Z" />
                         </StackPanel>
-                        <Slider Minimum="{Binding SplitMinimum}" Maximum="{Binding SplitMaximum}"
+                        <Slider view:BarSkin.In="Hidden" Minimum="{Binding SplitMinimum}" Maximum="{Binding SplitMaximum}"
                                 Value="{Binding SplitOffset, Mode=TwoWay}" />
-                        <TextBlock Margin="0,0,0,6" Foreground="#FF5A5F66">
+                        <TextBlock view:BarSkin.In="Hidden" Margin="0,0,0,6" Foreground="#FF5A5F66">
                             <Run Text="Offset " /><Run Text="{Binding SplitOffset, StringFormat=N2}" /><Run Text=" mm" />
                         </TextBlock>
 
@@ -1769,7 +1772,7 @@
                         <!-- What the half being thrown away looks like meanwhile. Greyed out
                              rather than hidden when both halves are kept, so the panel does not
                              jump about as the Keep buttons are tried. -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,8"
                                     IsEnabled="{Binding SplitOffcutApplies}"
                                     Visibility="{Binding SplitKeepChoosable, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Discarded" Style="{StaticResource FieldLabel}" />
@@ -1871,7 +1874,7 @@
                             <TextBlock Text="Both halves are kept." Foreground="#FF7A8088" Margin="0,4,0,0" />
                         </StackPanel>
 
-                        <CheckBox Content="Close the cut face over" Margin="0,0,0,8"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Close the cut face over" Margin="0,0,0,8"
                                   IsEnabled="{Binding SplitCutFaceApplies}"
                                   IsChecked="{Binding SplitFillsCut, Mode=TwoWay}"
                                   AutomationProperties.AutomationId="SplitFillsCut"
@@ -2171,23 +2174,23 @@
                 <Border view:ToolStrip.IsSection="True" Grid.Row="3" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsMeasureMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow>
-                        <TextBlock Text="Measure" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <view:ColumnFlow StripHeight="40">
+                        <TextBlock view:BarSkin.In="Hidden" Text="Measure" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <TextBlock Text="{Binding MeasureSummary}" TextWrapping="Wrap"
                                    Foreground="#FF3A4550" Margin="0,0,0,8" />
-                        <CheckBox Content="Snap to corners and edges" Margin="0,0,0,8"
+                        <CheckBox view:BarSkin.Text="Snapping" Content="Snap to corners and edges" Margin="0,0,0,8"
                                   IsChecked="{Binding MeasureSnap, Mode=TwoWay}"
                                   ToolTip="Pull each click onto the corner or edge under the pointer that is nearest you, so the reading is exact" />
-                        <CheckBox Content="Several points" Margin="0,0,0,8" AutomationProperties.AutomationId="MeasureSeveral"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Several points" Margin="0,0,0,8" AutomationProperties.AutomationId="MeasureSeveral"
                                   IsChecked="{Binding MeasureMultipoint, Mode=TwoWay}"
                                   ToolTip="Each click joins the last: every stretch is read, and the total. Clear starts again." />
-                        <CheckBox Content="Legs and angles" Margin="0,0,0,8" AutomationProperties.AutomationId="MeasureLegs"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Legs and angles" Margin="0,0,0,8" AutomationProperties.AutomationId="MeasureLegs"
                                   IsChecked="{Binding MeasureLegs, Mode=TwoWay}"
                                   ToolTip="Also read each stretch as a right triangle on the plate: how far along, how far up, and the angles - the slope of a roof, the rise of a stair" />
-                        <CheckBox Content="Keep each measurement" Margin="0,0,0,8" AutomationProperties.AutomationId="MeasureKeep"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Keep each measurement" Margin="0,0,0,8" AutomationProperties.AutomationId="MeasureKeep"
                                   IsChecked="{Binding MeasureKeep, Mode=TwoWay}"
                                   ToolTip="Leave earlier measurements on screen while the next is taken. Clear takes them all away." />
-                        <TextBlock Text="Right click or Escape ends a run of points. Hold Shift to drag a point already down. Hold Ctrl to turn, pan or zoom the view over a part without measuring."
+                        <TextBlock view:BarSkin.In="Hidden" Text="Right click or Escape ends a run of points. Hold Shift to drag a point already down. Hold Ctrl to turn, pan or zoom the view over a part without measuring."
                                    TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,8" />
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Clear" Style="{StaticResource PanelButton}" Margin="0,0,6,0"
@@ -2407,15 +2410,15 @@
                 <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsEmbossMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow>
-                        <TextBlock Text="{Binding EmbossTitle}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <view:ColumnFlow StripHeight="64">
+                        <TextBlock view:BarSkin.In="Hidden" Text="{Binding EmbossTitle}" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <TextBlock Text="{Binding EmbossSummary}" TextWrapping="Wrap"
                                    Foreground="#FF3A4550" Margin="0,0,0,8" />
 
                         <!-- What will be stamped. A file name says nothing about whether the right
                              thing came out of a drawing - holes especially - and a font name says
                              nothing about whether it has the letters typed. -->
-                        <Border Background="White" BorderBrush="#FFB8D2F0" BorderThickness="1"
+                        <Border view:BarSkin.In="Hidden" Background="White" BorderBrush="#FFB8D2F0" BorderThickness="1"
                                 CornerRadius="3" Padding="6" Margin="0,0,0,6">
                             <StackPanel>
                                 <Path MaxHeight="72" Stretch="Uniform" Fill="#FF2C3037"
@@ -2486,13 +2489,13 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6"
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6"
                                     Visibility="{Binding UsesText, Converter={StaticResource BoolToVisibility}}">
                             <CheckBox Content="Bold" IsChecked="{Binding EmbossBold, Mode=TwoWay}" Margin="0,0,16,0" />
                             <CheckBox Content="Italic" IsChecked="{Binding EmbossItalic, Mode=TwoWay}" />
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6"
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6"
                                     Visibility="{Binding UsesText, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Spacing" Style="{StaticResource FieldLabel}" Width="62"
                                        ToolTip="Extra room after every letter. Negative draws the letters closer." />
@@ -2544,11 +2547,11 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <TextBlock Text="Try also the Cladding tool: it turns the corners of walls the way they are built - whole corner bricks, cornerstones, corner posts."
+                        <TextBlock view:BarSkin.In="Hidden" Text="Try also the Cladding tool: it turns the corners of walls the way they are built - whole corner bricks, cornerstones, corner posts."
                                    TextWrapping="Wrap" Foreground="#FF2D6CB5" Margin="0,0,0,6" MaxWidth="240" HorizontalAlignment="Left"
                                    Visibility="{Binding SuggestsMasonry, Converter={StaticResource BoolToVisibility}}" />
 
-                        <StackPanel Visibility="{Binding UsesTexture, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel view:BarSkin.In="Across" Visibility="{Binding UsesTexture, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                 <TextBlock Text="Pitch" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="Center to center of one cell and the next, or the length of a brick, tile or board. For rubble the width of a stone, for coursed stone walling its length, for bark the width of a plate, for wood grain the gap between the lines. Knurling on a knob: 1-2 mm; a grip for gloved hands: 3 mm or more." />
@@ -2565,7 +2568,7 @@
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                            <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,2"
                                         Visibility="{Binding TextureLeans, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Lean" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="How far the grooves lean off the axis. 45 gives the square diamond of an ordinary knurling wheel; less makes them tall, more makes them broad." />
@@ -2574,7 +2577,7 @@
                                 <TextBlock Text="deg" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                            <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,2"
                                         Visibility="{Binding TextureHasCourses, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Courses" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="How many times longer each piece is than it is deep. A brick is about three, a wall tile one, a roof tile one and a half, a floorboard eight or more; rubble about 1.3, coursed stone walling 2.2, a plate of bark 6." />
@@ -2583,7 +2586,7 @@
                                 <TextBlock Text="to 1" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                            <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,2"
                                         Visibility="{Binding TextureTilts, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Slope" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="How far each piece tilts. 4 degrees reads as a lapped roof at model sizes; 0 lays them flat; negative laps the other way." />
@@ -2592,7 +2595,7 @@
                                 <TextBlock Text="deg" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                            <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,2"
                                         Visibility="{Binding TextureTilts, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Tilt" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="Roll lifts each piece's tail over the course below, as a roof is laid. Pitch lifts one end, like leaning shingles." />
@@ -2601,7 +2604,7 @@
                                           SelectedItem="{Binding EmbossTextureSlopeWay, Mode=TwoWay}" />
                             </StackPanel>
 
-                            <CheckBox Content="Run the other way" IsChecked="{Binding EmbossTextureAcross, Mode=TwoWay}"
+                            <CheckBox view:BarSkin.In="Hidden" Content="Run the other way" IsChecked="{Binding EmbossTextureAcross, Mode=TwoWay}"
                                       AutomationProperties.AutomationId="EmbossTextureAcross" Margin="0,2,0,6"
                                       Visibility="{Binding TextureRuns, Converter={StaticResource BoolToVisibility}}"
                                       ToolTip="Turn ribs, bark and wood grain the other way. Brick, tile and stone courses always stay level." />
@@ -2642,7 +2645,7 @@
 
                         <!-- Where it sits. The scene handles drive the same three numbers, so a
                              drag can be tidied up here and a number can be nudged with the arrows. -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,2"
                                     Visibility="{Binding NotMasonry, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Across" Style="{StaticResource FieldLabel}" Width="62"
                                        ToolTip="How far from the middle, along the lettering. A texture slides round the part on this one." />
@@ -2651,7 +2654,7 @@
                             <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,2"
                                     Visibility="{Binding NotMasonry, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Up" Style="{StaticResource FieldLabel}" Width="62"
                                        ToolTip="How far from the middle, across the lettering. A texture slides up and down the part on this one." />
@@ -2660,7 +2663,7 @@
                             <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6" Visibility="{Binding EmbossTurns, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6" Visibility="{Binding EmbossTurns, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Turn" Style="{StaticResource FieldLabel}" Width="62"
                                        ToolTip="Which way it runs on the face, in degrees - any angle. The orange knob turns it in 15 degree steps; hold Alt while dragging to turn it freely." />
                             <TextBox AutomationProperties.AutomationId="EmbossAngle" Width="64" Style="{StaticResource NumberBox}" Tag="number"
@@ -2670,7 +2673,7 @@
 
                         <!-- Repeating the stamp. The distance is between the edges of one copy
                              and the next, so it means the same thing whatever is being stamped. -->
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding UsesStamp, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding UsesStamp, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Repeat" Style="{StaticResource FieldLabel}" Width="62"
                                        ToolTip="Copies across the face and rows up it; 1 x 1 is one stamp. Ignored while Fill the face is on." />
                             <TextBox AutomationProperties.AutomationId="EmbossColumns" Width="44" Style="{StaticResource NumberBox}" Tag="number"
@@ -2680,7 +2683,7 @@
                                      Text="{Binding EmbossRows, UpdateSourceTrigger=LostFocus}" />
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding UsesStamp, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Visibility="{Binding UsesStamp, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Distance" Style="{StaticResource FieldLabel}" Width="62"
                                        ToolTip="The blank left between one copy and the next, edge to edge." />
                             <TextBox AutomationProperties.AutomationId="EmbossGap" Width="64" Style="{StaticResource NumberBox}" Tag="number"
@@ -2688,25 +2691,25 @@
                             <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <CheckBox Content="Fill the face" IsChecked="{Binding EmbossFill, Mode=TwoWay}"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Fill the face" IsChecked="{Binding EmbossFill, Mode=TwoWay}"
                                   Visibility="{Binding UsesStamp, Converter={StaticResource BoolToVisibility}}"
                                   AutomationProperties.AutomationId="EmbossFill" Margin="0,4,0,8"
                                   ToolTip="Cover the face with as many as fit at this spacing. Wrapped around a part, the spacing adjusts so there is no seam." />
 
-                        <CheckBox Content="Raised instead of cut" IsChecked="{Binding EmbossRaised, Mode=TwoWay}"
+                        <CheckBox view:BarSkin.Text="Raised" Content="Raised instead of cut" IsChecked="{Binding EmbossRaised, Mode=TwoWay}"
                                   Visibility="{Binding NotMasonry, Converter={StaticResource BoolToVisibility}}"
                                   AutomationProperties.AutomationId="EmbossRaised"
                                   Margin="0,0,0,6"
                                   ToolTip="Stand the lettering off the face rather than sinking it in" />
 
-                        <CheckBox Content="Keep as its own part" IsChecked="{Binding EmbossSeparate, Mode=TwoWay}"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Keep as its own part" IsChecked="{Binding EmbossSeparate, Mode=TwoWay}"
                                   Visibility="{Binding NotMasonry, Converter={StaticResource BoolToVisibility}}"
                                   AutomationProperties.AutomationId="EmbossSeparate"
                                   Margin="0,0,0,8"
                                   ToolTip="For lettering in another filament: cut, the letters come back as a plug that fills the recess; raised, they stand on it. They go on the next filament, saved with the project, which is a 3MF." />
 
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Apply" Style="{StaticResource PanelButton}"
+                            <Button view:BarSkin.Text="{Binding EmbossTitle}" Content="Apply" Style="{StaticResource PanelButton}"
                                     Command="{Binding ApplyEmbossCommand}" />
                             <Button Content="Cancel" Style="{StaticResource PanelButton}"
                                     Command="{Binding CancelEmbossCommand}" />
@@ -2831,9 +2834,9 @@
                 <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsExtrudeMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow>
-                        <TextBlock Text="Extrude down" FontWeight="SemiBold" Margin="0,0,0,6" />
-                        <TextBlock TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8"
+                    <view:ColumnFlow StripHeight="40">
+                        <TextBlock view:BarSkin.In="Hidden" Text="Extrude down" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock view:BarSkin.In="Hidden" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8"
                                    Text="Everything below the plane is replaced by straight walls down to a flat base on the plate, following the model's outline at that height. Drag the arrows to move the plane, or type the height." />
 
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
@@ -2846,7 +2849,7 @@
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Apply" Style="{StaticResource PanelButton}"
+                            <Button view:BarSkin.Text="Extrude" Content="Apply" Style="{StaticResource PanelButton}"
                                     AutomationProperties.AutomationId="ExtrudeApply"
                                     Command="{Binding ApplyExtrudeCommand}" />
                             <Button Content="Cancel" Style="{StaticResource PanelButton}"
@@ -2860,8 +2863,8 @@
                 <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsSubtractMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow>
-                        <TextBlock Text="Subtract" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <view:ColumnFlow StripHeight="40">
+                        <TextBlock view:BarSkin.In="Hidden" Text="Subtract" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <TextBlock Text="{Binding SubtractSummary}" TextWrapping="Wrap"
                                    Foreground="#FF3A4550" Margin="0,0,0,8" />
 
@@ -2875,13 +2878,13 @@
                             <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
                         </StackPanel>
 
-                        <CheckBox Content="Keep what is taken away" Margin="0,6,0,10"
+                        <CheckBox view:BarSkin.Text="Keep the cutter" Content="Keep what is taken away" Margin="0,6,0,10"
                                   AutomationProperties.AutomationId="SubtractKeepsCutter"
                                   IsChecked="{Binding SubtractKeepsCutter, Mode=TwoWay}"
                                   ToolTip="Leave the cutter on the plate afterwards. A pin that bored its own hole is usually a part in its own right, and modeling it twice is how the two stop matching." />
 
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Apply" Style="{StaticResource PanelButton}"
+                            <Button view:BarSkin.Text="Subtract" Content="Apply" Style="{StaticResource PanelButton}"
                                     AutomationProperties.AutomationId="SubtractApply"
                                     Command="{Binding ApplySubtractCommand}" />
                             <Button Content="Cancel" Style="{StaticResource PanelButton}"
@@ -3396,7 +3399,7 @@
                             Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}"
                             BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
                         <view:ColumnFlow>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6">
                                 <TextBlock Text="{Binding OpenPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <!-- Still being proved out. See ToolPanel.IsBeta. -->
                                 <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="8"
@@ -3531,6 +3534,7 @@
                 </Button>
             </Border>
 
+            <Grid Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}">
             <!-- The split plane's own bar, in the same place and shape as the manipulator's.
                  The two are never up together: the manipulator stands down while a tool is
                  running, which is also why the tilt snap has to be offered again here. -->
@@ -3599,6 +3603,65 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+            </Grid>
+
+            <!-- The same for Classic, shaped as its own bar for moving a part. -->
+            <Grid Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
+            <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" CornerRadius="2"
+                    Background="#F7FFFFFF" BorderBrush="#FFD5D9DE" BorderThickness="1"
+                    Visibility="{Binding IsSplitMode, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Style="{StaticResource ClassicModeButton}" ToolTip="Slide the plane along its own facing"
+                                  AutomationProperties.Name="Move the plane"
+                                  IsChecked="{Binding SplitMoveMode, Mode=TwoWay}">
+                        <Path Data="M10,0 L13,3 L11,3 L11,9 L17,9 L17,7 L20,10 L17,13 L17,11 L11,11 L11,17 L13,17 L10,20 L7,17 L9,17 L9,11 L3,11 L3,13 L0,10 L3,7 L3,9 L9,9 L9,3 L7,3 Z"
+                              Fill="#FF33383F" Stretch="Uniform" Width="20" Height="20" />
+                    </ToggleButton>
+                    <ToggleButton Style="{StaticResource ClassicModeButton}" ToolTip="Turn the plane"
+                                  AutomationProperties.Name="Turn the plane"
+                                  IsChecked="{Binding SplitTurnMode, Mode=TwoWay}">
+                        <Viewbox Width="20" Height="20">
+                            <Canvas Width="20" Height="20">
+                                <Path Data="M10,3.5 A6.5,6.5 0 1 1 3.5,10"
+                                      Stroke="#FF33383F" StrokeThickness="1.9" Fill="{x:Null}"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                <Path Data="M9.4,0.4 L14.2,3.5 L9.4,6.6 Z" Fill="#FF33383F" />
+                            </Canvas>
+                        </Viewbox>
+                    </ToggleButton>
+
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0"
+                                Visibility="{Binding SplitMoveMode, Converter={StaticResource BoolToVisibility}}">
+                        <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="number" VerticalAlignment="Center"
+                                 ToolTip="How far along its own facing the plane sits, from the middle of the plate"
+                                 Text="{Binding SplitOffset, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                        <TextBlock Text="{Binding UnitLabel}" Style="{StaticResource GizmoUnit}" Margin="6,0,14,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0"
+                                Visibility="{Binding SplitTurnMode, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="X" Style="{StaticResource ClassicAxisLabel}" />
+                            <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="number"
+                                     Text="{Binding SplitRoll, StringFormat=N1, UpdateSourceTrigger=LostFocus}" />
+                            <Border Style="{StaticResource ClassicAxisLine}" Background="#59D8404F" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Y" Style="{StaticResource ClassicAxisLabel}" />
+                            <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="number"
+                                     Text="{Binding SplitPitch, StringFormat=N1, UpdateSourceTrigger=LostFocus}" />
+                            <Border Style="{StaticResource ClassicAxisLine}" Background="#59229B48" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Z" Style="{StaticResource ClassicAxisLabel}" />
+                            <TextBox Style="{StaticResource ClassicGizmoBox}" Tag="number"
+                                     Text="{Binding SplitYaw, StringFormat=N1, UpdateSourceTrigger=LostFocus}" />
+                            <Border Style="{StaticResource ClassicAxisLine}" Background="#592C86D8" />
+                        </StackPanel>
+                        <TextBlock Text="deg" Style="{StaticResource GizmoUnit}" Margin="6,0,14,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            </Grid>
 
             <!-- Floating manipulator bar: mode buttons, then the live values for that mode -->
             <!-- In Beginner and Advanced; Classic has its own, below. -->
@@ -4184,9 +4247,123 @@
          size and a tall bar only covers the top of it. At least as tall as the ribbon, to hide it. -->
     <Border x:Name="ClassicToolBar" Visibility="Collapsed" view:ColumnFlow.Strip="True" VerticalAlignment="Top"
             MinHeight="{Binding ActualHeight, ElementName=ClassicRibbon}"
-            Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="0,0,0,1">
+            Background="{StaticResource ClassicBlue}" TextElement.FontSize="13">
+        <Border.Resources>
+            <!-- Cancel and Apply: the icon over the name, and a line after the last of them. -->
+            <Style x:Key="BarAction" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border BorderBrush="#66FFFFFF" BorderThickness="{TemplateBinding BorderThickness}" Padding="0,0,6,0">
+                                <Border x:Name="Chrome" Background="Transparent" CornerRadius="3" Padding="10,5" MinWidth="64">
+                                    <StackPanel>
+                                        <Path Data="{TemplateBinding Tag}" Width="20" Height="20" Stretch="Uniform" Fill="{x:Null}"
+                                              Stroke="White" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                        <TextBlock Text="{TemplateBinding Content}" Foreground="White" FontSize="12"
+                                                   HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#33FFFFFF" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#4DFFFFFF" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Chrome" Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="CheckBox">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Content}" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <Border x:Name="Track" Width="42" Height="20" CornerRadius="10" BorderThickness="1.5"
+                                        BorderBrush="White" Background="Transparent">
+                                    <Ellipse x:Name="Knob" Width="10" Height="10" Fill="White" HorizontalAlignment="Left" Margin="4,0" />
+                                </Border>
+                                <TextBlock x:Name="Word" Text="Off" Width="24" Foreground="White" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Track" Property="Background" Value="#FF163F80" />
+                                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                    <Setter TargetName="Word" Property="Text" Value="On" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Chrome" Background="Transparent" CornerRadius="2" Padding="12,7">
+                                <TextBlock Text="{TemplateBinding Content}" Foreground="White" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#33FFFFFF" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#FF163F80" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="Slider">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Slider">
+                            <Grid Height="26" Background="Transparent">
+                                <Border Height="2" Background="White" VerticalAlignment="Center" />
+                                <Track x:Name="PART_Track">
+                                    <Track.DecreaseRepeatButton>
+                                        <RepeatButton Command="Slider.DecreaseLarge" Opacity="0" Focusable="False" />
+                                    </Track.DecreaseRepeatButton>
+                                    <Track.IncreaseRepeatButton>
+                                        <RepeatButton Command="Slider.IncreaseLarge" Opacity="0" Focusable="False" />
+                                    </Track.IncreaseRepeatButton>
+                                    <Track.Thumb>
+                                        <Thumb Cursor="Hand">
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Border Width="9" Height="22" CornerRadius="4" Background="White" />
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Border.Resources>
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel x:Name="ClassicToolHost" Orientation="Horizontal" Margin="14,6" VerticalAlignment="Center" />
+            <StackPanel x:Name="ClassicToolHost" Orientation="Horizontal" Margin="8,6" VerticalAlignment="Center" />
         </ScrollViewer>
     </Border>
 

@@ -126,7 +126,8 @@ public class ViewSettingsTests
             var plain = BuildPlateVisual.Create(new PlateLook(width, depth, 200f, false, false, false, "mm", 1f)).ToList();
             var endless = BuildPlateVisual.Create(new PlateLook(width, depth, 200f, false, false, false, "mm", 1f, Endless: true)).ToList();
 
-            int added = endless.Count - plain.Count;
+            // The plate's border is the one thing the table goes without.
+            int added = endless.Count - (plain.Count - 1);
             if (width >= 4000f) Assert.Equal(0, added);
             else Assert.InRange(added, 2, 20);
 

@@ -17,7 +17,10 @@ namespace FastCraft3D.Render;
 /// <param name="Labels">Distances along the positive X and Y axes.</param>
 /// <param name="UnitLabel">What the labels are written in - "mm", "in".</param>
 /// <param name="UnitMillimetres">How many millimetres one of those is.</param>
-/// <param name="Endless">The board carried on past the printable area, fading out, as 3D Builder drew its table.</param>
+/// <param name="Endless">
+/// One even board carried on past the printable area, fading out, with no border round that area and
+/// the distances written on past it, as 3D Builder drew its table.
+/// </param>
 public readonly record struct PlateLook(
     float Width, float Depth, float Height, bool Axes, bool ZAxis, bool Labels,
     string UnitLabel, float UnitMillimetres, bool Endless = false);
@@ -32,6 +35,9 @@ public readonly record struct PlateLook(
 public static class BuildPlateVisual
 {
     public const float SquareSize = 10f;
+
+    private static readonly Color Light = Color.FromRgb(0xF2, 0xF3, 0xF5);
+    private static readonly Color Dark = Color.FromRgb(0xDD, 0xDF, 0xE3);
 
     private static readonly Color XColour = Color.FromRgb(0xE8, 0x54, 0x62);
     private static readonly Color YColour = Color.FromRgb(0x35, 0xC7, 0x5A);
@@ -69,12 +75,20 @@ public static class BuildPlateVisual
             }
         }
 
-        yield return Tile(light, Color.FromRgb(0xF2, 0xF3, 0xF5));
-        yield return Tile(dark, Color.FromRgb(0xDD, 0xDF, 0xE3));
         if (look.Endless)
+        {
+            // The plate drawn as the table is, so that nothing shows where one ends.
+            yield return Ground(light, Light, 1f);
+            yield return Ground(dark, Dark, 1f);
             foreach (var band in Table(halfX, halfY))
                 yield return band;
-        yield return Outline(halfX, halfY);
+        }
+        else
+        {
+            yield return Tile(light, Light);
+            yield return Tile(dark, Dark);
+            yield return Outline(halfX, halfY);
+        }
 
         if (look.Axes)
         {
@@ -96,6 +110,9 @@ public static class BuildPlateVisual
     /// <summary>How many rings the table fades out in, and how far it reaches past the plate.</summary>
     private const int Bands = 10;
 
+    private static float TableReach(float halfX, float halfY) =>
+        Math.Clamp(10f * MathF.Max(halfX, halfY), 600f, 1500f);
+
     /// <summary>
     /// The table round the plate, as 3D Builder had it: the same squares carried on in every
     /// direction, in rings that fade to nothing, so the board has no edge to be seen. The squares
@@ -113,7 +130,7 @@ public static class BuildPlateVisual
     /// </summary>
     private static IEnumerable<MeshGeometryModel3D> Table(float halfX, float halfY)
     {
-        float reach = Math.Clamp(10f * MathF.Max(halfX, halfY), 600f, 1500f);
+        float reach = TableReach(halfX, halfY);
         float inner = MathF.Max(halfX, halfY);
         if (reach <= inner + SquareSize) yield break; // a plate that big is its own table
 
@@ -155,8 +172,8 @@ public static class BuildPlateVisual
         {
             // From as solid as the plate at its edge to nothing at the far ring.
             float fade = 1f - (band + 0.5f) / Bands;
-            if (lights[band].TriangleCount > 0) yield return Ground(lights[band], Color.FromRgb(0xF2, 0xF3, 0xF5), fade);
-            if (darks[band].TriangleCount > 0) yield return Ground(darks[band], Color.FromRgb(0xDD, 0xDF, 0xE3), fade);
+            if (lights[band].TriangleCount > 0) yield return Ground(lights[band], Light, fade);
+            if (darks[band].TriangleCount > 0) yield return Ground(darks[band], Dark, fade);
         }
     }
 
@@ -210,7 +227,9 @@ public static class BuildPlateVisual
                 RenderShadowMap = true
             },
             DepthBias = 8,
-            CullMode = SharpDX.Direct3D11.CullMode.None,
+            // Drawn from above only: solid, it would otherwise hide the part from below, which is
+            // where you look to see what a cut left - the reason the plate is see-through.
+            CullMode = SharpDX.Direct3D11.CullMode.Back,
             IsHitTestVisible = false
         };
     }
@@ -334,6 +353,14 @@ public static class BuildPlateVisual
 
         float step = LabelStep(MathF.Max(halfX, halfY), look.UnitMillimetres);
         float stepMm = step * look.UnitMillimetres;
+
+        // On an endless table they go on past the plate, half way to where it has faded out.
+        if (look.Endless)
+        {
+            float far = TableReach(halfX, halfY) / 2f;
+            halfX = MathF.Max(halfX, far);
+            halfY = MathF.Max(halfY, far);
+        }
 
         for (int i = 0; i * stepMm <= halfX + 1e-3f; i++)
             Add(Text(i * step), i * stepMm, -gap - height / 2f, centred: true);

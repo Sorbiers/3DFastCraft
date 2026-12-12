@@ -34,6 +34,7 @@ public sealed class ToolStrip
     }
 
     private readonly List<Home> homes = [];
+    private readonly List<Action> undress = [];
     private readonly Panel host;
     private readonly FrameworkElement bar;
     private readonly DependencyPropertyDescriptor visibility =
@@ -74,12 +75,16 @@ public sealed class ToolStrip
             {
                 Detach(home);
                 Restyle(home);
+                undress.Add(BarSkin.Dress(home.Section));
                 host.Children.Add(home.Section);
                 visibility.AddValueChanged(home.Section, OnSectionShown);
             }
         }
         else
         {
+            foreach (var off in undress) off();
+            undress.Clear();
+
             foreach (var home in homes)
             {
                 visibility.RemoveValueChanged(home.Section, OnSectionShown);
