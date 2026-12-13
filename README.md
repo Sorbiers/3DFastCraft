@@ -16,10 +16,14 @@ It began as a replacement for **Microsoft 3D Builder**, which Microsoft retired:
 path from a shape on the plate to a printable part, with almost nothing to learn first. It then
 grew well past it - a parts library, working mechanisms, molds, patterns, lithophanes.
 
-The **Classic** view shows the tools 3D Builder had, for anyone who wants the old app back.
-**Advanced** (the default) has every tool. Only buttons are hidden - every key works at both
-levels. The **Custom** tab at the end of the ribbon holds the buttons you use most: right-click any
-button, even a greyed one, and choose *Add to Custom tab*; right-click one there to move or remove it.
+Three modes, asked for at the first start and changed at any time with the switch at the top right.
+**Classic** is laid out as 3D Builder was: its tabs and buttons, a menu behind the three lines, each
+tool's settings in a bar across the top, and an endless table with the distances written on it.
+**Beginner** has the tools 3D Builder had, on this app's own tabs. **Advanced** (the default) has
+every tool. Only buttons differ - every key works in all three, and a project opens the same.
+The **Custom** tab at the end of the Beginner and Advanced ribbon holds the buttons you use most:
+right-click any button, even a greyed one, and choose *Add to Custom tab*; right-click one there to
+move or remove it.
 
 Almost all of it is written by [Claude Code](https://claude.com/claude-code) from prompts.
 
