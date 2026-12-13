@@ -4394,7 +4394,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         float clearance = sunk ? -Engraver.EdgeOvershoot : TileRoom.ClearanceMm;
 
         return (MathF.Max(across - margin, 0.01f), MathF.Max(up - margin, 0.01f),
-                TileRoom.Of(surface, embossMesh, clearance));
+                TileRoom.Of(surface, embossMesh, clearance, mitred: !sunk));
     }
 
     /// <summary>

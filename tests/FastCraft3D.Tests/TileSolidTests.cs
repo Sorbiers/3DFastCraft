@@ -402,4 +402,74 @@ public class TileSolidTests(ITestOutputHelper log)
         Assert.True(into > 0.1f, $"the cut tiles only reach {into:0.###} mm into the face");
         Assert.True(sunk.CheckHealth().IsWatertight, sunk.CheckHealth().Describe());
     }
+
+    /// <summary>Faces with an edge that runs on a slant, standing upright: a gable and its cousins.</summary>
+    private static Vector2[] Shape(string name) => name switch
+    {
+        "gable" => [new(-25, 0), new(25, 0), new(0, 27)],
+        "steep" => [new(-15, 0), new(15, 0), new(0, 60)],
+        "lean-to" => [new(-25, 0), new(25, 0), new(25, 30), new(-25, 12)],
+        "house end" => [new(-25, 0), new(25, 0), new(25, 20), new(0, 45), new(-25, 20)],
+        "notched" => [new(-25, 0), new(25, 0), new(25, 40), new(8, 40), new(0, 18), new(-8, 40), new(-25, 40)],
+        _ => [.. Enumerable.Range(0, 48).Select(i => new Vector2(
+            25 * MathF.Cos(i * MathF.Tau / 48), 25 + 25 * MathF.Sin(i * MathF.Tau / 48)))]
+    };
+
+    /// <summary>
+    /// A board is the width of the face, so on a triangle not one had its four corners on it, and
+    /// siding a gable drew nothing, applied nothing and said the face was smaller than one course.
+    /// Boards are cut along the slope now. Swept, over the shapes and the settings, because the
+    /// first one reported is never the only one.
+    /// </summary>
+    [Theory]
+    [InlineData("gable")]
+    [InlineData("steep")]
+    [InlineData("lean-to")]
+    [InlineData("house end")]
+    [InlineData("notched")]
+    [InlineData("round")]
+    public void BoardsAndTilesAreCutAlongASlantedEdgeAndCoverTheFace(string name)
+    {
+        var outline = Shape(name);
+        var wall = MeshTransform.Transformed(
+            TextSolid.Extrude([new TextShape([.. outline], [])], 0f, 4f), Matrix4x4.CreateRotationX(MathF.PI / 2f));
+        var middle = new Vector3(name == "notched" ? -15f : 0f, -4f, 8f);
+        var flat = new PlanarSurface(FacePatch.Find(wall, middle, -Vector3.UnitY)!);
+        float wide = flat.Face.Size.X - 0.1f, tall = flat.Face.Size.Y - 0.1f;
+        float area = 0;
+        for (int i = 0; i < outline.Length; i++)
+        {
+            Vector2 a = outline[i], b = outline[(i + 1) % outline.Length];
+            area += (a.X * b.Y - b.X * a.Y) / 2f;
+        }
+
+        double before = wall.ComputeSignedVolume();
+        foreach (var kind in new[] { TextureKind.Siding, TextureKind.RoofTiles })
+        foreach (float pitch in new[] { 2.5f, 5f, 10f })
+        foreach (float groove in new[] { 0f, 0.4f, 1f })
+        foreach (float shift in new[] { 0f, -0.928f })
+        foreach (var (slope, way) in new[] { (4f, TileSlope.Roll), (1f, TileSlope.Roll), (-4f, TileSlope.Roll), (4f, TileSlope.Pitch) })
+        {
+            string at = $"{name}, {kind}, pitch {pitch}, groove {groove}, shift {shift}, {slope} {way}";
+            if (kind == TextureKind.RoofTiles && groove < 0.4f) continue; // the tool raises it
+            var courses = SurfaceTexture.CoursesOf(new TextureOptions(kind, pitch, groove, 45f), 0.4f)!.Value
+                with { SlopeDegrees = slope, Slope = way };
+            var room = TileRoom.Of(flat, mitred: true);
+
+            var laid = TileSolid.Build(flat, courses, wide, tall, room: room, shiftMm: new Vector2(-0.51f, shift));
+            Assert.True(laid.TriangleCount > 0, $"nothing laid: {at}");
+            Assert.True(laid.CheckHealth().IsWatertight, $"{laid.CheckHealth().Describe()}: {at}");
+
+            float covered = TileSolid.Slabs(courses, wide, tall, room, false, new Vector2(-0.51f, shift))
+                .Sum(s => s.Cut is { } c ? Math.Abs(Enumerable.Range(0, c.Count).Sum(i =>
+                    (c[i].X * c[(i + 1) % c.Count].Y - c[(i + 1) % c.Count].X * c[i].Y) / 2f)) : s.Whole.Width * s.Whole.Height);
+            // What the gaps leave of the face, less a little for the corners too sharp to fill.
+            float most = area * (1 - courses.JointMm / courses.CourseMm) * (courses.Ends ? 1 - courses.JointMm / courses.TileMm : 1f);
+            Assert.True(covered > most * 0.85f && covered < area * 1.001f, $"{covered / area:P0} covered: {at}");
+
+            var joined = LocalCsg.Union(wall, laid);
+            Assert.True(joined.CheckHealth().IsWatertight, $"joined, {joined.CheckHealth().Describe()}: {at}");
+            Assert.True(joined.ComputeSignedVolume() > before + covered * 0.3, $"too little added: {at}");
+        }
+    }
 }

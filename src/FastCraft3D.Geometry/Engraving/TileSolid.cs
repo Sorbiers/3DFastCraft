@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using Clipper2Lib;
 
 namespace FastCraft3D.Geometry.Engraving;
 
@@ -26,6 +27,14 @@ public readonly record struct TileCourses(
     float TileMm, float CourseMm, float ThickMm, float JointMm,
     float SlopeDegrees = 4f, TileSlope Slope = TileSlope.Roll,
     bool Stagger = true, bool Ends = true);
+
+/// <summary>One piece as laid: the rectangle it was, and what the edge of the face left of it.</summary>
+/// <param name="Whole">The piece before it met the outline, which is what its tilt is worked out on.</param>
+/// <param name="Cut">
+/// Its corners, anticlockwise, where the outline cut it on a slant - a board running out under a
+/// gable. Null for a piece that is still its rectangle, which is nearly all of them.
+/// </param>
+public readonly record struct TileSlab(Rect2 Whole, IReadOnlyList<Vector2>? Cut = null);
 
 /// <summary>
 /// What of the face a tile is allowed to stand on: the openings cut through it, and its outline.
@@ -86,12 +95,29 @@ public sealed class TileRoom
         Holes = [];
     }
 
-    private TileRoom(FacePatch face, Vector2 middle, float clearanceMm)
+    /// <summary>The outline drawn in a hair, in the layout's own frame, for cutting pieces to.</summary>
+    private readonly PathsD? cutTo;
+
+    private TileRoom(FacePatch face, Vector2 middle, float clearanceMm, bool mitred)
     {
         this.face = face;
         this.middle = middle;
 
         outline = FaceOutline.Of(face);
+
+        if (mitred)
+        {
+            var edges = new PathsD(outline.Shapes.Select(shape =>
+            {
+                var path = new PathD(shape.Outline.Select(p => new PointD(p.X - middle.X, p.Y - middle.Y)));
+                if (Clipper.Area(path) < 0) path.Reverse();
+                return path;
+            }));
+
+            // The same strip the field itself is kept in by, so a raised piece never ends flush with
+            // the side of the part, where the boolean would have two faces in one plane.
+            cutTo = Clipper.InflatePaths(edges, -2 * Engraver.RaisedInset, JoinType.Miter, EndType.Polygon, 4.0, 4);
+        }
 
         var cleared = new List<Rect2>();
 
@@ -118,10 +144,15 @@ public sealed class TileRoom
     /// round a barrel there is no patch to ask, so a barrel with a window in it still gets tiled
     /// over. Worth fixing the day anybody puts one there.
     /// </summary>
+    /// <param name="mitred">
+    /// Whether a piece running off a slanted edge is cut along it, as a board is under a gable,
+    /// rather than left out. Left out, siding had nothing to lay on a gable at all: a board is the
+    /// whole width of the face, and on a triangle no such board has its four corners on it.
+    /// </param>
     public static TileRoom? Of(
-        IPlacementSurface? surface, Mesh? solid = null, float clearanceMm = ClearanceMm)
+        IPlacementSurface? surface, Mesh? solid = null, float clearanceMm = ClearanceMm, bool mitred = false)
     {
-        if (surface is PlanarSurface flat) return new TileRoom(flat.Face, flat.Middle, clearanceMm);
+        if (surface is PlanarSurface flat) return new TileRoom(flat.Face, flat.Middle, clearanceMm, mitred);
 
         return surface is not null && solid is not null && solid.TriangleCount > 0
             ? new TileRoom(surface, solid)
@@ -134,6 +165,32 @@ public sealed class TileRoom
     /// than thrown away.
     /// </summary>
     public bool Scans => outline is null;
+
+    /// <summary>
+    /// What the outline leaves of a piece that runs off it: nothing, one shape, or several where the
+    /// edge comes and goes. Scraps too small to print are dropped, however long they are.
+    /// </summary>
+    internal IEnumerable<IReadOnlyList<Vector2>> CutOut(Rect2 piece)
+    {
+        if (cutTo is null || cutTo.Count == 0) yield break;
+
+        var whole = new PathsD { Clipper.MakePath(new double[]
+        {
+            piece.MinU, piece.MinV, piece.MaxU, piece.MinV, piece.MaxU, piece.MaxV, piece.MinU, piece.MaxV
+        }) };
+
+        foreach (var path in Clipper.Intersect(whole, cutTo, FillRule.NonZero, 4))
+        {
+            var trimmed = Clipper.TrimCollinear(path, 4);
+            if (trimmed.Count < 3 || Clipper.Area(trimmed) <= 0) continue;
+
+            // Nowhere as wide as the least a piece may be: it would print as a hair, or not at all.
+            if (Clipper.InflatePaths([trimmed], -TileSolid.LeastMm / 2f, JoinType.Miter, EndType.Polygon, 2.0, 4).Count == 0)
+                continue;
+
+            yield return trimmed.Select(p => new Vector2((float)p.x, (float)p.y)).ToList();
+        }
+    }
 
     /// <summary>Whether the whole of this piece has wall under it.</summary>
     public bool Holds(Rect2 piece)
@@ -286,9 +343,15 @@ public static class TileSolid
     /// </param>
     public static List<Rect2> Pieces(
         in TileCourses courses, float acrossMm, float upMm, TileRoom? room = null,
+        bool cutting = false, Vector2 shiftMm = default) =>
+        Slabs(courses, acrossMm, upMm, room, cutting, shiftMm).Select(s => s.Whole).ToList();
+
+    /// <summary>The same, with the shape of any piece the edge of the face has cut on a slant.</summary>
+    public static List<TileSlab> Slabs(
+        in TileCourses courses, float acrossMm, float upMm, TileRoom? room = null,
         bool cutting = false, Vector2 shiftMm = default)
     {
-        var made = new List<Rect2>();
+        var made = new List<TileSlab>();
 
         float tile = MathF.Max(courses.TileMm, LeastMm + courses.JointMm);
         float course = MathF.Max(courses.CourseMm, LeastMm + courses.JointMm);
@@ -341,7 +404,7 @@ public static class TileSolid
     /// ends in a cut tile, not in a gap the size of a whole one.
     /// </summary>
     private static void Keep(
-        List<Rect2> made, Rect2 piece, Rect2 field, TileRoom? room, bool cutting, float gapMm)
+        List<TileSlab> made, Rect2 piece, Rect2 field, TileRoom? room, bool cutting, float gapMm)
     {
         var cut = piece.ClippedTo(field);
         if (cut.IsEmpty) return;
@@ -364,9 +427,13 @@ public static class TileSolid
             // well as anything the bounding boxes above did not already take out. Not asked of a
             // cutter: one hanging over an opening removes nothing, and one that stopped short of
             // the edge would leave a rib of material standing there.
-            if (!cutting && room is not null && !room.Holds(part)) continue;
+            if (!cutting && room is not null && !room.Holds(part))
+            {
+                foreach (var shape in room.CutOut(part)) made.Add(new TileSlab(part, shape));
+                continue;
+            }
 
-            made.Add(part);
+            made.Add(new TileSlab(part));
         }
     }
 
@@ -377,7 +444,7 @@ public static class TileSolid
     /// A course crossing a window comes back as the stretch before it and the stretch after, to a
     /// quarter of a millimetre.
     /// </summary>
-    private static void Scan(List<Rect2> made, Rect2 piece, TileRoom room)
+    private static void Scan(List<TileSlab> made, Rect2 piece, TileRoom room)
     {
         int steps = Math.Clamp(
             (int)MathF.Ceiling(piece.Width / TileRoom.ScanMm), 1, TileRoom.MostScanSteps);
@@ -401,7 +468,7 @@ public static class TileSolid
             var run = new Rect2(piece.MinU + from * step, piece.MinV, piece.MinU + i * step, piece.MaxV);
             from = -1;
 
-            if (run.Width >= LeastMm - 1e-3f && run.Height >= LeastMm - 1e-3f) made.Add(run);
+            if (run.Width >= LeastMm - 1e-3f && run.Height >= LeastMm - 1e-3f) made.Add(new TileSlab(run));
         }
     }
 
@@ -474,9 +541,9 @@ public static class TileSolid
     {
         var mesh = new Mesh();
 
-        foreach (var piece in Pieces(
+        foreach (var slab in Slabs(
             courses, acrossMm, upMm, room ?? TileRoom.Of(surface), sunk, shiftMm))
-            AddSlab(mesh, surface, courses, piece, sunk);
+            AddSlab(mesh, surface, courses, slab, sunk);
 
         return mesh.Welded();
     }
@@ -486,8 +553,9 @@ public static class TileSolid
     /// whichever edge <see cref="TileCourses.Slope"/> names.
     /// </summary>
     private static void AddSlab(
-        Mesh mesh, IPlacementSurface surface, in TileCourses courses, Rect2 piece, bool sunk)
+        Mesh mesh, IPlacementSurface surface, in TileCourses courses, TileSlab slab, bool sunk)
     {
+        var piece = slab.Whole;
         float[] us = Spans(surface, piece);
 
         float thick = MathF.Max(courses.ThickMm, 0.05f);
@@ -532,6 +600,29 @@ public static class TileSolid
                 mesh.AddTriangle(a, b, c);
                 mesh.AddTriangle(a, c, d);
             }
+        }
+
+        // Cut on a slant: the same plate with its edge where the outline is. Its top is the plane of
+        // the piece it was cut from, so it lies in line with the whole ones beside it. Only a flat
+        // face has an outline to cut to and only a raised piece is cut, so there is no curve to
+        // follow here and nothing to turn inside out.
+        if (slab.Cut is { } cut)
+        {
+            var (points, triangles) = Polygon2.Triangulate(cut, []);
+            for (int i = 0; i + 2 < triangles.Count; i += 3)
+            {
+                Vector2 a = points[triangles[i]], b = points[triangles[i + 1]], c = points[triangles[i + 2]];
+                mesh.AddTriangle(Top(a.X, a.Y), Top(b.X, b.Y), Top(c.X, c.Y));
+                mesh.AddTriangle(Bottom(c.X, c.Y), Bottom(b.X, b.Y), Bottom(a.X, a.Y));
+            }
+
+            for (int i = 0; i < cut.Count; i++)
+            {
+                Vector2 a = cut[i], b = cut[(i + 1) % cut.Count];
+                Quad(Top(a.X, a.Y), Bottom(a.X, a.Y), Bottom(b.X, b.Y), Top(b.X, b.Y));
+            }
+
+            return;
         }
 
         for (int i = 0; i + 1 < us.Length; i++)

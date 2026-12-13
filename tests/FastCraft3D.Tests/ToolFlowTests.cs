@@ -365,6 +365,50 @@ public class ToolFlowTests
     }
 
     /// <summary>
+    /// The gable of a house, 50 mm wide at a 10 mm board, as it was reported: siding raised on it
+    /// had no preview, could not be applied, and said the face was smaller than one course.
+    /// </summary>
+    [Theory]
+    [InlineData("Siding", 0f, 4f)]
+    [InlineData("Siding", 1f, 1f)]
+    [InlineData("RoofTiles", 0.4f, 4f)]
+    public void AGableIsSidedLikeAnyOtherWall(string kind, float groove, float slope) => WithModel(model =>
+    {
+        var gable = MeshTransform.Transformed(
+            FastCraft3D.Geometry.Engraving.TextSolid.Extrude(
+                [new FastCraft3D.Geometry.Engraving.TextShape([new(-25, 0), new(25, 0), new(0, 26.7f)], [])], 0f, 100f),
+            Matrix4x4.CreateRotationX(MathF.PI / 2f));
+        var part = new SceneObject("Top", gable).Centred();
+        model.Scene.Objects.Add(part);
+        part.IsSelected = true;
+        model.RefreshSelection();
+        var bounds = part.WorldBounds;
+
+        model.BeginTextureCommand.Execute(null);
+        Assert.True(model.PickEmbossFace(
+            part, new Vector3(bounds.Center.X, bounds.Min.Y, bounds.Min.Z + 8f), -Vector3.UnitY));
+        model.EmbossTexture = Enum.Parse<FastCraft3D.Geometry.Engraving.TextureKind>(kind);
+        model.EmbossTexturePitch = 10f;
+        model.EmbossTextureLine = groove;
+        model.EmbossTextureSlope = slope;
+        model.EmbossDepth = 0.4f;
+        model.EmbossRaised = true;
+
+        Assert.Contains("pieces", model.EmbossSummary);
+        var preview = model.EmbossPreview();
+        Assert.True(preview is { TriangleCount: > 0 }, "no preview");
+        Assert.True(model.ApplyEmbossCommand.CanExecute(null));
+
+        model.ApplyEmbossCommand.Execute(null);
+        PumpUntil(() => model.Scene.Objects.Count == 1 && !ReferenceEquals(model.Scene.Objects[0], part), 60000);
+
+        var sided = model.Scene.Objects[0];
+        Assert.True(!ReferenceEquals(part, sided), model.Status);
+        Assert.True(sided.Mesh.CheckHealth().IsWatertight, sided.Mesh.CheckHealth().Describe());
+        Assert.True(sided.Mesh.ComputeSignedVolume() > gable.ComputeSignedVolume() + 100, model.Status);
+    });
+
+    /// <summary>
     /// How far a texture laid 1.5 mm deep may stand off the wall. Siding's boards lap, and the tail
     /// of each stands off by the lap rather than by the depth.
     /// </summary>
