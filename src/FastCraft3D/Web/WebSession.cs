@@ -49,6 +49,12 @@ internal sealed class WebSession
     {
         ["insert"] = m => m.InsertCommand,
         ["custom"] = m => m.InsertCustomCommand,
+        ["sketch"] = m => m.BeginSketchCommand,
+        ["lithophane"] = m => m.InsertLithophaneCommand,
+        ["splitconnect"] = m => m.BeginSplitWithConnectorsCommand,
+        ["connect"] = m => m.BeginConnectCommand,
+        ["studs"] = m => m.BeginEngraveCommand,
+        ["surface"] = m => m.BeginSurfaceInfoCommand,
         ["text"] = m => m.InsertTextCommand,
         ["copy"] = m => m.CopyCommand,
         ["cut"] = m => m.CutCommand,
@@ -149,6 +155,12 @@ internal sealed class WebSession
     private string? saveTrouble;
     private bool closed;
 
+    /// <summary>Pictures and drawings a browser has sent for a tool to work from, not taken yet. They stay on disk while the scene is open.</summary>
+    private readonly List<string> offered = [];
+
+    /// <summary>Whose request is being done, to ask for a file if it turns out to want one.</summary>
+    private WebClient? asker;
+
     /// <summary>Where a tool's panel is opened for a scene that has no window to open it in.</summary>
     private WebPanel.Stage? stage;
 
@@ -232,6 +244,7 @@ internal sealed class WebSession
                 session = new WebSession(new MainViewModel { LeavesTheComputerAlone = true }, ofWindow: false, projects, project, inside);
                 Prompt.Elsewhere = session.AnswerPrompt;
                 ToolPanel.Host = session.HostPanel;
+                FilePicker.Elsewhere = session.FilesFor;
                 if (model is not null && projects.ModelAt(model) is { } path)
                 {
                     session.Project = projects.Free(WebProjects.In(inside, Path.GetFileNameWithoutExtension(path)));
@@ -265,8 +278,13 @@ internal sealed class WebSession
     /// <summary>Saves what is unsaved and ends the scene's thread. The window's scene is the app's to keep.</summary>
     public async Task Close()
     {
-        if (OfWindow || closed) return;
+        if (closed) return;
         closed = true;
+        if (OfWindow)
+        {
+            ClearDesk();
+            return;
+        }
 
         // Put down first, and the rest only when its command has come back from waiting on it: what a
         // tool shows while it is open is on the plate as any part is, and would be saved with them.
@@ -275,11 +293,62 @@ internal sealed class WebSession
         {
             Save();
             stage?.Dispose();
+            ClearDesk();
             thread.BeginInvokeShutdown(DispatcherPriority.Send);
         }).Task.ConfigureAwait(false);
     }
 
+    private void ClearDesk()
+    {
+        try { if (Directory.Exists(Desk)) Directory.Delete(Desk, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* left for Windows to clear */ }
+    }
+
     // --- The tools' panels -------------------------------------------------------------
+
+    /// <summary>The folder what a browser sends for a tool is kept in.</summary>
+    public string Desk { get; } = Path.Combine(Path.GetTempPath(), "3DFastCraft-web", $"desk-{Guid.NewGuid():N}");
+
+    public Task Offer(string path) => On(() => { offered.Add(path); return true; });
+
+    /// <summary>
+    /// A tool wants a file. What the browser has sent is taken; when it has sent nothing it is asked to,
+    /// the tool is told there is none, and the browser asks for the same thing again once it has.
+    /// </summary>
+    private string[]? FilesFor(string filter, bool several)
+    {
+        if (offered.Count > 0)
+        {
+            var taken = several ? offered.ToArray() : [offered[^1]];
+            offered.Clear();
+            return taken;
+        }
+        var kinds = filter.Split('|').Where((_, i) => i % 2 == 1).SelectMany(p => p.Split(';'))
+            .Select(p => p.TrimStart('*')).Where(p => p.Length > 1 && !p.Contains('*')).Distinct();
+        asker?.Tell(new { t = "files", accept = string.Join(',', kinds), several });
+        return null;
+    }
+
+    /// <summary>
+    /// Does what a client asked with the files it sent to hand. In the window's scene only for what is
+    /// done at once: somebody at the window asking for a file is to get the dialog.
+    /// </summary>
+    private void For(WebClient client, Action work)
+    {
+        asker = client;
+        if (!OfWindow)
+        {
+            work();
+            return;
+        }
+        FilePicker.Elsewhere = (filter, several) =>
+        {
+            FilePicker.Elsewhere = null;
+            return FilesFor(filter, several);
+        };
+        try { work(); }
+        finally { FilePicker.Elsewhere = null; }
+    }
 
     private void HostPanel(ToolPanel? panel)
     {
@@ -462,7 +531,7 @@ internal sealed class WebSession
 
         // Before the work rather than after it, so whatever happens in there this client hears
         // that its request was dealt with, and stops holding on to its own idea of the result.
-        Changed();
+        if (Text(m, "c") != "sketch") Changed();
 
         switch (m.GetProperty("c").GetString())
         {
@@ -494,9 +563,14 @@ internal sealed class WebSession
                 // A button on a panel can do anything its command can, waiting on another panel among them.
                 thread.BeginInvoke(() => Try(() =>
                 {
-                    WebTools.Set(ToolInHand(), field, value);
+                    For(client, () => WebTools.Set(ToolInHand(), field, value));
+                    // A button may have made something, and left it selected.
+                    if (!OfWindow && !model.IsToolInHand) Learn(client);
                     Changed();
                 }));
+                break;
+            case "sketch":
+                if (toolOwner == client && model.IsSketchMode) Draw(client, m);
                 break;
         }
     }
@@ -619,7 +693,9 @@ internal sealed class WebSession
 
         // Before it begins rather than after: one with a panel does not come back until it is closed.
         toolOwner = client;
-        command.Execute(parameter);
+        // Only this one asks for a file before its panel opens - see For.
+        if (name == "lithophane" || !OfWindow) For(client, () => command.Execute(parameter));
+        else command.Execute(parameter);
         if (!model.IsToolInHand && toolOwner == client) toolOwner = null;
 
         // A boolean or a texture goes on after this returns.
@@ -699,6 +775,35 @@ internal sealed class WebSession
         foreach (var c in clients) c.Picks.RemoveAll(id => Find(id) is not { CanBeSelected: true });
     }
 
+    /// <summary>The pointer over the table while sketching. MainWindow does the same with the mouse.</summary>
+    private void Draw(WebClient client, JsonElement m)
+    {
+        Vector2 at = default;
+        if (m.TryGetProperty("at", out var place))
+        {
+            at = new Vector2(place[0].GetSingle(), place[1].GetSingle());
+            if (!IsSane(new Vector3(at, 0), 1e4f)) return;
+        }
+        int loop = m.TryGetProperty("loop", out var l) ? l.GetInt32() : 0, index = m.TryGetProperty("index", out var i) ? i.GetInt32() : 0;
+
+        switch (Text(m, "op"))
+        {
+            case "move": model.MoveSketchCursor(at); break;
+            case "place": model.PlaceSketchPoint(at, m.GetProperty("first").GetBoolean()); break;
+            case "begin": model.BeginSketchStroke(at); break;
+            case "finish" when model.CurrentSketch.IsDrawingStroke: model.EndSketchStroke(); break;
+            case "end": model.EndSketchLine(); break;
+            case "close": model.CloseSketch(); break;
+            case "undo": model.UndoSketch(); break;
+            // Only a point that is there: the browser may be a step behind.
+            case "drag" when model.SketchHandles().Any(h => h.Loop == loop && h.Index == index): model.MoveSketchHandle(loop, index, at); break;
+            case "settle" when model.SketchHandles().Any(h => h.Loop == loop && h.Index == index): model.SettleSketchHandle(loop, index, at); break;
+        }
+
+        // At once and by itself: the line has to keep up with the hand, and the whole scene need not go with it.
+        client.Tell(new { t = "sketch", sketch = WebTools.SketchNow(model) });
+    }
+
     /// <summary>A click on a part with a tool in hand: what MainWindow makes of one, for the tools there are here.</summary>
     private void PickFace(WebClient client, JsonElement m)
     {
@@ -715,6 +820,8 @@ internal sealed class WebSession
         else if (model.IsEmbossMode && o.IsSelected) model.PickEmbossFace(o, point, normal);
         else if (model.IsWallMountMode && o.IsSelected) model.PickWallMountFace(o, point, normal);
         else if (model.IsSplitMode) model.PickSplitPlane(o, point, normal);
+        else if (model.IsSurfaceInfoMode) model.PickSurfaceInfo(o, point, normal);
+        else if (model.IsEngraveMode && o.IsSelected) model.PickEngraveFace(o, point, normal);
         else if (model.IsAlignFaceMode) model.PickAlignFace(o, point, normal);
         else if (model.IsCentreFaceMode) model.PickCentreFace(o, point, normal);
     }
@@ -779,6 +886,8 @@ internal sealed class WebSession
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // Follows the pointer while sketching, which is told of by itself.
+        if (e.PropertyName == nameof(MainViewModel.SketchReadout)) return;
         if (e.PropertyName?.Contains("Emboss", StringComparison.Ordinal) == true) previewStale = true;
         Changed();
     }
@@ -839,6 +948,7 @@ internal sealed class WebSession
         var tool = ToolInHand();
         if (tool is null) reading.Stop();
         else if (model.HasOpenPanel) reading.Start();
+        var lines = WebTools.Lines(model);
         float[]? plane = model.IsSplitMode ? [.. Numbers(model.SplitNormal), model.SplitOffset]
             : model.IsExtrudeMode ? [0, 0, 1, model.ExtrudeHeightMillimetres]
             : null;
@@ -873,7 +983,9 @@ internal sealed class WebSession
                 preview = preview is null ? null : NameOf(preview),
                 // With a panel open: what it is about, the rest of the plate standing aside, and
                 // whether what it shows can be taken hold of.
-                only = model.PreviewOnly?.Select(o => o.Id),
+                only = model.IsSketchMode ? [] : model.PreviewOnly?.Select(o => o.Id),
+                sketch = model.IsSketchMode && toolOwner == client ? WebTools.SketchNow(model) : null,
+                lines,
                 movable = model.PanelHandles && toolOwner == client ? model.ResizeOffered ? "all" : "turn" : null,
                 plane,
                 keep = model.IsSplitMode ? model.SplitKeep.ToString() : null,

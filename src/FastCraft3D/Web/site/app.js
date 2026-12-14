@@ -3,6 +3,7 @@
 import { View, THREE } from './scene.js';
 import { Gizmo, placing, matrixOf } from './gizmo.js';
 import { ToolForm } from './panel.js';
+import { SketchPad } from './sketch.js';
 import { Projects, Library, titleOf, folderOf } from './pages.js';
 import { $, element, icon } from './elements.js';
 
@@ -10,10 +11,10 @@ import { $, element, icon } from './elements.js';
 const shape = name => ({ label: name, icon: name, run: 'insert', arg: name });
 const tool = (label, iconName, run, needs = 1, more = {}) => ({ label, icon: iconName, run, needs, ...more });
 const one = { only: true };
-const TABS = {
+const LOOKS = { classic: {
   Insert: [{ label: 'Add', icon: 'Plus', act: () => $('file').click() }, tool('Custom', 'Custom', 'custom', 0),
     ...['Cube', 'Cylinder', 'Pyramid', 'Cone', 'Sphere', 'Hexagon', 'Wedge', 'Torus', 'Tetrahedron'].map(shape),
-    tool('Text', 'Text3D', 'text', 0), { label: 'Library', icon: 'Library', act: () => library.show() }],
+    tool('Text', 'Text3D', 'text', 0), tool('Sketch', 'SketchLine', 'sketch', 0), tool('Lithophane', 'Lithophane', 'lithophane', 0), { label: 'Library', icon: 'Library', act: () => library.show() }],
   Object: [tool('Duplicate', 'Duplicate', 'duplicate'), tool('Copy', 'Copy', 'copy'), tool('Cut', 'Cut', 'cut'),
     tool('Paste', 'Paste', 'paste', 0), tool('Delete', 'Delete', 'delete'), tool('Settle', 'DropToPlate', 'settle'),
     { label: 'Mirror', icon: 'Mirror', act: button => toggle('mirror', button), needs: 1 }, tool('Measure', 'Measure', 'measure', 0),
@@ -22,11 +23,11 @@ const TABS = {
     tool('Emboss', 'Text', 'emboss', 1, one), tool('Extrude down', 'ExtrudeDown', 'extrude'),
     tool('Merge', 'Merge', 'boolean', 2, { arg: 'Union' }), tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
     tool('Subtract', 'Subtract', 'subtract', 2), tool('Hollow', 'Hollow', 'hollow')],
-  Tools: [tool('Hole', 'Hole', 'hole', 0), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
+  Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 0), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
     tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Trim', 'Trim', 'trim', 1, one),
     tool('Fill up', 'FillUp', 'fillup', 1, one), tool('Repeat', 'Repeat', 'repeat'), tool('Convex hull', 'Hull', 'hull'), tool('Voronoi', 'Voronoi', 'voronoi'),
     tool('Mold', 'Mould', 'mould', 1, one), tool('Kit sprue', 'KitSprue', 'sprue'), tool('Corner tabs', 'CornerTabs', 'cornertabs'),
-    tool('Rebuild', 'Rebuild', 'rebuild', 0), tool('Repair', 'Repair', 'repair', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
+    tool('Rebuild', 'Rebuild', 'rebuild', 0), tool('Repair', 'Repair', 'repair', 0), tool('Surface', 'SurfaceInfo', 'surface', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
   Align: [tool('Place on face', 'LayOnFace', 'lay', 1, one), tool('Best face down', 'BestFace', 'bestface', 1, one), tool('Drop down', 'DropDown', 'dropdown'),
     { label: 'Line up', icon: 'AlignMin', act: button => toggle('lineup', button), needs: 1 },
     tool('Align to', 'AlignCentre', 'alignto', 2, one), tool('Align to face', 'AlignToFace', 'alignface'),
@@ -38,11 +39,42 @@ const TABS = {
     { label: 'Shadows', icon: 'Shadow', look: 'shadows' },
     { label: 'Filament', icon: 'Colour', act: () => send('view', { filaments: !state.filaments }), on: () => state?.filaments },
     { label: 'Reflections', icon: 'Reflection', look: 'reflections' }, { label: 'Wireframe', icon: 'Wireframe', look: 'wireframe' },
-    { label: 'Grid', icon: 'Grid', look: 'grid' }, { label: 'X-ray', icon: 'Xray', look: 'xray' }],
+    { label: 'Grid', icon: 'Grid', look: 'grid' }, { label: 'X-ray', icon: 'Xray', look: 'xray' }, { label: 'Outline', icon: 'Outline', look: 'outline' },
+    { label: 'Overhangs', icon: 'Overhang', look: 'overhangs', tip: 'Marks what leans out more than 45 degrees, and would want support' }],
   Help: [{ label: 'Get started', icon: 'Help', act: button => toggle('keys', button) },
     { label: 'User guide', icon: 'Guide', act: () => window.open('https://3dfastcraft.com/#guides', '_blank', 'noopener') }]
-};
-const always = ['View', 'Help'];
+} };
+// Only looking, so they work whatever is in hand.
+const always = [...LOOKS.classic.View, ...LOOKS.classic.Help];
+
+// The app's other layout: its own tabs, with the icons over the names. The same buttons, and a few that
+// Classic keeps in its header and its menu. A bar stands between one group and the next.
+const named = new Map(Object.values(LOOKS.classic).flat().map(item => [item.label, item]));
+const also = [tool('Undo', 'Undo', 'undo', 0, { when: () => state.undo, whole: true }), tool('Redo', 'Redo', 'redo', 0, { when: () => state.redo, whole: true }),
+  tool('In place', 'Duplicate', 'duplicate', 1, { arg: 'InPlace' }), ...['X', 'Y', 'Z'].map(axis => tool(`Mirror ${axis}`, 'Mirror', 'mirror', 1, { arg: axis })),
+  { label: 'Import', icon: 'Import', act: () => $('file').click() }, { label: 'New', icon: 'New', act: () => begin(), page: true },
+  { label: 'Projects', icon: 'Open', act: () => showProjects(), page: true }, { label: 'Save', icon: 'Save', act: () => send('save'), page: true, when: () => state.project, whole: true },
+  { label: 'Download STL', icon: 'Export', act: () => download('stl'), page: true }, { label: 'Download 3MF', icon: 'Export', act: () => download('3mf'), page: true }];
+for (const item of also) named.set(item.label, item);
+named.set('Drop to plate', { ...named.get('Settle'), label: 'Drop to plate' });
+named.set('Zoom to fit', { ...named.get('Center view'), label: 'Zoom to fit' });
+named.set('Shortcuts', { ...named.get('Get started'), label: 'Shortcuts', icon: 'Keyboard' });
+always.push(...also.filter(item => item.page), named.get('Zoom to fit'), named.get('Shortcuts'));
+
+LOOKS.advanced = Object.fromEntries(Object.entries({
+  Insert: 'Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron,|,Custom,Text,Sketch,Lithophane,|,Import,Library',
+  Edit: 'Undo,Redo,|,Copy,Cut,Paste,Duplicate,In place,Delete,|,Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Fill up,|,Color,Edit part',
+  Align: 'Drop to plate,Drop down,Place on face,Best face down,|,Align to,Align to face,Center face to face,Line up,|,Fit,Distribute,|,Mirror X,Mirror Y,Mirror Z',
+  Tools: 'Subtract,Intersect,Merge,|,Split,Split with connectors,Connect objects,|,Hole,Keyhole,Studs,|,Repair,Rebuild,Repeat,Extrude down,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
+  File: 'New,Projects,Save,|,Download STL,Download 3MF,|,Shortcuts,User guide',
+  View: 'Zoom to fit,Top,Front,Right,Isometric,|,Wireframe,X-ray,Outline,Grid,Overhangs,|,Shadows,Reflections,Filament'
+}).map(([name, items]) => [name, items.split(',').map(label => {
+  if (label !== '|' && !named.has(label)) throw new Error(`No button called ${label}`);
+  return label === '|' ? null : named.get(label);
+})]));
+
+let look = localStorage.getItem('look') in LOOKS ? localStorage.getItem('look') : 'classic';
+let TABS = LOOKS[look];
 
 let socket, session, leaving = false, me = null, state = null, tab = 'Insert', mode = 'move', count = 0, tries = 0;
 const held = new Map(); // object id -> the request that placed it here, until the server has dealt with it
@@ -54,7 +86,11 @@ function send(c, more = {}) {
   socket.send(JSON.stringify({ c, n: ++count, ...more }));
   return count;
 }
-const run = (cmd, arg) => send('run', arg ? { cmd, arg } : { cmd });
+
+/** What was asked last, to ask again once a file it wanted has been sent. */
+let asked = null;
+const ask = (c, more) => { asked = () => send(c, more); return asked(); };
+const run = (cmd, arg) => ask('run', arg ? { cmd, arg } : { cmd });
 
 async function fetchMesh(name) {
   const answer = await fetch(`/api/mesh/${session}/${name}`);
@@ -122,6 +158,13 @@ function hear(message) {
     show();
   } else if (message.t === 'drag') {
     view.drag(message.items.filter(i => !held.has(i.id)));
+  } else if (message.t === 'sketch') {
+    if (state?.sketch) pad.show(message.sketch);
+  } else if (message.t === 'files') {
+    // Still within the click that led to it, or the browser would not open its chooser.
+    $('offer').accept = message.accept;
+    $('offer').multiple = message.several;
+    $('offer').click();
   } else if (message.t === 'notice') {
     tell(message.text);
   }
@@ -138,7 +181,7 @@ function tell(text) {
 // --- Showing what it says --------------------------------------------------------------------
 
 const view = new View($('canvas'), fetchMesh);
-const form = new ToolForm($('tool'), $('panel'), { run, set: (id, value) => send('field', { id, value }) });
+const form = new ToolForm($('tool'), $('panel'), { run, set: (id, value) => ask('field', { id, value }) });
 const projects = new Projects({ open: id => { location.href = `/?s=${id}`; }, fail: stopped, here: () => ({ session, client: me, project: state?.project }) });
 const library = new Library(id => run('library', id));
 const picked = () => state.objects.filter(o => state.picks.includes(o.id));
@@ -174,15 +217,17 @@ function show() {
   if (state.movable === 'turn' && mode === 'scale') mode = 'move';
   if (!gizmo.sliding) view.showPlane(state.plane, state.picks, state.keep);
   gizmo.set(mode, state.picks, loose(), state.plane, state.tapes);
+  view.showLines(state.lines);
+  pad.show(state.sketch ?? null);
 
   $('undo').disabled = !free() || !state.undo;
   $('redo').disabled = !free() || !state.redo;
   $('undo').title = state.undo ? `Undo ${state.undo} (Ctrl+Z)` : 'Nothing to undo';
   $('redo').title = state.redo ? `Redo ${state.redo} (Ctrl+Y)` : 'Nothing to redo';
 
-  showRibbon();
   form.show(state.tool, !!state.busy);
-  $('lists').hidden = !!state.tool?.wide;
+  showRibbon();
+  $('lists').hidden = !$('panel').hidden;
   showObjects();
   showProperties();
   showPeople();
@@ -218,30 +263,53 @@ function show() {
     : chosen.length ? `${chosen.length} objects selected - ${triangles} triangles` : `${state.objects.length} object(s) on the plate`;
 }
 
-let ribbonTab;
+let ribbonShown;
 function showRibbon() {
-  const ribbon = $('ribbon');
-  if (ribbonTab !== tab) {
-    ribbonTab = tab;
+  const ribbon = $('ribbon'), shown = `${look} ${tab}`;
+  if (ribbonShown !== shown) {
+    ribbonShown = shown;
     for (const b of $('tabs').children) b.setAttribute('aria-selected', b.textContent === tab);
     ribbon.replaceChildren(...TABS[tab].map(item => {
-      const button = element('button', { type: 'button' }, icon(item.icon), item.label);
+      if (!item) return element('i', { className: 'rule' });
+      const button = element('button', { type: 'button' }, icon(item.icon), element('span', { textContent: item.label }));
       button.onclick = () => item.run ? run(item.run, item.arg)
         : item.look ? (view.setLook({ [item.look]: !view.look[item.look] }), showRibbon()) : item.act(button);
       return button;
     }));
   }
-  [...ribbon.children].forEach((button, i) => {
-    const item = TABS[tab][i];
-    const here = item.run || item.act || item.look;
-    const chosen = state ? state.picks.length : 0;
-    button.disabled = !here || (!always.includes(tab) && !free())
-      || (item.needs ?? 0) > chosen || (item.only && chosen !== item.needs) || (item.when && !picked().some(item.when));
+  const chosen = state ? state.picks.length : 0;
+  TABS[tab].forEach((item, i) => {
+    if (!item) return;
+    const button = ribbon.children[i];
+    button.disabled = !always.includes(item) && !free()
+      || (item.needs ?? 0) > chosen || item.only && chosen !== item.needs
+      || item.when && (!state || (item.whole ? !item.when() : !picked().some(item.when)));
     button.title = item.tip ?? item.label;
     if (item.look) button.setAttribute('aria-pressed', view.look[item.look]);
     if (item.on) button.setAttribute('aria-pressed', !!item.on());
   });
-  ribbon.hidden = !!state?.tool && !state.tool.wide;
+  ribbon.hidden = !!state?.tool && !$('tool').hidden;
+}
+
+function showTabs() {
+  $('tabs').replaceChildren(...Object.keys(TABS).map(name => {
+    const b = element('button', { type: 'button', textContent: name, onclick: () => { tab = name; showRibbon(); } });
+    b.setAttribute('role', 'tab');
+    return b;
+  }));
+}
+
+/** Classic or Advanced: the same tools laid out two ways. Each browser's own, and kept. */
+function setLook(name) {
+  look = name;
+  TABS = LOOKS[look];
+  if (!(tab in TABS)) tab = 'Insert';
+  localStorage.setItem('look', look);
+  document.body.dataset.look = look;
+  $('look').value = look;
+  form.allWide = look === 'advanced';
+  showTabs();
+  if (state) show(); else showRibbon();
 }
 
 function eyeIcon() {
@@ -379,7 +447,8 @@ const gizmo = new Gizmo(view, $('overlay'), {
   },
   turns: (axis, degrees) => send('field', { id: 'turn', value: `${axis.toUpperCase()} ${degrees}` })
 });
-view.changed = () => gizmo.redraw();
+const pad = new SketchPad(view, $('canvas'), $('overlay'), (op, more = {}) => send('sketch', { op, ...more }));
+view.changed = () => { gizmo.redraw(); pad.draw(); };
 
 // Sizes are only known once the shapes are here. The first lot of them is what there is to look at.
 let looked = false;
@@ -395,6 +464,7 @@ let press = null;
 
 // In the capture phase, to be ahead of the camera's own listener: a press on a part is for the part.
 canvas.addEventListener('pointerdown', e => {
+  if (pad.active) { document.activeElement?.blur(); pad.down(e); return; }
   if (e.button !== 0 || !state) { press = null; return; }
   document.activeElement?.blur();
   const hit = view.under(e.offsetX, e.offsetY);
@@ -410,6 +480,7 @@ canvas.addEventListener('pointerdown', e => {
 }, true);
 
 canvas.addEventListener('pointermove', e => {
+  if (pad.active) { pad.move(e); return; }
   if (!press) return;
   if (!press.moved && Math.hypot(e.offsetX - press.x, e.offsetY - press.y) < 4) return;
   press.moved = true;
@@ -430,6 +501,7 @@ canvas.addEventListener('pointermove', e => {
 }, true);
 
 const release = e => {
+  if (pad.active) { pad.up(e); return; }
   const was = press;
   press = null;
   view.controls.enabled = true;
@@ -475,6 +547,10 @@ document.addEventListener('pointerdown', e => {
 }, true);
 
 const begin = () => projects.start({ folder: projects.folder });
+function showProjects() {
+  if (state?.project) projects.folder = folderOf(state.project);
+  projects.show(true);
+}
 
 /** The browser's own color chooser, which closes over a click anywhere and says only what was settled on. */
 function pickColour() {
@@ -503,7 +579,7 @@ async function add(files) {
 $('menu-button').append(icon('Menu'));
 $('menu-button').onclick = () => toggle('menu', $('menu-button'));
 $('menu').append(
-  menuRow('New', 'New project', begin), menuRow('Open', 'Projects', () => { if (state?.project) projects.folder = folderOf(state.project); projects.show(true); }),
+  menuRow('New', 'New project', begin), menuRow('Open', 'Projects', showProjects),
   Object.assign(menuRow('Save', 'Save', () => send('save')), { id: 'menu-save' }), element('hr'),
   menuRow('Plus', 'Add a file', () => $('file').click()),
   menuRow('Export', 'Download STL', () => download('stl')), menuRow('Export', 'Download 3MF', () => download('3mf')));
@@ -528,11 +604,16 @@ $('name').onchange = () => { const [o] = picked(); if (o) send('object', { id: o
 $('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
 $('file').onchange = () => { add([...$('file').files]); $('file').value = ''; };
 
-$('tabs').append(...Object.keys(TABS).map(name => {
-  const b = element('button', { type: 'button', textContent: name, onclick: () => { tab = name; showRibbon(); } });
-  b.setAttribute('role', 'tab');
-  return b;
-}));
+$('look').onchange = () => setLook($('look').value);
+$('offer').onchange = async () => {
+  const files = [...$('offer').files], again = asked;
+  $('offer').value = '';
+  for (const file of files) {
+    const answer = await fetch(`/api/offer/${session}?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file });
+    if (!answer.ok) { tell(`${file.name}: ${await answer.text() || 'could not be used.'}`); return; }
+  }
+  if (files.length) again?.();
+};
 
 $('selecting').append(...[['Group', 'Group', 'group', 2], ['Ungroup', 'Ungroup', 'ungroup', 1], ['Select all', 'SelectAll', 'selectall', 0],
   ['Deselect', 'DeselectAll', 'deselect', 1], ['Invert', 'InvertSelection', 'invert', 0]].map(([label, name, cmd, needs]) => {
@@ -567,8 +648,16 @@ document.addEventListener('keydown', e => {
   }
   if (e.target.closest('input, select') || library.isOpen || !$('projects').hidden) return;
   const key = e.key.toLowerCase();
+  if (pad.active && !e.ctrlKey && !e.metaKey) {
+    if (key === 'enter') pad.ask('close');
+    else if (key === 'backspace') pad.ask('undo');
+    else return;
+    e.preventDefault();
+    return;
+  }
   if (key === 'delete') run('delete');
   else if (!(e.ctrlKey || e.metaKey)) return;
+  else if (key === 'z' && pad.active) pad.ask('undo');
   else if (key === 'z') run(e.shiftKey ? 'redo' : 'undo');
   else if (key === 'y') run('redo');
   else if (key === 'a') run('selectall');
@@ -587,5 +676,5 @@ document.addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('d
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); over = 0; $('drop').hidden = true; add([...e.dataTransfer.files]); });
 
-showRibbon();
+setLook(look);
 start();

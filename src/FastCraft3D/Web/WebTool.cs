@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json.Serialization;
+using System.Windows.Input;
 using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
+using FastCraft3D.Geometry.Sketches;
 using FastCraft3D.Model;
 using FastCraft3D.ViewModels;
 
@@ -14,7 +17,7 @@ namespace FastCraft3D.Web;
 /// when there is a new tool. A panel written by hand in every client would, in every client.
 /// </summary>
 /// <param name="Apply">What its button says. Nothing for a tool that has none of its own here.</param>
-/// <param name="Picks">What a click in the view is for: "face", "point", or null when it means nothing to the tool.</param>
+/// <param name="Picks">What a click in the view is for: "face", "point", "table" for drawing on it, or null when it means nothing to the tool.</param>
 /// <param name="Wide">Whether it has too much in it for the bar, and goes at the side.</param>
 internal sealed record WebTool(
     string Id, string Title, string Apply, string Summary, string? Picks, bool Ready, bool Wide, IReadOnlyList<WebField> Fields);
@@ -61,6 +64,11 @@ internal static class WebTools
             return new("pivot", "Set pivot", "", "Click the point the part should turn about.", "point", false, false, []);
         if (model.IsAlignFaceMode) return AlignToFace(model);
         if (model.IsCentreFaceMode) return CentreFaces(model);
+        if (model.IsSketchMode) return Sketch(model);
+        if (model.IsConnectMode)
+            return new("connect", "Connect objects", "Connect", model.ConnectSummary, null, model.ApplyConnectCommand.CanExecute(null), true, Connectors(model));
+        if (model.IsEngraveMode) return Studs(model);
+        if (model.IsSurfaceInfoMode) return Surface(model);
         return model.IsWallMountMode ? Keyholes(model) : null;
     }
 
@@ -73,14 +81,14 @@ internal static class WebTools
         return true;
     }
 
-    private static WebTool Split(MainViewModel model) => new("split", "Split", "Split",
-        "Drag the arrows to slide the plane and the rings to tilt it, or click a face to cut along it.", "face", true, false,
+    private static WebTool Split(MainViewModel model) => new("split", model.SplitWithConnectors ? "Split with connectors" : "Split", "Split",
+        "Drag the arrows to slide the plane and the rings to tilt it, or click a face to cut along it.", "face", true, model.SplitWithConnectors,
         [
             Choice("axis", "Across", model.SplitAxis, [Axis.X, Axis.Y, Axis.Z], a => a.ToString(), v => model.SplitAxis = v),
             Length("offset", "At", model.SplitOffset, v => model.SplitOffset = v),
-            Choice("keep", "Keep", model.SplitKeep, [SplitKeep.Both, SplitKeep.Front, SplitKeep.Back],
+            .. model.SplitWithConnectors ? (WebField[])[] : [Choice("keep", "Keep", model.SplitKeep, [SplitKeep.Both, SplitKeep.Front, SplitKeep.Back],
                 k => k switch { SplitKeep.Front => Capital(model.KeepFrontLabel), SplitKeep.Back => Capital(model.KeepBackLabel), _ => "Both" },
-                v => model.SplitKeep = v),
+                v => model.SplitKeep = v)],
             Angle("roll", "Turn X", model.SplitRoll, v => model.SplitRoll = v),
             Angle("pitch", "Y", model.SplitPitch, v => model.SplitPitch = v),
             Angle("yaw", "Z", model.SplitYaw, v => model.SplitYaw = v),
@@ -94,8 +102,186 @@ internal static class WebTools
                         && float.TryParse(by, NumberStyles.Float, CultureInfo.InvariantCulture, out float degrees) && float.IsFinite(degrees))
                         model.TurnSplitPlane(axis, degrees);
                 }
-            }
+            },
+            .. model.SplitWithConnectors ? Connectors(model) : []
         ]);
+
+    /// <summary>What holds two halves together, for a split and for two parts that stand against each other.</summary>
+    private static List<WebField> Connectors(MainViewModel model)
+    {
+        var fields = new List<WebField>
+        {
+            new("connectors", "Connectors", "note", "heading"),
+            new("style", "Kind", "choice", model.ConnectorsArePins ? "pins" : model.ConnectorsArePegs ? "pegs" : "bricks",
+                [new("pins", "Separate pins"), new("pegs", "Pegs on one half"), new("bricks", "Brick studs")])
+            {
+                Take = v =>
+                {
+                    if (v == "pins") model.ConnectorsArePins = true;
+                    else if (v == "pegs") model.ConnectorsArePegs = true;
+                    else model.ConnectorsAreBricks = true;
+                }
+            }
+        };
+        if (model.ConnectorsArePegs)
+            fields.Add(new("pegs", "Peg shape", "choice", model.ConnectorPegSquare ? "square" : "round", [new("round", "Round"), new("square", "Square")])
+                { Take = v => { if (v == "square") model.ConnectorPegSquare = true; else model.ConnectorPegRound = true; } });
+        if (model.ConnectorsAreBricks)
+        {
+            fields.Add(Length("brickfit", "Fit", model.ConnectorBrickFit, v => model.ConnectorBrickFit = v));
+            fields.Add(new("bricknote", "Print the Brick fit test from the Library twice to find your Fit.", "note", null));
+            return fields;
+        }
+        fields.Add(new("way", "Direction", "choice", model.ConnectorsVertical ? "v" : model.ConnectorsHorizontal ? "h" : "p",
+            [new("p", "Square to cut"), new("v", "Vertical"), new("h", "Horizontal")])
+        {
+            Take = v =>
+            {
+                if (v == "v") model.ConnectorsVertical = true;
+                else if (v == "h") model.ConnectorsHorizontal = true;
+                else model.ConnectorsPerpendicular = true;
+            }
+        });
+        fields.Add(Number("many", "How many", model.ConnectorCount, v => model.ConnectorCount = (int)v));
+        fields.Add(Length("across", model.ConnectorSizeLabel, model.ConnectorDiameter, v => model.ConnectorDiameter = v));
+        fields.Add(Length("deep", "Depth", model.ConnectorDepth, v => model.ConnectorDepth = v));
+        fields.Add(Length("clearance", "Clearance", model.ConnectorClearance, v => model.ConnectorClearance = v));
+        fields.Add(Length("edge", "From edge", model.ConnectorEdgeDistance, v => model.ConnectorEdgeDistance = v));
+        return fields;
+    }
+
+    private static WebTool Studs(MainViewModel model)
+    {
+        var fields = new List<WebField>
+        {
+            new("pattern", "Pattern", "choice", model.EngravePattern.ToString(),
+                model.EngravePatterns.Select(p => new WebChoice(p.Kind.ToString(), p.Label)).ToList())
+                { Take = v => model.EngravePattern = Enum.Parse<PatternKind>(v) }
+        };
+        if (model.EngraveDepthApplies) fields.Add(Length("depth", model.EngraveDepthLabel, model.EngraveDepth, v => model.EngraveDepth = v));
+        fields.Add(Length("fit", "Fit", model.EngraveStudFit, v => model.EngraveStudFit = v));
+        fields.Add(Length("shift", "Shift across", model.EngraveOffsetU, v => model.EngraveOffsetU = v));
+        fields.Add(Length("along", "Shift along", model.EngraveOffsetV, v => model.EngraveOffsetV = v));
+        if (model.HasEngraveAdvice) fields.Add(new("advice", model.EngraveAdvice, "note", null));
+        return new("studs", "Studs", "Apply", model.HasEngraveFace ? model.EngraveSummary : "Click the flat face they go on.", "face",
+            model.ApplyEngraveCommand.CanExecute(null), true, fields);
+    }
+
+    private static WebTool Surface(MainViewModel model) => new("surface", "Surface", "",
+        model.HasSurfaceInfo ? "" : "Click a face on any object to read it.", "face", false, true,
+        !model.HasSurfaceInfo ? [] :
+        [
+            .. model.SurfaceFacts.Select((f, i) => new WebField($"fact{i}", $"{f.Label}: {f.Value}", "note", null)),
+            Press("rebuild", "Rebuild face", model.RebuildFaceCommand),
+            new("clone", "Clone the surface", "note", "heading"),
+            Length("thick", "Thickness", model.CloneThickness, v => model.CloneThickness = v),
+            Length("grow", "Grow outline", model.CloneGrow, v => model.CloneGrow = v),
+            Press("make", "Clone", model.CloneSurfaceCommand)
+        ]);
+
+    private static WebTool Sketch(MainViewModel model) => new("sketch", "Sketch", "", model.SketchMessage, "table", false, true,
+    [
+        new("tool", "Draw", "choice", model.CurrentSketchTool.ToString(),
+            new[] { SketchTool.Line, SketchTool.Arc, SketchTool.Curve, SketchTool.Freehand, SketchTool.Rectangle, SketchTool.Circle }
+                .Select(k => new WebChoice(k.ToString(), k.ToString())).ToList())
+        {
+            Take = v =>
+            {
+                switch (Enum.Parse<SketchTool>(v))
+                {
+                    case SketchTool.Line: model.SketchLine = true; break;
+                    case SketchTool.Arc: model.SketchArc = true; break;
+                    case SketchTool.Curve: model.SketchCurve = true; break;
+                    case SketchTool.Freehand: model.SketchFreehand = true; break;
+                    case SketchTool.Rectangle: model.SketchRectangle = true; break;
+                    case SketchTool.Circle: model.SketchCircle = true; break;
+                }
+            }
+        },
+        new("snap", "Snap", "choice", $"{model.SketchSnapIndex}", [new("0", "Off"), new("1", "0.5 mm"), new("2", "1 mm"), new("3", "5 mm")])
+            { Take = v => model.SketchSnapIndex = int.Parse(v, CultureInfo.InvariantCulture) },
+        Press("close", "Close outline", model.SketchCloseCommand) with { Row = 1 },
+        Press("undo", "Undo", model.SketchUndoCommand) with { Row = 1 },
+        Press("clear", "Clear", model.SketchClearCommand) with { Row = 1 },
+        new("drawing", "From a drawing", "note", "heading"),
+        Length("width", "Width", model.SketchDrawingWidth, v => model.SketchDrawingWidth = v),
+        Press("svg", "Load SVG", model.SketchLoadDrawingCommand),
+        new("up", "Extrude", "note", "heading"),
+        Length("height", "Height", model.SketchHeight, v => model.SketchHeight = v),
+        Press("extrude", "Extrude", model.SketchExtrudeCommand),
+        new("round", "Revolve", "note", "heading"),
+        new("half", "Draw half the outline, to one side of the axis.", "note", null),
+        new("axis", "About", "choice", model.RevolveAboutY ? "y" : "x", [new("y", "Y (becomes Z in the scene)"), new("x", "X (stays X in the scene)")])
+            { Take = v => { if (v == "y") model.RevolveAboutY = true; else model.RevolveAboutX = true; } },
+        Angle("angle", "Angle", model.RevolveAngle, v => model.RevolveAngle = (float)v),
+        Number("segments", "Segments", model.RevolveSegments, v => model.RevolveSegments = (int)v),
+        Press("revolve", "Revolve", model.SketchRevolveCommand)
+    ]);
+
+    /// <summary>How the sketch stands, for the browser drawing it.</summary>
+    public static object SketchNow(MainViewModel model)
+    {
+        var sketch = model.CurrentSketch;
+        static float[] At(Vector2 p) => [p.X, p.Y];
+        return new
+        {
+            tool = model.CurrentSketchTool.ToString(),
+            loops = sketch.Loops.Select(l => l.Select(At)),
+            chain = sketch.Chain.Select(At),
+            pending = sketch.Pending(model.SketchCursor, model.CurrentSketchTool).Select(s => new[] { s.A.X, s.A.Y, s.B.X, s.B.Y }),
+            handles = model.SketchHandles().Select(h => new[] { h.Loop, h.Index, h.At.X, h.At.Y }),
+            lengths = model.SketchDimensions().Select(d => new
+            {
+                from = At(d.From),
+                to = At(d.To),
+                text = d.Millimetres.ToString("0.##", CultureInfo.InvariantCulture) + " mm"
+            }),
+            cursor = model.SketchCursor is { } c ? At(c) : null
+        };
+    }
+
+    /// <summary>
+    /// What a tool draws over the parts, as stretches from one point to another: the studs that would
+    /// go on a face, and where the connectors would land on a cut.
+    /// </summary>
+    public static List<float>? Lines(MainViewModel model)
+    {
+        var lines = new List<float>();
+        void Line(Vector3 a, Vector3 b) => lines.AddRange([a.X, a.Y, a.Z, b.X, b.Y, b.Z]);
+
+        if (model.IsEngraveMode && model.EngraveFace is { } face)
+        {
+            // Off the face by a hair, or it and the lines take turns to be seen.
+            Vector3 On(float u, float v) => face.ToLocal(new Vector2(u, v)) + face.Normal * 0.08f;
+            var pattern = model.EngravePreview;
+            foreach (var r in pattern.Rectangles.Take(2000))
+            {
+                Line(On(r.MinU, r.MinV), On(r.MaxU, r.MinV));
+                Line(On(r.MaxU, r.MinV), On(r.MaxU, r.MaxV));
+                Line(On(r.MaxU, r.MaxV), On(r.MinU, r.MaxV));
+                Line(On(r.MinU, r.MaxV), On(r.MinU, r.MinV));
+            }
+            foreach (var ribbon in pattern.Ribbons.Take(1000))
+                for (int i = 0; i < ribbon.SegmentCount; i++)
+                {
+                    var (a, b) = (ribbon.Points[i], ribbon.Points[(i + 1) % ribbon.Points.Count]);
+                    Line(On(a.X, a.Y), On(b.X, b.Y));
+                }
+        }
+        else if (model.IsConnectMode || model.IsSplitMode && model.SplitWithConnectors)
+        {
+            var normal = Vector3.Normalize(model.ConnectorPlane?.Normal ?? model.SplitNormal);
+            var across = Vector3.Normalize(Vector3.Cross(normal, MathF.Abs(normal.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX));
+            var up = Vector3.Cross(normal, across);
+            foreach (var mark in model.ConnectorMarks())
+                for (int i = 0; i < 24; i++)
+                {
+                    Vector3 Round(int step) => mark.At + (across * MathF.Cos(step * MathF.Tau / 24) + up * MathF.Sin(step * MathF.Tau / 24)) * mark.Radius;
+                    Line(Round(i), Round(i + 1));
+                }
+        }
+        return lines.Count > 0 ? lines : null;
+    }
 
     /// <summary>Lettering, a texture or cladding: one tool underneath, with the fields that go with which it is.</summary>
     private static WebTool Emboss(MainViewModel model)
@@ -108,6 +294,20 @@ internal static class WebTools
             fields.Add(Check("bold", "Bold", model.EmbossBold, v => model.EmbossBold = v) with { Row = 1 });
             fields.Add(Check("italic", "Italic", model.EmbossItalic, v => model.EmbossItalic = v) with { Row = 1 });
             fields.Add(Length("spacing", "Spacing", model.EmbossSpacing, v => model.EmbossSpacing = v));
+        }
+        if (model.ShowsDrawing)
+        {
+            fields.Add(Press("drawing", "Drawing...", model.LoadDrawingCommand) with { Row = 3, Tip = "Stamp an SVG drawing, or the dark parts of a picture, instead of text" });
+            if (model.HasDrawing)
+            {
+                fields.Add(Press("usetext", "Use text", model.ClearDrawingCommand) with { Row = 3 });
+                fields.Add(new("file", model.SvgName, "note", null));
+            }
+        }
+        if (model.IsPictureDrawing)
+        {
+            fields.Add(Number("threshold", "Threshold", model.EmbossThreshold, v => model.EmbossThreshold = v) with { Row = 4 });
+            fields.Add(Check("ink", "Invert", model.EmbossInvert, v => model.EmbossInvert = v) with { Row = 4 });
         }
         if (model.ChoosesTexture)
             fields.Add(Choice("texture", "Texture", model.EmbossTexture, model.EmbossTextures, TextureOptions.NameOf, v => model.EmbossTexture = v));
@@ -232,6 +432,9 @@ internal static class WebTools
             if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && float.IsFinite(number)) take(number);
         }
     };
+
+    private static WebField Press(string id, string label, ICommand command) =>
+        new(id, label, "button", null, Enabled: command.CanExecute(null)) { Take = _ => command.Execute(null) };
 
     private static WebField Check(string id, string label, bool value, Action<bool> take) =>
         new(id, label, "check", value) { Take = v => take(v == "true") };

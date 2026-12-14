@@ -21,7 +21,7 @@ export class View {
     this.shapes = new Map();    // mesh name -> promise of a shape
     this.changed = () => {};
     this.arrived = () => {};    // a shape has come, and with it a size
-    this.look = { grid: true, shadows: true, reflections: false, wireframe: false, xray: false };
+    this.look = { grid: true, shadows: true, reflections: false, wireframe: false, xray: false, outline: false, overhangs: false };
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -48,7 +48,7 @@ export class View {
 
     this.light = LIGHT;
     this.lamps = Object.fromEntries(['ambient', 'key', 'shine'].map(name => [name, { value: 0 }])
-      .concat(['keyWay', 'fillWay', 'fillColour'].map(name => [name, { value: new THREE.Vector3() }])));
+      .concat(['keyWay', 'fillWay', 'fillColour', 'upWay'].map(name => [name, { value: new THREE.Vector3() }])));
 
     // Only for the shadow on the table. The parts are lit by partMaterial.
     this.sun = new THREE.DirectionalLight(0xffffff, 0);
@@ -135,6 +135,7 @@ export class View {
     else lamps.keyWay.value.set(side, up, back);
     lamps.fillWay.value.set(-0.55, -0.35, -0.75).transformDirection(toView);
     lamps.fillColour.value.set(0x4e, 0x52, 0x58).multiplyScalar(light.fill / 0.32 / 255);
+    lamps.upWay.value.set(0, 0, 1).transformDirection(toView);
     lamps.ambient.value = light.ambient;
     lamps.key.value = light.key;
     lamps.shine.value = light.shine;
@@ -225,7 +226,8 @@ export class View {
    * as well, which on a cube looked like the app and on a tiled roof was a tangle.
    */
   dress(o) {
-    const wanted = o.shape?.edges && o.edgeColour;
+    const colour = o.edgeColour ?? (this.look.outline ? '#30363d' : null);
+    const wanted = o.shape?.edges && colour;
     if (!wanted) {
       if (o.edges) o.edges.visible = false;
       return;
@@ -235,7 +237,7 @@ export class View {
       o.group.add(o.edges);
     }
     o.edges.geometry = o.shape.edges;
-    o.edges.material.color.set(o.edgeColour);
+    o.edges.material.color.set(colour);
     o.edges.visible = true;
   }
 
@@ -309,6 +311,25 @@ export class View {
     this.draw();
   }
 
+  /** What a tool draws over the parts, as x, y, z to x, y, z and the next. */
+  showLines(points) {
+    const said = points ? points.length + ':' + points.slice(0, 12).join() + points.slice(-6).join() : '';
+    if (said === this.linesSaid) return;
+    this.linesSaid = said;
+    if (!this.lines) {
+      this.lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x163f80, depthTest: false, transparent: true }));
+      this.lines.frustumCulled = false;
+      this.lines.renderOrder = 5;
+      this.scene.add(this.lines);
+    }
+    this.lines.visible = !!points;
+    if (points) {
+      this.lines.geometry.dispose();
+      this.lines.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));
+    }
+    this.draw();
+  }
+
   /** The corner or the edge nearest a point that was clicked, when it was meant: a click is never quite on one. */
   snap(hit, x, y) {
     const o = this.objects.get(hit.id);
@@ -375,6 +396,7 @@ export class View {
       this.surface(o.mesh.material);
       o.mesh.material.needsUpdate = true;
       this.reflect(o);
+      this.dress(o);
     }
     this.draw();
   }
@@ -385,6 +407,7 @@ export class View {
     material.transparent = xray;
     material.depthWrite = !xray;
     material.uniforms.solid.value = xray ? 0.45 : 1;
+    material.uniforms.marks.value = this.look.overhangs ? 1 : 0;
   }
 
   /** The box round some objects, in world millimetres, by the corners of their own boxes. */
@@ -489,6 +512,8 @@ function partMaterial(light, more = {}) {
       colour: { value: new THREE.Color() }, solid: { value: 1 },
       // See View.cut. `halves` is what to do below the plane and above it: 0 leave out, 1 draw, 2 draw tinted.
       plane: { value: new THREE.Vector4(0, 0, 1, 0) }, halves: { value: new THREE.Vector2(1, 1) }, cutting: { value: 0 },
+      // Whether to mark what leans out too far to print by itself.
+      marks: { value: 0 },
       ...light
     },
     vertexShader: `
@@ -502,7 +527,8 @@ function partMaterial(light, more = {}) {
       }`,
     fragmentShader: `
       uniform vec3 colour, keyWay, fillWay, fillColour;
-      uniform float solid, ambient, key, shine, cutting;
+      uniform float solid, ambient, key, shine, cutting, marks;
+      uniform vec3 upWay;
       uniform vec4 plane;
       uniform vec2 halves;
       varying vec3 at, facing, where;
@@ -526,6 +552,8 @@ function partMaterial(light, more = {}) {
         vec3 n = normalize(facing) * (gl_FrontFacing ? 1.0 : -1.0);
         vec3 eye = normalize(-at);
         vec3 lit = colour * ambient + lamp(keyWay, vec3(key), n, eye) + lamp(fillWay, fillColour, n, eye);
+        // What stands on the table needs no support, however flat.
+        if (marks > 0.5 && dot(n, upWay) < -0.71 && where.z > 0.05) lit = mix(lit, vec3(0.9, 0.16, 0.14), 0.75);
         if (cutting > 0.5) {
           if (above > 0.0 && halves.y > 1.5) lit = mix(lit, vec3(0.98, 0.62, 0.2), 0.35);
           lit = mix(vec3(0.1, 0.25, 0.55), lit, smoothstep(0.8, 1.8, abs(above) / max(fwidth(above), 0.00001)));

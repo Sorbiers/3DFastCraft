@@ -23,7 +23,7 @@ export class ToolForm {
 
   show(tool, busy) {
     // What only the handles in the view set has nothing to be drawn.
-    if (tool) tool = { ...tool, fields: tool.fields.filter(f => f.kind !== 'hidden') };
+    if (tool) tool = { ...tool, wide: tool.wide || !!this.allWide, fields: tool.fields.filter(f => f.kind !== 'hidden') };
     this.tool = tool;
     this.bar.hidden = !tool || tool.wide;
     this.side.hidden = !tool?.wide;
@@ -34,7 +34,7 @@ export class ToolForm {
       return;
     }
 
-    const wanted = tool.id + tool.title + tool.fields.map(f =>
+    const wanted = tool.id + tool.title + tool.wide + tool.fields.map(f =>
       [f.id, f.kind, f.row, f.unit ?? '', f.choices?.length ?? '', f.kind === 'note' ? '' : f.label].join()).join(';');
     if (wanted !== this.shape) {
       this.shape = wanted;

@@ -98,18 +98,26 @@ public class WebInterfaceTests
                 } while (!got.EndOfMessage);
 
                 using var message = JsonDocument.Parse(buffer.AsMemory(0, length));
-                if (message.RootElement.GetProperty("t").GetString() != "state") continue;
+                string kind = message.RootElement.GetProperty("t").GetString()!;
+                if (kind == "files") Asked.Add(message.RootElement.GetProperty("accept").GetString()!);
+                if (kind != "state") continue;
                 State = message.RootElement.Clone();
                 if (State.GetProperty("done").GetInt32() >= sent && seen(State)) return;
             }
         }
 
+        /// <summary>The kinds of file it has been asked for.</summary>
+        public List<string> Asked { get; } = [];
+
         public async Task Ask(string json, Func<JsonElement, bool>? seen = null)
         {
-            string whole = $"{{\"n\":{++sent},{json}}}";
-            await socket.SendAsync(Encoding.UTF8.GetBytes(whole), WebSocketMessageType.Text, true, Soon());
+            await Send(json);
             await Until(seen ?? (_ => true));
         }
+
+        /// <summary>Asks without waiting, for what has no answer of its own.</summary>
+        public Task Send(string json) => socket.SendAsync(
+            Encoding.UTF8.GetBytes($"{{\"n\":{++sent},{json}}}"), WebSocketMessageType.Text, true, Soon());
 
         public JsonElement[] Objects => State.GetProperty("objects").EnumerateArray().ToArray();
         public string[] Picks => State.GetProperty("picks").EnumerateArray().Select(p => p.GetString()!).ToArray();
@@ -543,7 +551,7 @@ public class WebInterfaceTests
 
         foreach (string tool in new[] { "simplify", "smooth", "hollow", "split", "extrude", "measure", "emboss", "texture", "cladding", "hole", "text",
             "keyhole", "round", "twist", "taper", "bend", "grow", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild",
-            "lay", "bestface", "alignface", "centreface", "distribute", "pivot" })
+            "lay", "bestface", "alignface", "centreface", "distribute", "pivot", "sketch", "splitconnect", "studs", "surface" })
         {
             bool two = tool is "cornertabs" or "sprue" or "distribute";
             await one.Ask(two ? "\"c\":\"run\",\"cmd\":\"selectall\"" : $"\"c\":\"pick\",\"id\":\"{cube}\"");
@@ -551,7 +559,7 @@ public class WebInterfaceTests
             catch (OperationCanceledException) { Assert.Fail($"{tool} did not open"); }
 
             // Those that only wait for a click have nothing to set.
-            if (tool is not ("lay" or "pivot")) Assert.True(one.Tool.GetProperty("fields").GetArrayLength() > 0, tool);
+            if (tool is not ("lay" or "pivot" or "surface")) Assert.True(one.Tool.GetProperty("fields").GetArrayLength() > 0, tool);
             await one.Run("cancel", seen: Browser.IsDone);
             Assert.Equal(before, string.Join(';', one.Objects.Select(o => o.GetProperty("m").ToString() + o.GetProperty("tris"))));
         }
@@ -603,6 +611,68 @@ public class WebInterfaceTests
         Assert.StartsWith("50 mm", one.Tool.GetProperty("summary").GetString());
         Assert.Equal(2, one.State.GetProperty("tapes").EnumerateArray().Last().GetArrayLength());
         await one.Run("cancel", seen: Browser.IsDone);
+    });
+
+    [Fact]
+    public Task TwoPartsStandingOnEachOtherShowWhereTheirConnectorsGo() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cube");
+        for (int i = 0; i < 2; i++)
+            await one.Ask($$"""
+                "c":"move","label":"Move","items":[{"id":"{{one.Id(i)}}","p":[0,0,{{10 + 20 * i}}],"r":[0,0,0],"s":[1,1,1]}]
+                """);
+        await one.Run("selectall");
+        await one.Run("connect", seen: Browser.HasTool);
+        Assert.True(one.State.GetProperty("lines").GetArrayLength() > 0);
+        await one.Run("apply", seen: s => Browser.IsDone(s) && s.GetProperty("undo").GetString()!.Contains("onnect"));
+    });
+
+    [Fact]
+    public Task AnOutlineDrawnOnTheTableIsExtruded() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("sketch", seen: Browser.HasTool);
+        await one.Set("Draw", "Rectangle");
+        async Task Click(int x, int y)
+        {
+            await one.Send($$"""
+                "c":"sketch","op":"place","at":[{{x}},{{y}}],"first":false
+                """);
+        }
+        await Click(0, 0);
+        await Click(30, 20);
+        await one.Set("Height", "7", s => s.GetProperty("sketch").GetProperty("loops").GetArrayLength() == 1);
+        await one.Set("Extrude", "", s => Browser.IsDone(s) && s.GetProperty("objects").GetArrayLength() == 1);
+
+        Assert.Equal(12, one.Objects[0].GetProperty("tris").GetInt32());
+        Assert.Equal(3.5f, one.Objects[0].GetProperty("p")[2].GetSingle(), 0.001f);
+        Assert.Equal([one.Id(0)], one.Picks);
+    });
+
+    [Fact]
+    public Task APictureAToolAsksForComesFromTheBrowser() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        string scene = await NewScene(http);
+        await using var one = await Browser.Open(host, scene);
+        await one.Run("insert", "Cube");
+        await one.Run("emboss", seen: Browser.HasTool);
+        Assert.Contains(one.Tool.GetProperty("fields").EnumerateArray(), f => f.GetProperty("id").GetString() == "text");
+
+        // Nothing sent yet, so nothing happens here but that it is asked for.
+        await one.Set("Drawing...", "");
+        Assert.Contains(one.Asked, a => a.Contains(".svg") && a.Contains(".png"));
+
+        const string star = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M0,0 L10,0 L5,10 Z'/></svg>";
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await http.PostAsync($"/api/offer/{scene}?name=evil.exe", new StringContent("x"))).StatusCode);
+        (await http.PostAsync($"/api/offer/{scene}?name=..%2Fstar.svg", new StringContent(star))).EnsureSuccessStatusCode();
+        await one.Set("Drawing...", "");
+        Assert.Contains(one.Tool.GetProperty("fields").EnumerateArray(), f => f.GetProperty("label").GetString() == "star.svg");
+        Assert.DoesNotContain(one.Tool.GetProperty("fields").EnumerateArray(), f => f.GetProperty("id").GetString() == "text");
     });
 
     [Fact]

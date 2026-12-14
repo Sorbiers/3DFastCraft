@@ -4,6 +4,9 @@ The aim: one backend that runs on Windows, Linux and macOS, and clients that onl
 interface is the first of them. This page says what there is, what it showed, and the order the rest
 would go in if it is worth going on.
 
+For now it is a remote terminal for the app: on the local network, or over a VPN into it. It is not for
+the open internet.
+
 ## What there is (branch `web-ui`)
 
 The current app, started with a switch, serves a web interface to any number of browsers on the
@@ -19,7 +22,7 @@ network. Without the switch nothing listens and nothing is different.
 | `--web-port=8420` | Another port |
 | `--web-password=...` | A password of your own, 8 characters or more. Without it one is made up at each start. File > Web link shows it (`--web-key` is the same, from before) |
 | `--web-no-browser` | Does not open a browser |
-| `--web-folder=...` | The folder the browser sees and keeps projects in, with the folders in it; `Documents\3DFastCraft web projects` without it |
+| `--web-folder=...` | The folder the browser sees and keeps projects in, with the folders in it; `web` beside the app without it, or `Documents\3DFastCraft web projects` where that cannot be written in |
 
 - **A password is asked for** once on each computer, on a page of its own, and is never part of a link. Five
   wrong ones and an address has to wait.
@@ -36,10 +39,9 @@ network. Without the switch nothing listens and nothing is different.
 - **The folder is browsed**: its folders, its projects, and the STL and OBJ files in it, which start a
   project when they are opened. Nothing above it can be reached. What is deleted goes to this computer's
   recycle bin; on a drive that has none, nothing is deleted.
-- In the browser: 3D Builder's tabs as Classic has them, Custom, Text and the Library, and on two more tabs
-  the rest of the tools that ask for nothing but numbers and clicks.
-- Not there: Sketch, Connect objects, Split with connectors, Studs, Surface, pictures and drawings to emboss,
-  lithophanes of a picture, Blueprint, versions, Overhangs.
+- **Two layouts**, Classic and Advanced, each browser's own choice.
+- In the browser: every tool but Blueprint, versions, the session recorder, placing connectors by hand, the
+  filament table, and adding an SVG as a part, which asks about its size.
 
 ### How it is put together
 
@@ -51,6 +53,7 @@ src/FastCraft3D/Web/
   WebTool.cs      a tool's panel as data, for those written into the app's window
   WebPanel.cs     the same for every panel of its own, read off the panel itself
   WebProjects.cs  the folder
+  site/sketch.js  drawing on the table: it says where the pointer is, and shows what comes back
   site/           the page: plain JavaScript modules and three.js, inside the exe
 ```
 

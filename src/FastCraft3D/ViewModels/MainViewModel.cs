@@ -4069,15 +4069,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void LoadDrawing()
     {
-        var dialog = new OpenFileDialog
-        {
-            Filter = "Drawings and pictures (*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff"
-                     + "|Drawing (*.svg)|*.svg|" + PictureReader.Filter,
-            Title = "Stamp a drawing, or the dark parts of a picture"
-        };
-        if (dialog.ShowDialog() != true) return;
+        if (FilePicker.Ask(
+                "Drawings and pictures (*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff"
+                + "|Drawing (*.svg)|*.svg|" + PictureReader.Filter,
+                "Stamp a drawing, or the dark parts of a picture") is not [var chosen, ..]) return;
 
-        svgFile = dialog.FileName;
+        svgFile = chosen;
 
         // A picture is split into ink and none where it best divides, and can be moved from there.
         if (PictureReader.Reads(svgFile))
@@ -7713,13 +7710,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (IsBusy) return;
 
-        var chosen = new OpenFileDialog { Filter = PictureReader.Filter, Title = "A picture for the lithophane, or several for a lamp", Multiselect = true };
-        if (chosen.ShowDialog() != true) return;
+        if (FilePicker.Ask(PictureReader.Filter, "A picture for the lithophane, or several for a lamp", several: true) is not { Length: > 0 } chosen) return;
 
         var colour = NextAutomaticColour();
         SceneObject? shown = null;
 
-        var dialog = new LithophaneDialog(chosen.FileNames, lastLithophane, mesh =>
+        var dialog = new LithophaneDialog(chosen, lastLithophane, mesh =>
         {
             if (mesh is null)
             {
@@ -8066,12 +8062,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void PickSketchDrawing()
     {
-        var dialog = new OpenFileDialog
-        {
-            Filter = "Drawing (*.svg)|*.svg|All files (*.*)|*.*",
-            Title = "Load a drawing into the sketch"
-        };
-        if (dialog.ShowDialog() == true) LoadSketchDrawing(dialog.FileName);
+        if (FilePicker.Ask("Drawing (*.svg)|*.svg|All files (*.*)|*.*", "Load a drawing into the sketch") is [var file, ..]) LoadSketchDrawing(file);
     }
 
     /// <summary>
@@ -8212,7 +8203,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        PutSketchSolid(solid, "Revolved", $"Revolved {revolveAngle:0.#} degrees about the {(revolveAboutY ? "Y" : "X")} axis");
+        PutSketchSolid(solid, "Revolved", $"Revolved {revolveAngle:0.#} degrees about the sketch's {(revolveAboutY ? "Y axis, which is Z in the scene" : "X axis")}");
     }
 
     /// <summary>

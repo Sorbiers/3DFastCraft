@@ -22,21 +22,22 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" Background="#FFF7FAFF" BorderThickness="1"
-                                BorderBrush="#FFBCCADC" CornerRadius="3" Padding="10,4">
+                        <Border x:Name="Chrome" Background="#FFDFE8F3" BorderThickness="1"
+                                BorderBrush="#FFA9BCD4" CornerRadius="3" Padding="10,4">
                             <TextBlock Text="{TemplateBinding Content}" FontSize="12"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{TemplateBinding Foreground}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#FFE7EDF5" />
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFCDDBEC" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#FFD3E0EF" />
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFB9CCE3" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Foreground" Value="#FFA8AEB6" />
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFF1F4F8" />
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="#FFDCE2EA" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -2146,10 +2147,10 @@
                         <TextBlock Text="Draw half the outline, to one side of the axis: it is turned round the axis to make the rest."
                                    TextWrapping="Wrap" Foreground="#FF7A8088" Margin="0,0,0,4" />
                         <WrapPanel Margin="0,0,0,4">
-                            <RadioButton Content="About Y (stands up)" GroupName="RevolveAxis" Margin="0,0,12,0"
+                            <RadioButton Content="About Y (becomes Z in the scene)" GroupName="RevolveAxis" Margin="0,0,12,0"
                                          IsChecked="{Binding RevolveAboutY, Mode=TwoWay}"
                                          ToolTip="Turned about the green Y axis, the sketch's Y becomes the height: draw to the right of the axis" />
-                            <RadioButton Content="About X (lies along X)" GroupName="RevolveAxis"
+                            <RadioButton Content="About X (stays X in the scene)" GroupName="RevolveAxis"
                                          IsChecked="{Binding RevolveAboutX, Mode=TwoWay}"
                                          ToolTip="Turned about the red X axis: draw on the far side of the axis" />
                         </WrapPanel>

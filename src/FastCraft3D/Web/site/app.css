@@ -69,6 +69,25 @@ svg.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-w
 #tool small { opacity: .85; font-size: 12px; }
 #tool p { flex: 1 1 220px; margin: 0; font-size: 13px; }
 
+#look { align-self: center; margin: 0 6px; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px; background: var(--blue); color: #fff; font: inherit; }
+#ribbon .rule { width: 1px; align-self: stretch; margin: 6px 6px; background: #c8ccd2; }
+
+/* The app's own layout: a light header, and the icons over the names. */
+[data-look="advanced"] #bar { height: 38px; background: #eceef1; color: #4a5058; border-bottom: 1px solid var(--line); }
+[data-look="advanced"] #bar :focus-visible { outline-color: var(--blue); }
+[data-look="advanced"] #bar .flat:hover:not(:disabled), [data-look="advanced"] #bar .flat[aria-expanded="true"] { background: #dde1e6; }
+[data-look="advanced"] #bar .rule { margin: 9px 6px; background: #c8ccd2; }
+[data-look="advanced"] #tabs { align-items: flex-end; gap: 2px; }
+[data-look="advanced"] #tabs button { height: 32px; padding: 0 16px; font-size: 13.5px; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; }
+[data-look="advanced"] #tabs button:hover { background: #dde1e6; }
+[data-look="advanced"] #tabs button[aria-selected="true"] { height: 33px; margin-bottom: -1px; background: var(--panel); color: var(--text); font-weight: 600; border-color: var(--line); }
+[data-look="advanced"] #project input { color: var(--text); }
+[data-look="advanced"] #project input:hover { border-color: #bccadc; }
+[data-look="advanced"] #look { background: #fff; color: var(--text); border-color: #c8ccd2; }
+[data-look="advanced"] #ribbon { padding: 4px; align-items: stretch; }
+[data-look="advanced"] #ribbon button { flex-direction: column; justify-content: center; gap: 4px; min-width: 62px; padding: 5px 8px; font-size: 11.5px; border-radius: 4px; }
+[data-look="advanced"] #people span { border-color: #eceef1; }
+
 /* ── view ── */
 main { flex: 1; display: flex; min-height: 0; }
 #view { position: relative; flex: 1; min-width: 0; background: #b8bcc2; overflow: hidden; }
@@ -211,10 +230,12 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #panel label.slider, #panel input[type="range"] { flex: 1; width: 100%; min-width: 0; accent-color: var(--blue); }
 #panel input:disabled, #panel select:disabled { opacity: .5; }
 #panel small { color: var(--dim); }
-#panel button { padding: 6px 14px; border: 1px solid #bccadc; border-radius: 3px; background: #fff; text-align: left; }
+#panel button { padding: 6px 14px; border: 1px solid #a9bcd4; border-radius: 3px; background: #dfe8f3; text-align: center; font-weight: 600; }
 #panel > button { width: 100%; margin: 3px 0; }
-#panel button:hover:not(:disabled) { background: var(--hover); }
+#panel button:hover:not(:disabled) { background: #cddbec; }
+#panel button:active:not(:disabled) { background: #b9cce3; }
 #panel button[type="submit"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+#panel button[type="submit"]:hover:not(:disabled) { background: var(--blue-dark); }
 #colour { position: fixed; left: 50%; top: 100px; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 #lineup { padding: 12px; width: 372px; }
 #lineup .line { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
@@ -224,6 +245,14 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #keys h2 { margin: 14px 0 4px; font-size: 14px; }
 #keys dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 0; }
 #keys dd { margin: 0; color: var(--dim); }
+#overlay .sketch path { fill: none; }
+#overlay .sketch .axis-x { stroke: var(--x); opacity: .55; } #overlay .sketch .axis-y { stroke: var(--y); opacity: .55; }
+#overlay .sketch .outline { fill: rgba(62, 123, 214, .2); stroke: #2560ba; stroke-width: 2; }
+#overlay .sketch .drawing { stroke: #2560ba; stroke-width: 2; }
+#overlay .sketch .pending { stroke: #2560ba; stroke-width: 1.5; stroke-dasharray: 6 4; }
+#overlay .sketch .corner { fill: #fff; stroke: #2560ba; stroke-width: 1.5; }
+#overlay .sketch .first { fill: #35c75a; stroke: #fff; stroke-width: 1.5; }
+#overlay .sketch .cursor { fill: #e8813a; }
 #overlay .tape { stroke: #202428; stroke-width: 2; }
 #overlay .tape-end { fill: #fff; stroke: #202428; stroke-width: 1.5; }
 

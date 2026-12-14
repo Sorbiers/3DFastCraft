@@ -7,7 +7,6 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FastCraft3D.Geometry;
 using FastCraft3D.Io;
-using Microsoft.Win32;
 
 namespace FastCraft3D.View;
 
@@ -320,8 +319,7 @@ public partial class LithophaneDialog : ToolPanel
 
     private void OnChoose(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = PictureReader.Filter, Title = "Choose a picture, or several for a lamp", Multiselect = true };
-        if (dialog.ShowDialog() == true) Load(dialog.FileNames);
+        if (FilePicker.Ask(PictureReader.Filter, "Choose a picture, or several for a lamp", several: true) is { Length: > 0 } files) Load(files);
     }
 
     protected override void OnClosed(EventArgs e)

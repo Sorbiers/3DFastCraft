@@ -32,8 +32,28 @@ internal sealed class WebProjects(string folder, Action<string>? discard = null)
     // Scenes save on threads of their own, and choosing a free name and taking it is one thing.
     private readonly Lock gate = new();
 
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "3DFastCraft web projects");
+    /// <summary>
+    /// "web" beside the app, which is one file to be kept anywhere and carried about: its projects
+    /// go with it. In Documents where the app's own folder cannot be written in, as under Program Files.
+    /// </summary>
+    public static string DefaultFolder => defaultFolder.Value;
+
+    private static readonly Lazy<string> defaultFolder = new(() =>
+    {
+        string beside = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory, "web");
+        try
+        {
+            Directory.CreateDirectory(beside);
+            string probe = Path.Combine(beside, $".{Guid.NewGuid():N}");
+            File.WriteAllBytes(probe, []);
+            File.Delete(probe);
+            return beside;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "3DFastCraft web projects");
+        }
+    });
 
     /// <summary>The name as it will be kept, or null when it cannot be a file's. One name, with no folders.</summary>
     public static string? Clean(string? name)

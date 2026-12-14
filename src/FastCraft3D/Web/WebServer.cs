@@ -125,6 +125,7 @@ public sealed class WebServer : IAsyncDisposable
         app.MapGet("/api/library/{id}", (RequestDelegate)SendLibraryPicture);
         app.MapGet("/api/mesh/{session}/{mesh}", (RequestDelegate)SendMesh);
         app.MapPost("/api/import/{session}", (RequestDelegate)Import);
+        app.MapPost("/api/offer/{session}", (RequestDelegate)Offer);
         app.MapGet("/api/export/{session}/{file}", (RequestDelegate)Export);
         app.MapGet("/api/scene/{session}", (RequestDelegate)(http => { Find(http); return Task.CompletedTask; }));
         app.MapGet("/api/live/{session}", (RequestDelegate)Live);
@@ -475,6 +476,26 @@ public sealed class WebServer : IAsyncDisposable
             await session.Import(http.Request.Query["client"], path);
         }
         finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    /// <summary>A picture or a drawing for the tool that asked for one.</summary>
+    private async Task Offer(HttpContext http)
+    {
+        if (Find(http) is not { } session) return;
+
+        string name = Path.GetFileName((string?)http.Request.Query["name"] ?? "");
+        foreach (char bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
+        if (!name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && !PictureReader.Reads(name))
+        {
+            await Refuse(http, StatusCodes.Status415UnsupportedMediaType, "Only pictures and SVG drawings can be used here.");
+            return;
+        }
+
+        // A folder each, so two of one name are still two.
+        string path = Path.Combine(session.Desk, Guid.NewGuid().ToString("N"), name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await using (var file = File.Create(path)) await http.Request.Body.CopyToAsync(file, http.RequestAborted);
+        await session.Offer(path);
     }
 
     private async Task Export(HttpContext http)
