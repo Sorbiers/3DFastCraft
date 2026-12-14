@@ -161,7 +161,7 @@ public sealed class SceneObject : INotifyPropertyChanged
             // and anything that cannot be selected cannot be moved, cut or deleted by any tool.
             if (value && !CanBeSelected) return;
 
-            if (value) PickedAt = ++picks;
+            if (value) PickedAt = Interlocked.Increment(ref picks);
 
             Set(ref isSelected, value);
         }
@@ -218,6 +218,7 @@ public sealed class SceneObject : INotifyPropertyChanged
     /// </summary>
     public long PickedAt { get; private set; }
 
+    // Counted with Interlocked: each scene worked on from a browser has a thread of its own.
     private static long picks;
 
     /// <summary>
@@ -230,7 +231,7 @@ public sealed class SceneObject : INotifyPropertyChanged
         var picked = objects.ToList();
         foreach (var o in picked) o.IsSelected = true;
 
-        long at = ++picks;
+        long at = Interlocked.Increment(ref picks);
         foreach (var o in picked)
             if (o.IsSelected) o.PickedAt = at;
     }

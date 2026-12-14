@@ -20,6 +20,9 @@ public partial class App : Application
     /// </summary>
     public static IReadOnlyList<string> Opening { get; private set; } = [];
 
+    /// <summary>The web interface, when --web asked for it. See docs/plan-web-ui.md.</summary>
+    public static FastCraft3D.Web.WebOptions? Web { get; private set; }
+
     /// <summary>
     /// Whether the app is on its way down because something threw rather than because the user
     /// closed it. The window clears the crash file on a close it was told about; after a fault
@@ -42,6 +45,7 @@ public partial class App : Application
         }
 
         Opening = IncomingFiles.Wanted(e.Args);
+        Web = FastCraft3D.Web.WebOptions.From(e.Args);
 
         // Off the UI thread: telling Explorer an association changed can take a moment.
         Task.Run(ShellRegistration.RegisterProjectFile);

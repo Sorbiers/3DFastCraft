@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3DFastCraft</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header id="bar">
+  <button id="menu-button" class="flat" aria-label="Menu" aria-expanded="false"></button>
+  <nav id="tabs" role="tablist"></nav>
+  <div class="spacer"></div>
+  <label id="project" hidden><input id="project-name" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Project name"><small></small></label>
+  <div id="people"></div>
+  <button id="invite-button" class="flat words">Invite</button>
+  <i class="rule"></i>
+  <button id="undo" class="flat" aria-label="Undo"></button>
+  <button id="redo" class="flat" aria-label="Redo"></button>
+</header>
+
+<div id="ribbon" role="toolbar"></div>
+<form id="tool" hidden></form>
+
+<main>
+  <div id="view">
+    <canvas id="canvas" aria-label="3D view"></canvas>
+    <svg id="overlay" aria-hidden="true"></svg>
+    <div id="notice" role="status" hidden></div>
+    <div id="held" role="status" hidden></div>
+    <div id="busy" hidden>
+      <b></b><span></span><progress max="1"></progress><button type="button">Stop</button>
+    </div>
+    <div id="manip" hidden></div>
+    <div id="drop" hidden>Drop STL, OBJ or 3MF files to add them</div>
+  </div>
+
+  <aside id="side">
+    <div id="selecting"></div>
+    <h2>Objects</h2>
+    <ul id="objects"></ul>
+    <div id="properties" hidden>
+      <label class="stack">Name <input id="name" maxlength="200" autocomplete="off"></label>
+      <h2>Color</h2>
+      <div id="swatches"></div>
+      <div id="numbers"></div>
+    </div>
+  </aside>
+</main>
+
+<footer><span id="summary"></span><span id="status"></span></footer>
+
+<div id="menu" class="pop" hidden></div>
+<div id="mirror" class="pop" hidden></div>
+<div id="invite" class="pop" hidden>
+  <label class="stack">Your name <input id="my-name" maxlength="24" autocomplete="off"></label>
+  <p>Anyone on this network with the link works on this scene with you.</p>
+  <div id="links"></div>
+  <button id="new-scene" type="button" class="plain">Start a project of your own</button>
+</div>
+<input id="file" type="file" accept=".stl,.obj,.3mf" multiple hidden>
+
+<section id="projects" aria-label="Projects" hidden>
+  <div>
+    <h1>Projects</h1>
+    <button id="new-project" type="button">New project</button>
+    <button id="back" type="button" class="plain" hidden>Back</button>
+    <ul id="kept"></ul>
+  </div>
+</section>
+
+<div id="gone" hidden><p></p></div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

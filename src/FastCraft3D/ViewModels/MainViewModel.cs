@@ -1283,6 +1283,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private bool deferred;
 
     /// <summary>
+    /// This scene's own thread rather than the app's: one worked on from a browser has another. None
+    /// without an app, so a test has its work done on the spot.
+    /// </summary>
+    private static Dispatcher? OwnDispatcher => Application.Current is null ? null : Dispatcher.CurrentDispatcher;
+
+    /// <summary>
     /// Does <paramref name="work"/> on the spot when it is quick, and when it is not, a moment
     /// after returning, with <paramref name="message"/> over the window meanwhile.
     ///
@@ -1295,7 +1301,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void Run(bool slow, string message, Action work)
     {
-        var dispatcher = Application.Current?.Dispatcher;
+        var dispatcher = OwnDispatcher;
         if (!slow || dispatcher is null)
         {
             work();
@@ -1326,7 +1332,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void StopWaiting(bool now = false)
     {
-        var dispatcher = Application.Current?.Dispatcher;
+        var dispatcher = OwnDispatcher;
 
         if (now || dispatcher is null) WaitMessage = "";
         else dispatcher.BeginInvoke(() => WaitMessage = "", DispatcherPriority.ContextIdle);

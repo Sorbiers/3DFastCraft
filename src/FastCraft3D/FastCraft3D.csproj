@@ -38,6 +38,13 @@
     <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
   </ItemGroup>
 
+  <!-- The web interface (the web switch): the server comes with .NET, and the site travels inside
+       the exe. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="Web\site\**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\FastCraft3D.Geometry\FastCraft3D.Geometry.csproj" />
     <ProjectReference Include="..\FastCraft3D.Generators\FastCraft3D.Generators.csproj" />

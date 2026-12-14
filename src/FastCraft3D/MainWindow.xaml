@@ -1069,6 +1069,9 @@
                             Command="{Binding RecordCommand}" MinWidth="86"
                             ToolTip="While on, saves a screenshot after every action - and one just before each Apply - to a folder you choose." />
                     <Separator Margin="8,0" />
+                    <Button x:Name="WebLinkButton" Style="{StaticResource ToolButton}" Content="Web link" Tag="{StaticResource IconWebLink}"
+                            Click="OnWebLink" MinWidth="70" Visibility="Collapsed"
+                            ToolTip="The links that open this scene and the web projects in a browser on another computer" />
                     <Button Style="{StaticResource ToolButton}" Content="Printer profile" Tag="{StaticResource IconPrinter}"
                             Command="{Binding OpenSettingsCommand}" MinWidth="90" AutomationProperties.AutomationId="Settings"
                             ToolTip="Printer profiles: nozzle, layer and the fits the tools start from, with a test print for them" />
@@ -1391,6 +1394,9 @@
                                 Command="{Binding ProjectCommand}" Click="OnClassicMenuItem"
                                 ToolTip="Notes kept in this project, and a summary of what is in it" />
                         <Border Height="1" Background="#FFE3E6EA" Margin="0,6" />
+                        <Button x:Name="ClassicWebLinkButton" Style="{StaticResource MenuRowButton}" Content="Web link" Tag="{StaticResource IconWebLink}"
+                                Click="OnClassicWebLink" Visibility="Collapsed"
+                                ToolTip="The links that open this scene and the web projects in a browser on another computer" />
                         <Button Style="{StaticResource MenuRowButton}" Content="Feedback" Tag="{StaticResource IconFeedback}"
                                 Click="OnClassicFeedback" ToolTip="Questions, ideas and problems, on GitHub" />
                         <ToggleButton x:Name="ClassicSettingsToggle" Style="{StaticResource MenuRowButton}" Content="Settings"

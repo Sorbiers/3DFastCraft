@@ -3,7 +3,7 @@
 3DFastCraft depends on the packages below. Each is covered by its own licence, which governs
 that component regardless of the terms in [LICENSE](LICENSE).
 
-None of these are redistributed in source form here; they are restored from NuGet at build time
+Except for three.js, none of these are redistributed in source form here; they are restored from NuGet at build time
 and bundled into the standalone executable produced by `build.bat`.
 
 | Package | Licence | Project |
@@ -18,6 +18,8 @@ and bundled into the standalone executable produced by `build.bat`.
 | Microsoft Visual C++ Runtime (`vcruntime140.dll`, needed by `manifold_rs.dll`) | Microsoft Visual C++ Redistributable licence | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
 | Clipper2 (polygon offsetting and clipping, by Angus Johnson) | Boost Software License 1.0 | https://github.com/AngusJohnson/Clipper2 |
 | .NET runtime and `System.*` libraries | MIT | https://github.com/dotnet/runtime |
+| ASP.NET Core (the server behind `--web`) | MIT | https://github.com/dotnet/aspnetcore |
+| three.js 0.187 (the web interface's 3D view; its source is in `src/FastCraft3D/Web/site/vendor`, with its licence) | MIT | https://github.com/mrdoob/three.js |
 
 The test project additionally uses:
 

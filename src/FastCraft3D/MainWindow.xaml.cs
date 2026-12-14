@@ -426,6 +426,8 @@ public partial class MainWindow : Window
             (EffectsManager as IDisposable)?.Dispose();
         };
 
+        if (App.Web is { } web) Loaded += async (_, _) => await StartWeb(web);
+
         recoveryClock.Tick += (_, _) => viewModel.KeepRecovery();
         recoveryClock.Start();
 
@@ -1346,6 +1348,37 @@ public partial class MainWindow : Window
     /// The gestures are set explicitly too: the toolkit's defaults bind panning to the middle
     /// button, which is awkward on a trackpad and not what 3D Builder does.
     /// </summary>
+    /// <summary>The web interface, while it is running.</summary>
+    private Web.WebServer? webServer;
+
+    private async Task StartWeb(Web.WebOptions options)
+    {
+        Web.WebServer server;
+        try
+        {
+            server = await Web.WebServer.Start(options, viewModel);
+        }
+        catch (IOException ex)
+        {
+            Prompt.Show($"The web interface could not start on port {options.Port}. {ex.Message}", "Web interface",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        Closed += (_, _) => server.Stop();
+        webServer = server;
+        WebLinkButton.Visibility = ClassicWebLinkButton.Visibility = Visibility.Visible;
+        viewModel.Status = $"Web interface on port {options.Port}";
+
+        // Said, not just done: the link made up from the short key is refused, with nothing to say why.
+        if (options.KeyTooShort)
+            Prompt.Show($"The key given with --web-key is too short: it takes {Web.WebOptions.ShortestKey} characters or more. "
+                + "A random key is used instead. The link with it is under File > Web link, or Web link in the menu of Classic mode.",
+                "Web interface", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        if (options.OpenBrowser) Process.Start(new ProcessStartInfo(server.WindowLink()) { UseShellExecute = true });
+    }
+
     private void ConfigureCameraGestures()
     {
         View.ModelUpDirection = new Media3D.Vector3D(0, 0, 1);
@@ -3352,6 +3385,22 @@ public partial class MainWindow : Window
 
     private void OnAbout(object sender, RoutedEventArgs e) =>
         new AboutDialog { Owner = this }.ShowDialog();
+
+    private void OnWebLink(object sender, RoutedEventArgs e)
+    {
+        // The button is hidden without a server, but a copy of it on the Custom tab is not.
+        if (webServer is null)
+            Prompt.Show("The web interface is not running. Start 3DFastCraft with --web to use it.", "Web link",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        else
+            new WebLinkDialog(webServer) { Owner = this }.ShowDialog();
+    }
+
+    private void OnClassicWebLink(object sender, RoutedEventArgs e)
+    {
+        ClassicMenu.IsOpen = false;
+        OnWebLink(sender, e);
+    }
 
     // --- Classic mode's ribbon and menu ------------------------------------------------------
 

@@ -1,0 +1,745 @@
+using System.ComponentModel;
+using System.IO;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using FastCraft3D.Geometry;
+using FastCraft3D.Io;
+using FastCraft3D.Model;
+using FastCraft3D.Model.Commands;
+using FastCraft3D.View;
+using FastCraft3D.ViewModels;
+
+namespace FastCraft3D.Web;
+
+/// <summary>
+/// One scene and the browsers looking at it.
+///
+/// A scene has a view model of its own on a thread of its own, as each of the tests does: the view
+/// model is not safe from two threads, and on one shared thread somebody's heavy texture would hold
+/// up everybody. The scene in the app's window is the exception, and runs on the window's thread.
+///
+/// Each client has its own selection, but the tools work on the scene's one. So a client's is put
+/// on the scene just before what it asked for is done, and read back after. In the window's scene
+/// there is only the one, because the person at the window would see theirs jump about.
+/// </summary>
+internal sealed class WebSession
+{
+    private const int MostClients = 12;
+
+    /// <summary>
+    /// How long after the last change a scene is saved, and how long it is put off at most. Nobody
+    /// is asked to save: the one this is for closes the lid and goes.
+    /// </summary>
+    private static readonly TimeSpan QuietFor = TimeSpan.FromSeconds(5), PutOffAtMost = TimeSpan.FromSeconds(60);
+
+    internal static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    private static readonly string[] Colours =
+        ["#E8813A", "#8E63D6", "#4FC79A", "#D6455C", "#45BFD6", "#E87BA8", "#7ACB4F", "#EFD34D"];
+
+    /// <summary>In every mesh's name, so a browser's copy from an earlier run is never taken for one of this run's.</summary>
+    private static readonly string ThisRun = WebOptions.Token(3);
+    private static long meshes;
+
+    private readonly MainViewModel model;
+    private readonly Dispatcher thread;
+    private readonly List<WebClient> clients = [];
+    private readonly ConditionalWeakTable<Mesh, string> meshNames = new();
+    private readonly Dictionary<string, WeakReference<Mesh>> meshesByName = [];
+    private readonly HashSet<SceneObject> watched = [];
+
+    /// <summary>Who has the tool open. Null with one open means it was opened at the app's window.</summary>
+    private WebClient? toolOwner;
+
+    /// <summary>Whose work is running, and so whose what it leaves selected will be.</summary>
+    private WebClient? worker;
+
+    private Mesh? preview;
+    private bool previewStale;
+    private bool telling;
+    private int joined;
+
+    private readonly WebProjects? projects;
+    private readonly DispatcherTimer? saving;
+
+    /// <summary>When the first change not yet saved was made, so that one after another does not put saving off for ever.</summary>
+    private DateTime? unsavedSince;
+
+    /// <summary>The file as this scene last left it. Anything else there now is somebody else's.</summary>
+    private DateTime? fileWritten;
+
+    private string? saveTrouble;
+    private bool closed;
+
+    private WebSession(MainViewModel model, bool ofWindow, WebProjects? projects = null, string? project = null)
+    {
+        this.model = model;
+        this.projects = projects;
+        OfWindow = ofWindow;
+        thread = Dispatcher.CurrentDispatcher;
+
+        model.PropertyChanged += OnModelChanged;
+        model.SelectionChanged += Changed;
+        model.Undo.Changed += () => { Unsaved(); Changed(); };
+        model.Scene.Objects.CollectionChanged += (_, _) => { Watch(); Changed(); };
+        Watch();
+
+        // A dialog closed with nothing done changes nothing else, so without this the browsers
+        // would go on waiting for it.
+        if (ofWindow)
+        {
+            ComponentDispatcher.EnterThreadModal += (_, _) => Changed();
+            ComponentDispatcher.LeaveThreadModal += (_, _) => Changed();
+        }
+
+        if (projects is null) return;
+
+        saving = new DispatcherTimer { Interval = QuietFor };
+        saving.Tick += (_, _) => Save();
+        if (project is null)
+        {
+            Project = projects.Free(ProjectNames.Suggest());
+            return;
+        }
+
+        var objects = projects.Load(project, out var settings);
+        if (settings is { } kept) model.ApplySettings(kept);
+        foreach (var o in objects) model.Scene.Objects.Add(o);
+        model.Undo.Clear();
+        model.RefreshSelection();
+        Project = project;
+        fileWritten = projects.Written(project);
+        saving.Stop();
+        unsavedSince = null;
+    }
+
+    public string Id { get; } = WebOptions.Token(6);
+    public bool OfWindow { get; }
+
+    /// <summary>What it is saved as, or will be: a scene has a name before it has a file. Null for the window's, which the app saves.</summary>
+    public string? Project { get; private set; }
+
+    public bool IsUnsaved => unsavedSince is not null;
+
+    /// <summary>When the last browser left, or null while there is one.</summary>
+    public DateTime? IdleSince { get; private set; } = DateTime.UtcNow;
+
+    public static WebSession OfTheWindow(MainViewModel window) => new(window, ofWindow: true);
+
+    /// <summary>A new scene, or a project's. Fails as reading the project does.</summary>
+    public static Task<WebSession> New(WebProjects projects, string? project = null)
+    {
+        var made = new TaskCompletionSource<WebSession>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            WebSession session;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                session = new WebSession(new MainViewModel(), ofWindow: false, projects, project);
+            }
+            catch (Exception ex)
+            {
+                made.SetException(ex);
+                Dispatcher.CurrentDispatcher.InvokeShutdown();
+                return;
+            }
+
+            Prompt.Elsewhere = session.AnswerPrompt;
+
+            // One scene's fault is not to take the app and everybody else's scene down with it.
+            session.thread.UnhandledException += (_, e) =>
+            {
+                e.Handled = true;
+                session.TellAll("Something went wrong: " + e.Exception.Message);
+                session.Changed();
+            };
+
+            made.SetResult(session);
+            Dispatcher.Run();
+        })
+        { IsBackground = true, Name = "Web scene" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return made.Task;
+    }
+
+    /// <summary>Saves what is unsaved and ends the scene's thread. The window's scene is the app's to keep.</summary>
+    public Task Close()
+    {
+        if (OfWindow || closed) return Task.CompletedTask;
+        closed = true;
+        return thread.InvokeAsync(() =>
+        {
+            Save();
+            thread.BeginInvokeShutdown(DispatcherPriority.Send);
+        }).Task;
+    }
+
+    // --- Saving ----------------------------------------------------------------------
+
+    private void Unsaved()
+    {
+        if (saving is null) return;
+        unsavedSince ??= DateTime.UtcNow;
+        saving.Stop();
+        if (DateTime.UtcNow - unsavedSince < PutOffAtMost) saving.Start();
+        else thread.BeginInvoke(Save, DispatcherPriority.Background);
+    }
+
+    /// <summary>Writes the project if anything has changed. Says so once, and goes on trying, when it cannot.</summary>
+    private void Save()
+    {
+        saving?.Stop();
+        if (projects is null || Project is null || unsavedSince is null) return;
+
+        // Cleared by mistake and left, an empty plate would take the place of the work. It is kept
+        // when there is something on it again, and undo is there until then.
+        if (model.Scene.Objects.Count == 0)
+        {
+            unsavedSince = null;
+            Changed();
+            return;
+        }
+
+        try
+        {
+            string name = projects.Save(Project, model.Scene, model.ViewSettings, fileWritten);
+            if (name != Project) TellAll($"\"{Project}\" was changed elsewhere, so this is saved as \"{name}\".");
+            Project = name;
+            fileWritten = projects.Written(name);
+            unsavedSince = null;
+            saveTrouble = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (saveTrouble != ex.Message) TellAll("This could not be saved: " + ex.Message);
+            saveTrouble = ex.Message;
+            if (!closed) saving?.Start();
+        }
+        Changed();
+    }
+
+    private void Rename(WebClient client, string? wanted)
+    {
+        if (projects is null || Project is null || wanted?.Trim() == Project) return;
+
+        if (WebProjects.Clean(wanted) is not { } name)
+        {
+            client.Tell(new { t = "notice", text = "A project's name is up to 80 letters, without / \\ : * ? \" < > |" });
+            return;
+        }
+        try
+        {
+            if (!projects.Rename(Project, name))
+            {
+                client.Tell(new { t = "notice", text = $"There is already a project called \"{name}\"." });
+                return;
+            }
+            Project = name;
+            fileWritten = projects.Written(name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            client.Tell(new { t = "notice", text = "It could not be renamed: " + ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// A message box would open on the server's screen, where nobody is. What it says goes to the
+    /// clients instead, and a question is answered with whatever changes nothing.
+    /// </summary>
+    private MessageBoxResult AnswerPrompt(string text, MessageBoxButton buttons)
+    {
+        TellAll(buttons is MessageBoxButton.OK
+            ? text
+            : text + Environment.NewLine + Environment.NewLine + "Not done: the web interface cannot ask this yet.");
+
+        return buttons switch
+        {
+            MessageBoxButton.OK => MessageBoxResult.OK,
+            MessageBoxButton.YesNo => MessageBoxResult.No,
+            _ => MessageBoxResult.Cancel
+        };
+    }
+
+    private Task<T> On<T>(Func<T> work) => thread.InvokeAsync(work).Task;
+
+    // --- Who is here ---------------------------------------------------------------
+
+    public Task<bool> Join(WebClient client, IReadOnlyList<string> links) => On(() =>
+    {
+        if (clients.Count >= MostClients) return false;
+
+        client.Name = $"Guest {++joined}";
+        client.Colour = Colours[(joined - 1) % Colours.Length];
+        clients.Add(client);
+        IdleSince = null;
+        client.Tell(new
+        {
+            t = "hello",
+            me = client.Id,
+            links,
+            window = OfWindow,
+            swatches = Palette.Swatches.Select(s => new { name = s.Name, colour = Palette.ToHex(s.Colour) })
+        });
+        Changed();
+        return true;
+    });
+
+    public Task Leave(WebClient client) => On(() =>
+    {
+        clients.Remove(client);
+        if (worker == client) worker = null;
+        if (toolOwner == client && !model.IsBusy) PutToolDown();
+        if (clients.Count == 0)
+        {
+            IdleSince = DateTime.UtcNow;
+            Save();
+        }
+        Changed();
+        return true;
+    });
+
+    // --- What they ask for -----------------------------------------------------------
+
+    public Task Handle(WebClient client, JsonElement message) => On(() =>
+    {
+        // Nothing a browser sends is worth a crash, and a half-made request is not worth an answer.
+        try { Do(client, message); }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException or IndexOutOfRangeException) { }
+        return true;
+    });
+
+    private void Do(WebClient client, JsonElement m)
+    {
+        if (m.TryGetProperty("n", out var number)) client.Done = number.GetInt32();
+
+        // Before the work rather than after it, so whatever happens in there this client hears
+        // that its request was dealt with, and stops holding on to its own idea of the result.
+        Changed();
+
+        switch (m.GetProperty("c").GetString())
+        {
+            case "name":
+                string name = (Text(m, "name") ?? "").Trim();
+                if (name.Length > 0) client.Name = name.Length > 24 ? name[..24] : name;
+                break;
+            case "project": Rename(client, Text(m, "name")); break;
+            case "save": Save(); break;
+            case "pick": Pick(client, m); break;
+            case "run": Run(client, Text(m, "cmd") ?? "", Text(m, "arg")); break;
+            case "move": Move(client, m); break;
+            case "drag": PassOn(client, m); break;
+            case "object": Edit(client, m); break;
+            case "face": PickFace(client, m); break;
+            case "field":
+                if (toolOwner == client && !model.IsBusy) WebTools.Set(model, Text(m, "id") ?? "", Text(m, "value") ?? "");
+                break;
+        }
+    }
+
+    private static string? Text(JsonElement m, string name) =>
+        m.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>
+    /// Whether the app's window is in the middle of something: a dialog is part of a command that
+    /// goes on when it closes, with the selection it began with. The start page is not - it comes
+    /// up by itself, and held everybody up until somebody went to the computer and closed it - and
+    /// nor is the one with the links, which is open just when somebody is trying one.
+    /// </summary>
+    private bool IsDialogOpen => OfWindow && ComponentDispatcher.IsThreadModal
+        && Application.Current?.Windows.OfType<Window>().Any(w => w is StartDialog or WebLinkDialog && w.IsVisible) != true;
+
+    /// <summary>Why this client has to wait, or null when it may go ahead.</summary>
+    private string? Held(WebClient client)
+    {
+        if (IsDialogOpen) return "A dialog is open in the app's window. Close it there to go on.";
+        if (model.IsBusy) return $"{(model.BusyTitle.Length > 0 ? model.BusyTitle : "The last operation")} is still running.";
+        if (model.IsToolInHand && toolOwner != client)
+            return $"{toolOwner?.Name ?? "The app's window"} has a tool open. Wait until it is closed.";
+        return null;
+    }
+
+    private bool MayStart(WebClient client)
+    {
+        if (Held(client) is not { } why) return true;
+        client.Tell(new { t = "notice", text = why });
+        return false;
+    }
+
+    private SceneObject? Find(Guid id) => model.Scene.Objects.FirstOrDefault(o => o.Id == id);
+
+    private SceneObject? Find(JsonElement m) =>
+        m.GetProperty("id") is { ValueKind: JsonValueKind.String } text && text.TryGetGuid(out var id) ? Find(id) : null;
+
+    private void Adopt(WebClient client)
+    {
+        if (OfWindow) return;
+
+        var wanted = client.Picks.Select(Find).OfType<SceneObject>().Where(o => o.CanBeSelected).ToList();
+        if (model.Scene.SelectionInPickOrder.SequenceEqual(wanted)) return;
+
+        foreach (var o in model.Scene.Selection) o.IsSelected = false;
+        foreach (var o in wanted) o.IsSelected = true;
+        model.RefreshSelection();
+    }
+
+    private void Learn(WebClient client) =>
+        client.Picks = model.Scene.SelectionInPickOrder.Select(o => o.Id).ToList();
+
+    private void Pick(WebClient client, JsonElement m)
+    {
+        bool add = m.TryGetProperty("add", out var adding) && adding.ValueKind == JsonValueKind.True;
+        var target = Find(m);
+
+        // Somebody else has the scene's selection in use, so only what is kept for this client changes.
+        if (Held(client) is not null)
+        {
+            if (OfWindow) return;
+            if (!add) client.Picks = [];
+            if (target is not null && !client.Picks.Remove(target.Id) && target.CanBeSelected) client.Picks.Add(target.Id);
+            return;
+        }
+
+        Adopt(client);
+        if (!add) model.Scene.ClearSelection();
+        if (target is not null)
+        {
+            if (add && target.IsSelected) model.Scene.ReleaseWithMates(target);
+            else model.Scene.SelectWithMates(target);
+        }
+        model.RefreshSelection();
+        Learn(client);
+    }
+
+    private void Run(WebClient client, string name, string? arg)
+    {
+        if (name == "abort")
+        {
+            if (model.AbortCommand.CanExecute(null)) model.AbortCommand.Execute(null);
+            return;
+        }
+        if (!MayStart(client)) return;
+
+        // As in the app's window: with a tool open, only the tool's own buttons are live.
+        if (name is "apply" or "cancel" != model.IsToolInHand) return;
+        if (name == "cancel")
+        {
+            PutToolDown();
+            return;
+        }
+
+        (ICommand? command, object? parameter) = name switch
+        {
+            "apply" => (model.IsSubtractMode ? model.ApplySubtractCommand : model.ApplyEmbossCommand, null),
+            "insert" => (model.InsertCommand, arg),
+            "duplicate" => (model.DuplicateCommand, null),
+            "delete" => (model.DeleteCommand, null),
+            "settle" => (model.AlignToPlateCommand, null),
+            "mirror" => (model.MirrorCommand, arg),
+            "union" => (model.BooleanCommand, "Union"),
+            "intersect" => (model.BooleanCommand, "Intersect"),
+            "subtract" => (model.BeginSubtractCommand, null),
+            "texture" => (model.BeginTextureCommand, null),
+            "colour" => (model.SetColourCommand, arg),
+            "group" => (model.GroupCommand, null),
+            "ungroup" => (model.UngroupCommand, null),
+            "selectall" => (model.SelectAllCommand, null),
+            "deselect" => (model.DeselectAllCommand, null),
+            "invert" => (model.InvertSelectionCommand, null),
+            "undo" => (model.UndoCommand, null),
+            "redo" => (model.RedoCommand, null),
+            _ => ((ICommand?)null, (object?)null)
+        };
+
+        Adopt(client);
+        if (command is null || !command.CanExecute(parameter)) return;
+
+        command.Execute(parameter);
+        if (model.IsToolInHand) toolOwner = client;
+
+        // A boolean or a texture goes on after this returns.
+        if (model.IsBusy) worker = client;
+        else Learn(client);
+    }
+
+    private void PutToolDown()
+    {
+        model.IsSubtractMode = false;
+        model.IsEmbossMode = false;
+        toolOwner = null;
+    }
+
+    private static Vector3 Vector(JsonElement m, string name)
+    {
+        var v = m.GetProperty(name);
+        return new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle());
+    }
+
+    private static bool IsSane(Vector3 v, float most) =>
+        float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)
+        && MathF.Max(MathF.Abs(v.X), MathF.Max(MathF.Abs(v.Y), MathF.Abs(v.Z))) <= most;
+
+    /// <summary>A drag let go of, or numbers typed: where each object is now, as one undo step.</summary>
+    private void Move(WebClient client, JsonElement m)
+    {
+        if (!MayStart(client) || model.IsToolInHand) return;
+
+        var objects = new List<SceneObject>();
+        var after = new List<TransformState>();
+        foreach (var item in m.GetProperty("items").EnumerateArray())
+        {
+            if (Find(item) is not { IsLocked: false } o) continue;
+
+            var state = new TransformState(Vector(item, "p"), Vector(item, "r"), Vector(item, "s"));
+            float thinnest = MathF.Min(MathF.Abs(state.Scale.X), MathF.Min(MathF.Abs(state.Scale.Y), MathF.Abs(state.Scale.Z)));
+            if (!IsSane(state.Position, 1e5f) || !IsSane(state.Rotation, 1e6f) || !IsSane(state.Scale, 1e5f) || thinnest < 1e-5f) return;
+
+            objects.Add(o);
+            after.Add(state);
+        }
+
+        var before = objects.Select(TransformState.Capture).ToList();
+        for (int i = 0; i < objects.Count; i++) after[i].ApplyTo(objects[i]);
+
+        string label = Text(m, "label") is "Rotate" or "Resize" ? Text(m, "label")! : "Move";
+        if (TransformCommand.CreateIfChanged(label, objects, before) is { } step) model.Undo.Execute(step);
+        model.RefreshSelection();
+    }
+
+    /// <summary>
+    /// A drag under way, shown to the others as it goes. The scene hears of it only at the end,
+    /// because it is one undo step.
+    /// </summary>
+    private void PassOn(WebClient from, JsonElement m)
+    {
+        foreach (var client in clients)
+            if (client != from) client.Tell(new { t = "drag", items = m.GetProperty("items") });
+    }
+
+    private void Edit(WebClient client, JsonElement m)
+    {
+        if (!MayStart(client) || model.IsToolInHand || Find(m) is not { } o) return;
+
+        // None of these is a step to undo, so nothing else says that there is something to save.
+        Unsaved();
+        if (Text(m, "name")?.Trim() is { Length: > 0 and <= 200 } name) o.Name = name;
+        if (m.TryGetProperty("hidden", out var hidden) && hidden.GetBoolean() != o.IsHidden) model.ToggleHiddenCommand.Execute(o);
+        if (m.TryGetProperty("locked", out var locked) && locked.GetBoolean() != o.IsLocked) model.ToggleLockedCommand.Execute(o);
+        foreach (var c in clients) c.Picks.RemoveAll(id => Find(id) is not { CanBeSelected: true });
+    }
+
+    private void PickFace(WebClient client, JsonElement m)
+    {
+        if (toolOwner != client || model.IsBusy || !model.IsEmbossMode || Find(m) is not { IsSelected: true } o) return;
+
+        Vector3 point = Vector(m, "point"), normal = Vector(m, "normal");
+        if (!IsSane(point, 1e5f) || !IsSane(normal, 10f) || normal.Length() < 0.5f) return;
+        model.PickEmbossFace(o, point, Vector3.Normalize(normal));
+    }
+
+    public Task Import(string? client, string path) => On(() =>
+    {
+        if (clients.FirstOrDefault(c => c.Id == client) is not { } by || !MayStart(by) || model.IsToolInHand) return false;
+
+        model.ImportFiles([path]);
+        Learn(by);
+        Changed();
+        return true;
+    });
+
+    public async Task<byte[]?> Export(string extension)
+    {
+        // Baked on the scene's thread, written off it: a big plate takes a while to write.
+        var (stl, parts) = await On<(Mesh?, List<ObjObject>?)>(() =>
+        {
+            var shown = model.Scene.Shown;
+            if (shown.Count == 0) return (null, null);
+            return extension switch
+            {
+                ".stl" => (ExportComposer.MergeForStl(shown), null),
+                ".3mf" => (null, ExportComposer.ComposeForObj(shown)),
+                _ => (null, null)
+            };
+        });
+
+        if (stl is not null)
+        {
+            using var memory = new MemoryStream();
+            StlWriter.WriteBinary(memory, stl);
+            return memory.ToArray();
+        }
+        if (parts is null) return null;
+
+        string path = Path.Combine(Path.GetTempPath(), $"3DFastCraft-{Guid.NewGuid():N}.3mf");
+        try
+        {
+            ThreeMf.Write(path, parts);
+            return await File.ReadAllBytesAsync(path);
+        }
+        finally { File.Delete(path); }
+    }
+
+    // --- What they are told -----------------------------------------------------------
+
+    private void Watch()
+    {
+        foreach (var o in model.Scene.Objects)
+            if (watched.Add(o)) o.PropertyChanged += OnObjectChanged;
+
+        foreach (var gone in watched.Except(model.Scene.Objects).ToList())
+        {
+            watched.Remove(gone);
+            gone.PropertyChanged -= OnObjectChanged;
+        }
+    }
+
+    private void OnObjectChanged(object? sender, PropertyChangedEventArgs e) => Changed();
+
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName?.Contains("Emboss", StringComparison.Ordinal) == true) previewStale = true;
+        Changed();
+    }
+
+    /// <summary>
+    /// Tells everybody, once, when things have settled: one command raises dozens of these, and a
+    /// drag in the app's window raises them on every mouse move.
+    /// </summary>
+    private void Changed()
+    {
+        if (telling || clients.Count == 0) return;
+        telling = true;
+        thread.BeginInvoke(Tell, DispatcherPriority.Background);
+    }
+
+    private void TellAll(string notice)
+    {
+        foreach (var client in clients) client.Tell(new { t = "notice", text = notice });
+    }
+
+    private void Tell()
+    {
+        if (worker is not null && !model.IsBusy)
+        {
+            Learn(worker);
+            worker = null;
+        }
+        if (!model.IsToolInHand) toolOwner = null;
+        if (OfWindow) foreach (var client in clients) Learn(client);
+
+        RefreshPreview();
+        Forget();
+
+        // Only now: working out the preview says that things changed, and it would go round again.
+        telling = false;
+
+        var objects = model.Scene.Objects.Select(o => new
+        {
+            id = o.Id,
+            name = o.Name,
+            mesh = NameOf(o.Mesh),
+            tris = o.Mesh.TriangleCount,
+            p = Numbers(o.Position),
+            r = Numbers(o.Rotation),
+            s = Numbers(o.Scale),
+            m = Numbers(o.Transform),
+            colour = Palette.ToHex(o.ShownColour),
+            hidden = o.IsHidden,
+            locked = o.IsLocked
+        }).ToList();
+
+        var tool = WebTools.InHand(model);
+
+        foreach (var client in clients)
+            client.Tell(new
+            {
+                t = "state",
+                done = client.Done,
+                project = Project,
+                saved = OfWindow ? (bool?)null : unsavedSince is null,
+                objects,
+                picks = client.Picks,
+                people = clients.Select(c => new { id = c.Id, name = c.Name, colour = c.Colour, picks = c.Picks }),
+                undo = model.Undo.NextUndoLabel,
+                redo = model.Undo.NextRedoLabel,
+                status = model.Status,
+                notice = model.Notice,
+                busy = model.IsBusy
+                    ? new
+                    {
+                        title = model.BusyTitle,
+                        stage = model.BusyStage,
+                        fraction = model.BusyIndeterminate ? (double?)null : model.BusyFraction,
+                        stop = model.CanAbort
+                    }
+                    : null,
+                // Work under way has a panel of its own.
+                held = model.IsBusy ? null : Held(client),
+                tool = toolOwner == client ? tool : null,
+                preview = preview is null ? null : NameOf(preview)
+            });
+    }
+
+    private void RefreshPreview()
+    {
+        if (!model.IsEmbossMode || !model.HasEmbossFace)
+        {
+            preview = null;
+            previewStale = false;
+            return;
+        }
+        if (!previewStale || model.IsBusy) return;
+
+        preview = model.EmbossPreview();
+        previewStale = false;
+    }
+
+    private static float[] Numbers(Vector3 v) => [v.X, v.Y, v.Z];
+
+    // Row vectors here and column vectors in the browser, which also writes its matrices out the
+    // other way round: the sixteen numbers come out in the same order.
+    private static float[] Numbers(Matrix4x4 m) =>
+        [m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44];
+
+    private string NameOf(Mesh mesh)
+    {
+        if (meshNames.TryGetValue(mesh, out string? name)) return name;
+
+        name = $"{ThisRun}-{Interlocked.Increment(ref meshes)}";
+        meshNames.Add(mesh, name);
+        meshesByName[name] = new WeakReference<Mesh>(mesh);
+        return name;
+    }
+
+    private void Forget()
+    {
+        if (meshesByName.Count < 500) return;
+        foreach (var (name, mesh) in meshesByName.ToList())
+            if (!mesh.TryGetTarget(out _)) meshesByName.Remove(name);
+    }
+
+    /// <summary>
+    /// Two counts, then the corners as floats, then the triangles as ints: what the graphics card
+    /// wants, with nothing to parse.
+    /// </summary>
+    public Task<byte[]?> MeshBytes(string name) => On(() =>
+    {
+        if (!meshesByName.TryGetValue(name, out var kept) || !kept.TryGetTarget(out var mesh)) return null;
+
+        int corners = mesh.Positions.Count * 12;
+        var bytes = new byte[8 + corners + mesh.Indices.Count * 4];
+        BitConverter.TryWriteBytes(bytes.AsSpan(0), mesh.Positions.Count);
+        BitConverter.TryWriteBytes(bytes.AsSpan(4), mesh.Indices.Count);
+        MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(mesh.Positions)).CopyTo(bytes.AsSpan(8));
+        MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(mesh.Indices)).CopyTo(bytes.AsSpan(8 + corners));
+        return (byte[]?)bytes;
+    });
+}

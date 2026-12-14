@@ -11,9 +11,17 @@ namespace FastCraft3D.View;
 /// </summary>
 internal static class Prompt
 {
+    /// <summary>
+    /// Answers in place of a box, for a scene worked on from a browser: the box would come up on
+    /// the server's screen. Per thread, because each such scene has its own.
+    /// </summary>
+    [ThreadStatic] internal static Func<string, MessageBoxButton, MessageBoxResult>? Elsewhere;
+
     public static MessageBoxResult Show(string text, string caption = "", MessageBoxButton buttons = MessageBoxButton.OK,
         MessageBoxImage image = MessageBoxImage.None, MessageBoxResult preset = MessageBoxResult.None)
     {
+        if (Elsewhere is { } answer) return answer(text, buttons);
+
         var app = Application.Current;
         var owner = app?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? app?.MainWindow;
         return owner is { IsLoaded: true }
