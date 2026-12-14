@@ -92,9 +92,12 @@ public partial class MainViewModel
     /// kept, asking if that was never decided, and a new id for a project saved under a new name -
     /// two copies sharing one .3dfp would each write over the other's.
     /// </summary>
-    private string? ProjectFileIdForSave(string target)
+    /// <param name="ask">Not from a browser, which the question would not be seen in: left open, it is asked at the next Save here.</param>
+    private string? ProjectFileIdForSave(string target, bool ask = true)
     {
-        keepProjectFile ??= projectFileDefault ?? AskProjectFile();
+        keepProjectFile ??= projectFileDefault;
+        if (keepProjectFile is null && !ask) return null;
+        keepProjectFile ??= AskProjectFile();
         if (keepProjectFile != true)
         {
             session.Drop();

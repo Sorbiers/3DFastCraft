@@ -45,7 +45,7 @@ svg.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-w
 #project input { width: 190px; min-width: 60px; padding: 4px 8px; border: 1px solid transparent; border-radius: 2px; background: none; color: #fff; font: inherit; text-align: right; text-overflow: ellipsis; }
 #project input:hover { border-color: rgba(255, 255, 255, .5); }
 #project input:focus { background: #fff; color: var(--text); outline: none; }
-#project small { width: 54px; opacity: .85; }
+#project small { width: 62px; white-space: nowrap; opacity: .85; }
 #people { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
 #people span {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
@@ -171,6 +171,22 @@ body:not([data-look="advanced"]) #manip .extra { display: none; }
 #list-menu { display: grid; padding: 2px 5px; border: 1px solid transparent; border-radius: 3px; }
 #list-menu:hover, #list-menu[aria-expanded="true"] { background: var(--hover); border-color: #bccadc; }
 #list-menu svg { width: 17px; height: 17px; stroke-width: 2.4; }
+#filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 4px 4px 4px 8px; background: #fff6df; border: 1px solid #ecd9a6; font-size: 12.5px; }
+#filter .plain { margin: 0; padding: 2px 8px; }
+#print { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; }
+#print label { display: flex; align-items: center; gap: 6px; }
+#print .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); }
+#print select, #print input { padding: 4px 6px; border: 1px solid #c8ccd2; background: #fff; font: inherit; color: var(--text); }
+#print select { width: 104px; }
+#print input { width: 58px; }
+#print .plain { margin: 0; padding: 3px 9px; }
+#spools { width: 300px; max-height: 92vh; overflow: auto; padding: 12px 16px; }
+#spools h2 { margin: 0; font-size: 15px; }
+#spools p { margin: 4px 0 8px; color: var(--dim); font-size: 12.5px; }
+#spools label { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#spools label b { width: 20px; text-align: right; font-weight: 400; color: var(--dim); }
+#spools input[type="color"] { width: 34px; height: 26px; padding: 1px; border: 1px solid #c8ccd2; background: #fff; }
+#spools input[type="text"] { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid #c8ccd2; font: inherit; }
 #assembly { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #assembly .plain { margin: 0; }
 #assembly .plain:disabled { opacity: .45; }

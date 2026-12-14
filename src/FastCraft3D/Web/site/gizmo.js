@@ -131,7 +131,7 @@ export class Gizmo {
     const from = view.project(at()), to = view.project(at().add(normal));
     if (!from || !to) return;
     const along = to.sub(from), pixels = along.length();
-    if (pixels * view.camera.position.distanceTo(at()) < 0.15 * view.height) return;
+    if (pixels * view.away(at()) < 0.15 * view.height) return;
     along.divideScalar(pixels);
 
     for (const side of [1, -1]) {
@@ -271,7 +271,7 @@ export class Gizmo {
         const along = to.sub(from);
         const pixels = along.length();
         // Looking straight along it, a drag has nowhere to go.
-        if (pixels * view.camera.position.distanceTo(anchor) < 0.15 * view.height) continue;
+        if (pixels * view.away(anchor) < 0.15 * view.height) continue;
         along.divideScalar(pixels);
 
         // Clear of the part's outline on screen, not only of the face: seen from above the arrow

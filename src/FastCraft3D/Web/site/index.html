@@ -43,12 +43,18 @@
     <div id="lists">
     <div id="selecting"></div>
     <h2 class="with">Objects <button id="list-menu" type="button" aria-label="Show, hide and lock" title="Show, hide and lock many at once" aria-expanded="false"></button></h2>
+    <div id="filter" hidden><span></span><button type="button" class="plain">Show all</button></div>
     <ul id="objects"></ul>
     <div id="properties" hidden>
       <label class="stack"><span id="name-of">Name</span> <input id="name" maxlength="200" autocomplete="off"></label>
       <div id="assembly" hidden></div>
       <h2>Color</h2>
       <div id="swatches"></div>
+      <div id="print">
+        <label>Filament <i class="dot"></i><select id="filament"></select></label>
+        <button id="spools-button" type="button" class="plain" title="The color and name of each filament, kept with the project" aria-label="Filaments">…</button>
+        <label>Plate <input id="plate" type="number" min="1" max="99" autocomplete="off" title="Which build plate prints it"></label>
+      </div>
       <div id="numbers"></div>
     </div>
     </div>
@@ -61,6 +67,7 @@
 <div id="mirror" class="pop" hidden></div>
 <div id="lineup" class="pop" hidden></div>
 <div id="context" class="pop" hidden></div>
+<form id="spools" class="pop" hidden><h2>Filaments</h2><p>The color and name of each, kept with the project.</p><div></div><button class="plain">Save</button></form>
 <div id="keys" class="pop" hidden>
   <h2>Looking round</h2>
   <dl><dt>Drag the table</dt><dd>Turn the view</dd><dt>Right drag</dt><dd>Slide the view</dd><dt>Wheel</dt><dd>Zoom</dd></dl>

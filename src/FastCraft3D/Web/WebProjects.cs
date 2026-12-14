@@ -148,6 +148,13 @@ internal sealed class WebProjects(string folder, Action<string>? discard = null)
         }
     }
 
+    /// <summary>The file for a new project of this name, in the first folder.</summary>
+    public string FileFor(string title)
+    {
+        Directory.CreateDirectory(folder);
+        return PathOf(title);
+    }
+
     /// <summary>False when there is already a project of that name.</summary>
     public bool Rename(string from, string to)
     {

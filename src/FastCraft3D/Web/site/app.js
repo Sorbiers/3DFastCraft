@@ -53,8 +53,10 @@ const named = new Map(Object.values(LOOKS.classic).flat().map(item => [item.labe
 const also = [tool('Undo', 'Undo', 'undo', 0, { when: () => state.undo, whole: true }), tool('Redo', 'Redo', 'redo', 0, { when: () => state.redo, whole: true }),
   tool('In place', 'Duplicate', 'duplicate', 1, { arg: 'InPlace' }), ...['X', 'Y', 'Z'].map(axis => tool(`Mirror ${axis}`, 'Mirror', 'mirror', 1, { arg: axis })),
   { label: 'Import', icon: 'Import', act: () => $('file').click() }, { label: 'New', icon: 'New', act: () => begin(), page: true },
-  { label: 'Projects', icon: 'Open', act: () => showProjects(), page: true }, { label: 'Save', icon: 'Save', act: () => send('save'), page: true, when: () => state.project, whole: true },
-  { label: 'Download STL', icon: 'Export', act: () => download('stl'), page: true }, { label: 'Download 3MF', icon: 'Export', act: () => download('3mf'), page: true }];
+  { label: 'Projects', icon: 'Open', act: () => showProjects(), page: true }, { label: 'Save', icon: 'Save', act: () => send('save'), page: true, when: () => state, whole: true },
+  { label: 'Download STL', icon: 'Export', act: () => download('stl'), page: true }, { label: 'Download 3MF', icon: 'Export', act: () => download('3mf'), page: true },
+  { label: 'Download OBJ', icon: 'Export', act: () => download('obj'), page: true },
+  { label: 'Download selection', icon: 'Export', act: button => below(button, selectionFiles()), needs: 1, page: true }];
 for (const item of also) named.set(item.label, item);
 named.set('Drop to plate', { ...named.get('Settle'), label: 'Drop to plate' });
 named.set('Zoom to fit', { ...named.get('Center view'), label: 'Zoom to fit' });
@@ -62,7 +64,9 @@ named.set('Zoom to fit', { ...named.get('Center view'), label: 'Zoom to fit' });
 named.set('Plate', { label: 'Plate', icon: 'Plate', look: 'grid', tip: 'The bed of the printer' });
 named.set('Axes', { label: 'Axes', icon: 'Move', look: 'axes', tip: 'X in red and Y in green across the bed, paler on the minus side' });
 named.set('Distances', { label: 'Distances', icon: 'Measure', look: 'distances', tip: 'Distances written along X and Y' });
-always.push(named.get('Plate'), named.get('Axes'), named.get('Distances'));
+named.set('Orthographic', { label: 'Orthographic', icon: 'ViewIso', look: 'ortho', tip: 'No perspective: parallel edges stay parallel and sizes read the same near and far' });
+LOOKS.classic.View.splice(5, 0, named.get('Orthographic'));
+always.push(named.get('Plate'), named.get('Axes'), named.get('Distances'), named.get('Orthographic'));
 named.set('Shortcuts', { ...named.get('Get started'), label: 'Shortcuts', icon: 'Keyboard' });
 always.push(...also.filter(item => item.page), named.get('Zoom to fit'), named.get('Shortcuts'));
 
@@ -71,8 +75,8 @@ LOOKS.advanced = Object.fromEntries(Object.entries({
   Edit: 'Undo,Redo,|,Copy,Cut,Paste,Duplicate,In place,Delete,|,Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Fill up,|,Color,Edit part',
   Align: 'Drop to plate,Drop down,Place on face,Best face down,|,Align to,Align to face,Center face to face,Line up,|,Fit,Distribute,|,Mirror X,Mirror Y,Mirror Z',
   Tools: 'Subtract,Intersect,Merge,|,Split,Split with connectors,Connect objects,|,Hole,Keyhole,Studs,|,Repair,Rebuild,Repeat,Extrude down,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
-  File: 'New,Projects,Save,|,Download STL,Download 3MF,|,Shortcuts,User guide',
-  View: 'Zoom to fit,Top,Front,Right,Isometric,|,Wireframe,X-ray,Outline,Plate,Axes,Distances,Overhangs,|,Shadows,Reflections,Filament'
+  File: 'New,Projects,Save,|,Download STL,Download 3MF,Download OBJ,Download selection,|,Shortcuts,User guide',
+  View: 'Zoom to fit,Top,Front,Right,Isometric,|,Orthographic,Wireframe,X-ray,Outline,Plate,Axes,Distances,Overhangs,|,Shadows,Reflections,Filament'
 }).map(([name, items]) => [name, items.split(',').map(label => {
   if (label !== '|' && !named.has(label)) throw new Error(`No button called ${label}`);
   return label === '|' ? null : named.get(label);
@@ -257,15 +261,20 @@ function show() {
   showProperties();
   showPeople();
 
-  $('project').hidden = !state.project;
-  if (state.project) {
-    sessionStorage.setItem('project', state.project);
-    if ($('project-name') !== document.activeElement) $('project-name').value = titleOf(state.project);
-    $('project').lastElementChild.textContent = state.saved ? (state.objects.length ? 'Saved' : '') : 'Saving…';
-    document.title = `${titleOf(state.project)} - 3DFastCraft`;
-  }
-  $('menu-save').disabled = !state.project;
-  $('menu-save').title = state.project ? 'It is also saved by itself, a few seconds after a change' : 'This is the scene in the app’s window: save it there';
+  const title = state.project ? titleOf(state.project) : state.window?.name ?? '';
+  $('project').hidden = !title;
+  if ($('project-name') !== document.activeElement) $('project-name').value = title;
+  // A file of the window's own may be anywhere, and is the app's to move. Until there is one the name is free.
+  $('project-name').readOnly = !!state.window?.filed;
+  $('project').lastElementChild.textContent = state.window ? (state.saved ? 'Saved' : 'Not saved')
+    : state.saved ? (state.objects.length ? 'Saved' : '') : 'Saving…';
+  document.title = title ? `${title} - 3DFastCraft` : '3DFastCraft';
+  // What to open again if the server is started anew. The window's scene is there without it.
+  if (state.project) sessionStorage.setItem('project', state.project);
+  else sessionStorage.removeItem('project');
+  $('menu-selection').disabled = !state.picks.length;
+  $('menu-save').title = state.project ? 'It is also saved by itself, a few seconds after a change'
+    : state.window?.filed ? 'Saves the project open in the app’s window' : 'Saves the scene in the app’s window with the web projects';
 
   const busy = $('busy');
   busy.hidden = !state.busy;
@@ -360,7 +369,7 @@ function assemblyRow(a) {
   const row = element('li', { className: `head${hidden || locked ? ' off' : ''}` }, fold, element('span', { className: 'name', textContent: a.name }),
     element('small', { textContent: parts.length }), ...eyeAndLock(hidden, locked, change => send('assembly', { id: a.id, ...change })));
   row.setAttribute('aria-selected', state.whole.includes(a.id));
-  row.onclick = e => pickAssembly(a.id, e.ctrlKey || e.metaKey);
+  row.onclick = e => pickAssembly(a.id, e.ctrlKey || e.metaKey || switches.sticky);
   row.oncontextmenu = e => {
     e.preventDefault();
     if (!free() || !partsOf(a.id).length) return;
@@ -370,14 +379,36 @@ function assemblyRow(a) {
   return row;
 }
 
+/** The list narrowed to a plate, a filament or both. This browser's alone; the view goes on showing everything. */
+const filter = { plate: null, filament: null };
+const isListed = o => (filter.plate === null || o.plate === filter.plate) && (filter.filament === null || o.filament === filter.filament);
+function narrow(change) {
+  Object.assign(filter, change);
+  // What is added goes onto the plate that is listed, or it would be missing from the list it was added to.
+  send('filter', { plate: filter.plate });
+  show();
+}
+
+/** Each number in use, with how many parts have it. */
+function inUse(what) {
+  const counts = new Map();
+  for (const o of state.objects) counts.set(o[what], (counts.get(o[what]) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => a - b);
+}
+const spoolName = n => state.spools[n - 1]?.name ? `${n} - ${state.spools[n - 1].name}` : String(n);
+
 function showObjects() {
+  const narrowed = filter.plate !== null || filter.filament !== null;
+  $('filter').hidden = !narrowed;
+  $('filter').firstElementChild.textContent = [filter.plate === null ? '' : `Plate ${filter.plate}`, filter.filament === null ? '' : `Filament ${filter.filament}`]
+    .filter(Boolean).join(', ') + ` - ${state.objects.filter(isListed).length} of ${state.objects.length}`;
   const others = state.people.filter(p => p.id !== me), headed = new Set();
-  const rows = state.objects.flatMap(o => {
+  const rows = state.objects.filter(isListed).flatMap(o => {
     const a = state.assemblies.find(x => x.id === o.assembly);
     if (!a) return [o];
     if (headed.has(a.id)) return [];
     headed.add(a.id);
-    return [a, ...(isOpen(a) ? state.objects.filter(m => m.assembly === a.id) : [])];
+    return [a, ...(isOpen(a) ? state.objects.filter(m => m.assembly === a.id && isListed(m)) : [])];
   });
   $('objects').replaceChildren(...rows.map(o => {
     if (!o.mesh) return assemblyRow(o);
@@ -390,7 +421,7 @@ function showObjects() {
         return who;
       }), ...eyeAndLock(o.hidden, o.locked, change => send('object', { id: o.id, ...change })));
     row.setAttribute('aria-selected', state.picks.includes(o.id));
-    row.onclick = e => pick(o.id, e.ctrlKey || e.metaKey, true);
+    row.onclick = e => pick(o.id, e.ctrlKey || e.metaKey || switches.sticky, true);
     row.oncontextmenu = e => {
       e.preventDefault();
       if (!free() || o.hidden || o.locked) return;
@@ -401,6 +432,7 @@ function showObjects() {
   }));
   $('lock-move').hidden = !rules();
   $('lock-move').setAttribute('aria-pressed', switches.lockMove);
+  $('sticky').setAttribute('aria-pressed', switches.sticky);
   for (const b of $('selecting').children) b.disabled = !free() || state.picks.length < (+b.dataset.needs || 0);
   $('list-menu').disabled = !free() || !state.objects.length;
 }
@@ -419,7 +451,7 @@ const boxes = []; // { input, kind, axis, bar, letter }
  * The switches of the bar under the view in Advanced, named and set out as the app has them. Each
  * browser's own, and kept. Classic has none of them, and goes by its own ways as it always did.
  */
-const switches = { snap: 0, contact: false, bedMove: false, snapTurn: true, percent: false, uniform: false, oneSide: false, bedSize: true, each: false, lockMove: false,
+const switches = { snap: 0, contact: false, bedMove: false, snapTurn: true, percent: false, uniform: false, oneSide: false, bedSize: true, each: false, lockMove: false, sticky: false,
   ...JSON.parse(localStorage.getItem('bar') ?? '{}') };
 const rules = () => look === 'advanced' ? switches : null;
 function turnSwitch(name, value) {
@@ -522,6 +554,20 @@ function showProperties() {
   $('assembly').hidden = !whole;
   for (const b of $('assembly').children) b.disabled = !free();
   $('to-axes').disabled = !free() || !isTurned();
+  const shared = what => chosen.every(o => o[what] === chosen[0][what]) ? chosen[0][what] : null;
+  const filament = shared('filament'), plate = shared('plate');
+  const names = JSON.stringify(state.spools);
+  if ($('filament').dataset.names !== names) {
+    $('filament').dataset.names = names;
+    $('filament').replaceChildren(element('option', { value: '', textContent: 'mixed', hidden: true }),
+      ...state.spools.map((_, i) => element('option', { value: String(i + 1), textContent: spoolName(i + 1) })));
+  }
+  $('filament').value = filament ?? '';
+  $('filament').disabled = $('plate').disabled = $('spools-button').disabled = !free();
+  $('print').querySelector('.dot').style.background = filament === null ? 'none' : state.spools[filament - 1].colour;
+  if ($('plate') !== document.activeElement) $('plate').value = plate ?? '';
+  $('plate').placeholder = plate === null ? 'mixed' : '';
+
   for (const { input, kind, axis, bar } of boxes) {
     const several = bar && !one && (kind !== 'rotate' || !!rules()?.each), value = one || several ? (bar ? barValue(kind, axis) : valuesOf(one, kind)[axis]) : null;
     input.disabled = !one && !several || !!one?.locked || !loose() || kind === 'scale' && state.movable === 'turn';
@@ -651,15 +697,16 @@ canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !state) { press = null; return; }
   document.activeElement?.blur();
   const hit = view.under(e.offsetX, e.offsetY);
-  press = { x: e.offsetX, y: e.offsetY, hit, add: e.ctrlKey || e.metaKey, alone: e.altKey, moved: false };
+  press = { x: e.offsetX, y: e.offsetY, hit, add: e.ctrlKey || e.metaKey, alone: e.altKey, sticky: switches.sticky, moved: false };
   const o = hit && state.objects.find(s => s.id === hit.id);
   press.body = !!o && !o.locked && !press.add && (free() || loose() && state.picks.includes(o.id) && !state.tool.picks);
   if (!press.body) return;
 
   view.controls.enabled = false;
   canvas.setPointerCapture(e.pointerId);
-  press.many = state.picks.includes(hit.id) && state.picks.length > 1;
-  if (!state.picks.includes(hit.id)) pick(hit.id, false, press.alone);
+  // What a click is for is only known when it is let go of: one of several may be about to be dragged with the rest.
+  press.many = state.picks.includes(hit.id) && (press.sticky || state.picks.length > 1);
+  if (!state.picks.includes(hit.id)) pick(hit.id, press.sticky, press.alone);
 }, true);
 
 canvas.addEventListener('pointermove', e => {
@@ -719,9 +766,9 @@ const release = e => {
     const at = state.tool.picks === 'point' && !was.add ? view.snap(was.hit, was.x, was.y) : was.hit.point;
     send('face', { id: was.hit.id, point: at.toArray(), normal: was.hit.normal.toArray() });
   } else if (!was.hit) {
-    if (!was.add && state.picks.length) pick(null, false);
+    if (!was.add && !was.sticky && state.picks.length) pick(null, false);
   } else if (!was.body || was.many) {
-    pick(was.hit.id, was.add, was.alone);
+    pick(was.hit.id, was.add || was.sticky, was.alone);
   }
 };
 canvas.addEventListener('pointerup', release, true);
@@ -754,6 +801,18 @@ document.addEventListener('pointerdown', e => {
 
 const isTurned = () => picked().some(o => o.r.some(angle => angle !== 0));
 const entry = (name, text, act, can = true, key = '') => ({ name, text, act, can, key });
+/** One that opens another menu in its place. */
+const more = (name, text, entries, can = true) => ({ name, text, can, key: '›', act: () => openMenu(entries(), menuAt.x, menuAt.y) });
+const menuAt = { x: 0, y: 0 };
+
+/** Every number in use, the selection's own ticked, and the next one free. */
+function numbers(what, most, label) {
+  const used = inUse(what).map(([n]) => n), next = Math.min(Math.max(1, ...used) + 1, most), chosen = picked();
+  return [...new Set([...used, next])].sort((a, b) => a - b).map(n => entry(chosen.every(o => o[what] === n) ? 'Check' : 'Blank',
+    used.includes(n) ? label(n) : `${label(n)} - new`, () => run(what, String(n))));
+}
+const selectionFiles = () => ['stl', '3mf', 'obj'].map(kind => entry('Export', kind.toUpperCase(), () => download(kind, true)));
+const below = (button, entries) => { const at = button.getBoundingClientRect(); openMenu(entries, at.left, at.bottom + 3); };
 
 function objectMenu() {
   const chosen = picked(), whole = wholeOne();
@@ -762,12 +821,13 @@ function objectMenu() {
     entry('Text', 'Rename', () => { $('name').focus(); $('name').select(); }, chosen.length === 1 || !!whole), null,
     entry('RowHidden', 'Hide', () => run('hideselection'), true, 'H'), entry('RowShown', 'Show only this', () => run('showonly')),
     entry('RowLocked', 'Lock', () => run('lockselection'), true, 'L'), null,
-    entry('Colour', 'Color…', pickColour), null,
+    entry('Colour', 'Color…', pickColour), more('Plate', 'Plate', () => numbers('plate', 99, n => `Plate ${n}`)),
+    more('Colour', 'Filament', () => numbers('filament', 16, n => `Filament ${spoolName(n)}`)), null,
     ...(whole ? [entry('Assembly', 'Reassemble', () => run('reassemble')), entry('Ungroup', 'Ungroup', () => run('ungroup'))]
       : [entry('Assembly', state.whole.length === 1 ? 'Add to the assembly' : 'Make assembly', () => run('assemble'))]),
     entry('Ungroup', 'Leave assembly', () => run('leaveassembly'), chosen.some(o => o.assembly)), null,
     entry('DropToPlate', 'Drop to plate', () => run('settle')), entry('ToAxes', 'Align to axes', () => run('toaxes'), isTurned()),
-    entry('Repair', 'Repair', () => run('repair'))];
+    entry('Repair', 'Repair', () => run('repair')), null, more('Export', 'Download selection', selectionFiles)];
 }
 
 const plateMenu = () => [
@@ -777,8 +837,14 @@ const plateMenu = () => [
 
 function listMenu() {
   const any = state.objects.length > 0, chosen = state.picks.length > 0;
+  const by = (what, label) => () => [entry(filter[what] === null ? 'Check' : 'Blank', 'All', () => narrow({ [what]: null })), null,
+    ...inUse(what).map(([n, count]) => entry(filter[what] === n ? 'Check' : 'Blank', `${label(n)} (${count})`, () => narrow({ [what]: n })))];
+  const narrowed = filter.plate !== null || filter.filament !== null;
   const fold = open => () => { for (const a of state.assemblies) folds.set(a.id, open); showObjects(); };
   return [
+    more('Plate', 'Filter by plate', by('plate', n => `Plate ${n}`), any), more('Colour', 'Filter by filament', by('filament', n => `Filament ${spoolName(n)}`), any),
+    entry('RowShown', 'Show only the listed objects', () => send('showlisted', filter), narrowed),
+    entry('Blank', 'Clear the filter', () => narrow({ plate: null, filament: null }), narrowed), null,
     entry('RowShown', 'Show all', () => run('showall'), state.objects.some(o => o.hidden), 'Alt+H'),
     entry('RowHidden', 'Hide all', () => run('hideall'), state.objects.some(o => !o.hidden)),
     entry('RowHidden', 'Hide the selection', () => run('hideselection'), chosen, 'H'),
@@ -794,6 +860,7 @@ function listMenu() {
 /** The menu at a point, kept on the page. */
 function openMenu(entries, x, y) {
   closePops();
+  Object.assign(menuAt, { x, y });
   const pop = $('context');
   pop.replaceChildren(...entries.map(e => e
     ? element('button', { type: 'button', disabled: !e.can, onclick: () => { closePops(); e.act(); } }, icon(e.name), e.text, ...(e.key ? [element('small', { textContent: e.key })] : []))
@@ -828,11 +895,13 @@ function pickColour() {
 const menuRow = (name, text, act) => element('button', { type: 'button', disabled: !act, title: act ? '' : `${text} is in the app, and not in the web preview yet`,
   onclick: () => { closePops(); act(); } }, icon(name), text);
 
-async function download(extension) {
-  const answer = await fetch(`/api/export/${session}/scene.${extension}`);
-  if (!answer.ok) { tell('There is nothing on the plate to save.'); return; }
+async function download(extension, selected = false) {
+  const answer = await fetch(`/api/export/${session}/scene.${extension}${selected ? `?selected=${me}` : ''}`);
+  if (!answer.ok) { tell(selected ? 'There is nothing selected to save.' : 'There is nothing on the plate to save.'); return; }
+  const [only] = picked(), title = state.project ? titleOf(state.project) : state.window?.name;
+  const name = selected && state.picks.length === 1 ? only.name : selected && wholeOne() ? wholeOne().name : title || '3dfastcraft';
   const url = URL.createObjectURL(await answer.blob());
-  element('a', { href: url, download: `3dfastcraft.${extension}` }).click();
+  element('a', { href: url, download: `${name.replace(/[<>:"/\\|?*]/g, '_')}.${extension}` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
@@ -849,7 +918,8 @@ $('menu').append(
   menuRow('New', 'New project', begin), menuRow('Open', 'Projects', showProjects),
   Object.assign(menuRow('Save', 'Save', () => send('save')), { id: 'menu-save' }), element('hr'),
   menuRow('Plus', 'Add a file', () => $('file').click()),
-  menuRow('Export', 'Download STL', () => download('stl')), menuRow('Export', 'Download 3MF', () => download('3mf')));
+  menuRow('Export', 'Download STL', () => download('stl')), menuRow('Export', 'Download 3MF', () => download('3mf')), menuRow('Export', 'Download OBJ', () => download('obj')),
+  Object.assign(menuRow('Export', 'Download selection', () => openMenu(selectionFiles(), 8, 46)), { id: 'menu-selection' }));
 $('mirror').append(...['X', 'Y', 'Z'].map(axis => element('button', { type: 'button', textContent: `Mirror ${axis}`, onclick: () => { closePops(); run('mirror', axis); } })));
 $('lineup').append(...[['X', 'Left', 'Right'], ['Y', 'Front', 'Back'], ['Z', 'Bottom', 'Top']].map(([axis, low, high]) => element('div', { className: 'line' },
   element('b', { textContent: axis }), ...[[low, 'Minimum'], ['Center', 'Centre'], [high, 'Maximum'], ['Spread', 'Distribute']].map(([label, how]) =>
@@ -876,6 +946,29 @@ $('assembly').append(...[['Reassemble', 'reassemble', 'Puts every part back wher
   ['Update', 'updateassembly', 'Makes where the parts are now the place Reassemble puts them back to'],
   ['Ungroup', 'ungroup', 'Takes the assembly apart. Its parts stay where they are, on their own']].map(([label, cmd, title]) =>
   element('button', { type: 'button', className: 'plain', textContent: label, title, onclick: () => run(cmd) })));
+$('filter').lastElementChild.onclick = () => narrow({ plate: null, filament: null });
+$('filament').onchange = () => run('filament', $('filament').value);
+$('plate').onchange = () => { const n = Math.round(+$('plate').value); if (n >= 1 && n <= 99) run('plate', String(n)); else showProperties(); };
+$('plate').onkeydown = e => { if (e.key === 'Enter') $('plate').blur(); };
+$('spools-button').setAttribute('aria-expanded', 'false');
+$('spools-button').onclick = () => {
+  if (!$('spools').hidden) { closePops(); return; }
+  $('spools').querySelector('div').replaceChildren(...state.spools.map((s, i) => element('label', {}, element('b', { textContent: i + 1 }),
+    Object.assign(element('input', { type: 'color', value: s.colour }), { ariaLabel: `Color of filament ${i + 1}` }),
+    Object.assign(element('input', { type: 'text', value: s.name, maxLength: 40, autocomplete: 'off' }), { ariaLabel: `Name of filament ${i + 1}` }))));
+  closePops();
+  const at = $('spools-button').getBoundingClientRect(), pop = $('spools');
+  pop.hidden = false;
+  $('spools-button').setAttribute('aria-expanded', 'true');
+  const size = pop.getBoundingClientRect();
+  pop.style.left = `${Math.max(4, Math.min(at.right, innerWidth - 8) - size.width)}px`;
+  pop.style.top = `${Math.max(4, Math.min(at.bottom + 4, innerHeight - size.height - 4))}px`;
+};
+$('spools').onsubmit = e => {
+  e.preventDefault();
+  send('spools', { slots: [...$('spools').querySelectorAll('label')].map(row => ({ colour: row.children[1].value, name: row.children[2].value })) });
+  closePops();
+};
 $('list-menu').append(icon('More'));
 $('list-menu').onclick = () => {
   if ($('list-menu').getAttribute('aria-expanded') === 'true') { closePops(); return; }
@@ -907,6 +1000,8 @@ $('selecting').append(...[['Assembly', 'Assembly', 'assemble', 1], ['Group', 'Gr
 $('selecting').children[2].after(element('button', { id: 'lock-move', type: 'button',
   title: 'Lock move - on: a part is moved by dragging it only while Move is chosen in the bar under the view. In Rotate and Resize, dragging a part does nothing; its rings and handles still work.',
   onclick: () => turnSwitch('lockMove', !switches.lockMove) }, icon('LockMove'), 'Lock move'));
+$('selecting').append(element('button', { id: 'sticky', type: 'button', title: 'Sticky selection - on: clicking an object adds or removes just that object, leaving the rest selected',
+  onclick: () => turnSwitch('sticky', !switches.sticky) }, icon('Sticky'), 'Sticky'));
 
 $('numbers').append(...Object.keys(NUMBERS).flatMap(kind => [element('h2', { textContent: NUMBERS[kind][0] }),
   element('div', { className: 'row' }, ...[0, 1, 2].flatMap(axis => ['XYZ'[axis], numberBox(kind, axis, '')]))]));

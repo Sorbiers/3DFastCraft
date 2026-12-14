@@ -112,6 +112,8 @@ internal sealed class WebSession
         ["fitcheck"] = m => m.FitCheckCommand,
         ["editpart"] = m => m.EditGeneratedCommand,
         ["toaxes"] = m => m.AlignToAxesCommand,
+        ["plate"] = m => m.SetPlateCommand,
+        ["filament"] = m => m.SetFilamentCommand,
         ["assemble"] = m => m.AssembleCommand,
         ["leaveassembly"] = m => m.LeaveAssemblyCommand,
         ["reassemble"] = m => m.ReassembleCommand,
@@ -252,7 +254,10 @@ internal sealed class WebSession
     /// <summary>When the last browser left, or null while there is one.</summary>
     public DateTime? IdleSince { get; private set; } = DateTime.UtcNow;
 
-    public static WebSession OfTheWindow(MainViewModel window) => new(window, ofWindow: true);
+    /// <param name="shelf">Where it is saved from a browser while it has no file of its own.</param>
+    public static WebSession OfTheWindow(MainViewModel window, WebProjects shelf) => new(window, ofWindow: true) { shelf = shelf };
+
+    private WebProjects? shelf;
 
     /// <summary>A new scene, or a project's. Fails as reading the project does.</summary>
     /// <param name="inside">The folder a new one is to be kept in.</param>
@@ -449,13 +454,72 @@ internal sealed class WebSession
         Changed();
     }
 
+    /// <summary>
+    /// The scene in the app's window, saved from a browser: into its file, or while it has none under
+    /// its name - the one in the window's title, unless another is given - beside the web projects.
+    /// The window goes on with that file, as after a Save of its own.
+    /// </summary>
+    private void SaveWindow(WebClient client, string? wanted)
+    {
+        if (shelf is null || !MayStart(client)) return;
+        if (model.IsToolInHand)
+        {
+            client.Tell(new { t = "notice", text = "Put the tool down first, and then save." });
+            return;
+        }
+        if (model.HasProjectFile)
+        {
+            if (wanted is null) Quietly(() => model.SaveWithoutAsking());
+            return;
+        }
+
+        string? title = WebProjects.Clean(wanted ?? model.ProjectName);
+        if (title is null)
+        {
+            client.Tell(new { t = "notice", text = BadName });
+            return;
+        }
+        if (wanted is null) title = shelf.Free(title);
+        else if (shelf.Has(title))
+        {
+            client.Tell(new { t = "notice", text = $"There is already a project called \"{title}\"." });
+            return;
+        }
+        try
+        {
+            string file = shelf.FileFor(title);
+            Quietly(() => model.SaveWithoutAsking(file));
+            if (model.HasProjectFile) client.Tell(new { t = "notice", text = $"Saved as \"{title}\" with the web projects. The app's window goes on with that file." });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            client.Tell(new { t = "notice", text = "This could not be saved: " + ex.Message });
+        }
+    }
+
+    /// <summary>Does something in the app's window for a browser, which then hears what would have come up there in a box.</summary>
+    private void Quietly(Action work)
+    {
+        var before = Prompt.Elsewhere;
+        Prompt.Elsewhere = AnswerPrompt;
+        try { work(); }
+        finally { Prompt.Elsewhere = before; }
+    }
+
+    private const string BadName = "A project's name is up to 80 letters, without / \\ : * ? \" < > |";
+
     private void Rename(WebClient client, string? wanted)
     {
+        if (OfWindow)
+        {
+            SaveWindow(client, wanted ?? "");
+            return;
+        }
         if (projects is null || Project is null || wanted?.Trim() == WebProjects.TitleOf(Project)) return;
 
         if (WebProjects.Clean(wanted) is not { } title)
         {
-            client.Tell(new { t = "notice", text = "A project's name is up to 80 letters, without / \\ : * ? \" < > |" });
+            client.Tell(new { t = "notice", text = BadName });
             return;
         }
         string name = WebProjects.In(WebProjects.FolderOf(Project), title);
@@ -565,7 +629,10 @@ internal sealed class WebSession
                 if (name.Length > 0) client.Name = name.Length > 24 ? name[..24] : name;
                 break;
             case "project": Rename(client, Text(m, "name")); break;
-            case "save": Save(); break;
+            case "save":
+                if (OfWindow) SaveWindow(client, null);
+                else Save();
+                break;
             case "pick": Pick(client, m); break;
             case "run":
                 // Posted, not done here: a command that opens a panel comes back only when the panel
@@ -579,6 +646,14 @@ internal sealed class WebSession
             case "contact": Contact(client, m); break;
             case "object": Edit(client, m); break;
             case "assembly": EditAssembly(client, m); break;
+            case "spools": KeepSpools(client, m); break;
+            case "filter": client.ListPlate = Number(m, "plate"); break;
+            case "showlisted":
+                if (!MayStart(client) || model.IsToolInHand) break;
+                model.ShowOnly(Number(m, "plate"), Number(m, "filament"));
+                Unsaved();
+                DropWhatCannotBePicked();
+                break;
             case "face": PickFace(client, m); break;
             case "view":
                 // Filaments are a look of the scene's, as the colour it has them in is the project's.
@@ -601,6 +676,9 @@ internal sealed class WebSession
                 break;
         }
     }
+
+    private static int? Number(JsonElement m, string name) =>
+        m.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int n) ? n : null;
 
     private static string? Text(JsonElement m, string name) =>
         m.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -640,6 +718,7 @@ internal sealed class WebSession
     {
         if (OfWindow) return;
 
+        if (model.ListPlate != client.ListPlate) model.FilterPlateCommand.Execute(client.ListPlate);
         ForgetBrokenAssemblies(client);
         var wanted = client.Picks.Select(Find).OfType<SceneObject>().Where(o => o.CanBeSelected).ToList();
         if (model.Scene.SelectionInPickOrder.SequenceEqual(wanted)
@@ -742,7 +821,7 @@ internal sealed class WebSession
             return;
         }
 
-        object? parameter = arg;
+        object? parameter = name is "plate" or "filament" ? int.TryParse(arg, out int which) ? which : null : arg;
         ICommand? command;
         if (name == "apply")
         {
@@ -880,6 +959,19 @@ internal sealed class WebSession
         DropWhatCannotBePicked();
     }
 
+    /// <summary>The table of filaments: a colour and a name for each of the sixteen.</summary>
+    private void KeepSpools(WebClient client, JsonElement m)
+    {
+        if (!MayStart(client) || model.IsToolInHand) return;
+
+        var slots = m.GetProperty("slots").EnumerateArray().Take(SceneObject.MostFilaments)
+            .Select(s => new FilamentSlot(Palette.TryFromHex(Text(s, "colour"), out var colour) ? colour : Vector3.One, string.Concat((Text(s, "name") ?? "").Trim().Take(40))))
+            .ToList();
+        if (slots.Count != SceneObject.MostFilaments) return;
+        model.KeepFilaments(slots);
+        Unsaved();
+    }
+
     /// <summary>The same for an assembly's heading: its name, and the eye and the lock for all its parts at once.</summary>
     private void EditAssembly(WebClient client, JsonElement m)
     {
@@ -960,17 +1052,19 @@ internal sealed class WebSession
         return true;
     });
 
-    public async Task<byte[]?> Export(string extension)
+    /// <param name="who">Whose selection to write and nothing else, or null for everything shown.</param>
+    public async Task<byte[]?> Export(string extension, string? who = null)
     {
         // Baked on the scene's thread, written off it: a big plate takes a while to write.
         var (stl, parts) = await On<(Mesh?, List<ObjObject>?)>(() =>
         {
-            var shown = model.Scene.Shown;
+            var picks = who is null ? null : clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
+            var shown = picks is null ? model.Scene.Shown : model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
             if (shown.Count == 0) return (null, null);
             return extension switch
             {
                 ".stl" => (ExportComposer.MergeForStl(shown), null),
-                ".3mf" => (null, ExportComposer.ComposeForObj(shown)),
+                ".3mf" or ".obj" => (null, ExportComposer.ComposeForObj(shown)),
                 _ => (null, null)
             };
         });
@@ -983,10 +1077,12 @@ internal sealed class WebSession
         }
         if (parts is null) return null;
 
-        string path = Path.Combine(Path.GetTempPath(), $"3DFastCraft-{Guid.NewGuid():N}.3mf");
+        string path = Path.Combine(Path.GetTempPath(), $"3DFastCraft-{Guid.NewGuid():N}{extension}");
         try
         {
-            ThreeMf.Write(path, parts);
+            // An OBJ keeps its colours in a second file, and a browser is given one.
+            if (extension == ".obj") ObjWriter.Write(path, parts, writeMaterials: false);
+            else ThreeMf.Write(path, parts);
             return await File.ReadAllBytesAsync(path);
         }
         finally { File.Delete(path); }
@@ -1067,10 +1163,13 @@ internal sealed class WebSession
             hidden = o.IsHidden,
             locked = o.IsLocked,
             made = o.Recipe is not null,
-            assembly = o.Assembly is { } a ? NameOf(a) : null
+            assembly = o.Assembly is { } a ? NameOf(a) : null,
+            filament = o.Filament,
+            plate = o.Plate
         }).ToList();
         var assemblies = model.Scene.Assemblies.Select(a => new { id = NameOf(a), name = a.Name, open = a.IsExpanded }).ToList();
         foreach (var client in clients) ForgetBrokenAssemblies(client);
+        var spools = model.FilamentChoices.Select(c => new { colour = Palette.ToHex(c.Colour), name = c.Name }).ToList();
 
         var tool = ToolInHand();
         if (tool is null) reading.Stop();
@@ -1086,7 +1185,9 @@ internal sealed class WebSession
                 t = "state",
                 done = client.Done,
                 project = Project,
-                saved = OfWindow ? (bool?)null : unsavedSince is null,
+                // The window's has the name in the window's title, and no place among the web projects until it is saved there.
+                window = OfWindow ? new { name = model.ProjectName, filed = model.HasProjectFile } : null,
+                saved = OfWindow ? model is { HasProjectFile: true, IsDirty: false } : unsavedSince is null,
                 objects,
                 assemblies,
                 plate = new[] { model.PlateWidth, model.PlateDepth },
@@ -1122,7 +1223,8 @@ internal sealed class WebSession
                 tapes = model.IsMeasureMode
                     ? model.KeptMeasures.Append(model.MeasurePoints).Select(run => run.Select(p => Numbers(p))).ToList()
                     : null,
-                filaments = model.ShowFilamentColours
+                filaments = model.ShowFilamentColours,
+                spools
             });
     }
 

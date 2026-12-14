@@ -22,7 +22,7 @@ export class View {
     this.changed = () => {};
     this.arrived = () => {};    // a shape has come, and with it a size
     this.plate = null;          // how big the bed is, where the table is one and not endless
-    this.look = { axes: true, distances: false, grid: true, shadows: true, reflections: false, wireframe: false, xray: false, outline: false, overhangs: false };
+    this.look = { axes: true, distances: false, grid: true, shadows: true, reflections: false, wireframe: false, xray: false, outline: false, overhangs: false, ortho: false };
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -92,8 +92,27 @@ export class View {
     this.camera.aspect = w / h;
     // The app's camera is 45 degrees across, and this one is set by its height.
     this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 8) / this.camera.aspect));
-    this.camera.updateProjectionMatrix();
+    this.aim();
     this.draw();
+  }
+
+  /**
+   * Which way the view is thrown on the screen. Without perspective it is the same camera with a
+   * flat matrix in it, as wide as it sees at what it looks at: the switch does not jump, coming
+   * nearer still makes things bigger, and nothing that turns the view has to know.
+   */
+  aim() {
+    const { camera } = this;
+    if (!this.look.ortho) { camera.updateProjectionMatrix(); return; }
+    const up = camera.position.distanceTo(this.controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    // From well behind the camera, or what stands before it would be cut away.
+    camera.projectionMatrix.makeOrthographic(-up * camera.aspect, up * camera.aspect, up, -up, -10000, 20000);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+
+  /** How far off a point is, as far as its size on the screen goes. */
+  away(point) {
+    return this.camera.position.distanceTo(this.look.ortho ? this.controls.target : point);
   }
 
   /** Asks for a frame. Nothing is drawn while nothing changes. */
@@ -104,6 +123,7 @@ export class View {
       this.keepUp(performance.now() - this.asked);
       this.asked = 0;
       this.camera.updateMatrixWorld();
+      this.aim();
       this.aimLamps();
       this.renderer.render(this.scene, this.camera);
       this.changed();
@@ -228,7 +248,8 @@ export class View {
    * as well, which on a cube looked like the app and on a tiled roof was a tangle.
    */
   dress(o) {
-    const colour = o.edgeColour ?? (this.look.outline ? '#30363d' : null);
+    // Without perspective the edges are what tells one face from the next, so the app draws them too.
+    const colour = o.edgeColour ?? (this.look.outline || this.look.ortho ? '#30363d' : null);
     const wanted = o.shape?.edges && colour;
     if (!wanted) {
       if (o.edges) o.edges.visible = false;
@@ -337,7 +358,7 @@ export class View {
     const o = this.objects.get(hit.id);
     const edges = o?.shape?.edges?.attributes.position;
     if (!edges) return hit.point;
-    const away = this.camera.position.distanceTo(hit.point);
+    const away = this.away(hit.point);
     const reach = 12 * 2 * away * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) / this.height;
     const a = new THREE.Vector3(), b = new THREE.Vector3(), line = new THREE.Line3(a, b), near = new THREE.Vector3();
     let corner = null, edge = null, toCorner = reach, toEdge = reach * 0.6;
@@ -391,6 +412,7 @@ export class View {
 
   setLook(change) {
     Object.assign(this.look, change);
+    this.aim();
     this.layTable();
     for (const o of this.objects.values()) {
       this.surface(o.mesh.material);
@@ -504,7 +526,12 @@ export class View {
   }
 
   ray(x, y) {
-    this.raycaster.setFromCamera(new THREE.Vector2(x / this.width * 2 - 1, 1 - y / this.height * 2), this.camera);
+    const at = new THREE.Vector2(x / this.width * 2 - 1, 1 - y / this.height * 2);
+    if (this.look.ortho) {
+      // Every line of sight goes the same way, and begins beside the camera.
+      this.camera.updateMatrixWorld();
+      this.raycaster.set(new THREE.Vector3(at.x, at.y, -1).unproject(this.camera), this.camera.getWorldDirection(new THREE.Vector3()));
+    } else this.raycaster.setFromCamera(at, this.camera);
     return this.raycaster;
   }
 
@@ -521,7 +548,7 @@ export class View {
   /** Where a point in the world is on the view, in pixels. Null behind the camera. */
   project(point) {
     const p = point.clone().applyMatrix4(this.camera.matrixWorldInverse);
-    if (p.z > -this.camera.near) return null;
+    if (!this.look.ortho && p.z > -this.camera.near) return null;
     p.applyMatrix4(this.camera.projectionMatrix);
     return new THREE.Vector2((p.x + 1) / 2 * this.width, (1 - p.y) / 2 * this.height);
   }
@@ -682,16 +709,24 @@ function makeLabels() {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
-    const pen = canvas.getContext('2d');
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
     pen.font = '44px "Segoe UI", Ubuntu, sans-serif';
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    pen.fillStyle = '#4a5058';
     pen.fillText(text, 128, 34);
-    const texture = new THREE.CanvasTexture(canvas);
+    // Read back and handed over as plain numbers, and only how solid each spot is. Given the canvas
+    // itself, one graphics driver on Linux put a piece of somebody else's memory under the writing.
+    const { data } = pen.getImageData(0, 0, 256, 64), solid = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i += 4) solid.fill(data[i + 3], i, i + 4);
+    const texture = new THREE.DataTexture(solid, 256, 64);
+    texture.flipY = true;
+    texture.generateMipmaps = true;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.anisotropy = 8;
+    texture.needsUpdate = true;
     const label = new THREE.Mesh(new THREE.PlaneGeometry(28, 7),
-      new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0.85 }));
+      new THREE.MeshBasicMaterial({ color: 0x4a5058, alphaMap: texture, transparent: true, depthWrite: false, opacity: 0.85 }));
     label.position.set(x, y, 0);
     label.userData = { x, y };
     label.renderOrder = -1;

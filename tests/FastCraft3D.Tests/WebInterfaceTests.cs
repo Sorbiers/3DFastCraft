@@ -41,7 +41,7 @@ public class WebInterfaceTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(pump));
             pump.BeginInvoke(async () =>
             {
-                try { made.SetResult(await WebServer.Start(new WebOptions(at, Key, false, mine) { Discard = Gone }, new MainViewModel())); }
+                try { made.SetResult(await WebServer.Start(new WebOptions(at, Key, false, mine) { Discard = Gone }, new MainViewModel { LeavesTheComputerAlone = true })); }
                 catch (Exception ex) { made.SetException(ex); }
             });
             Dispatcher.Run();
@@ -708,6 +708,75 @@ public class WebInterfaceTests
         await one.Run("lockall", seen: s => s.GetProperty("objects").EnumerateArray().All(o => o.GetProperty("locked").GetBoolean()));
         Assert.Empty(one.Picks);
         await one.Run("unlockall", seen: s => s.GetProperty("objects").EnumerateArray().All(o => !o.GetProperty("locked").GetBoolean()));
+    });
+
+    [Fact]
+    public Task PlatesAndFilamentsAreSetAndWhatIsAddedGoesOntoThePlateListed() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("plate", "2", s => s.GetProperty("objects")[0].GetProperty("plate").GetInt32() == 2);
+        await one.Run("filament", "3", s => s.GetProperty("objects")[0].GetProperty("filament").GetInt32() == 3);
+
+        string slots = string.Join(',', Enumerable.Range(1, 16).Select(i => i == 3 ? "{\"colour\":\"#FF0000\",\"name\":\"PLA red\"}" : "{\"colour\":\"#FFFFFF\",\"name\":\"\"}"));
+        await one.Ask($"\"c\":\"spools\",\"slots\":[{slots}]", s => s.GetProperty("spools")[2].GetProperty("name").GetString() == "PLA red");
+        await one.Ask("\"c\":\"view\",\"filaments\":true", s => s.GetProperty("objects")[0].GetProperty("colour").GetString()!.Equals("#FF0000", StringComparison.OrdinalIgnoreCase));
+
+        await one.Run("insert", "Cone");
+        Assert.Equal(1, one.Objects[1].GetProperty("plate").GetInt32());
+        await one.Ask("\"c\":\"filter\",\"plate\":2");
+        await one.Run("insert", "Sphere");
+        Assert.Equal(2, one.Objects[2].GetProperty("plate").GetInt32());
+
+        await one.Ask("\"c\":\"showlisted\",\"plate\":2,\"filament\":null", s => s.GetProperty("objects")[1].GetProperty("hidden").GetBoolean());
+        Assert.False(one.Objects[0].GetProperty("hidden").GetBoolean());
+    });
+
+    [Fact]
+    public Task OnlyWhatIsSelectedIsDownloadedWhenAskedForSo() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        string scene = await NewScene(http);
+        await using var one = await Browser.Open(host, scene);
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cone");
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{one.Id(0)}\"");
+        string me = one.State.GetProperty("people")[0].GetProperty("id").GetString()!;
+
+        static int Parts(string obj) => obj.Split('\n').Count(line => line.StartsWith("o "));
+        Assert.Equal(2, Parts(await http.GetStringAsync($"/api/export/{scene}/scene.obj")));
+        string alone = await http.GetStringAsync($"/api/export/{scene}/scene.obj?selected={me}");
+        Assert.Equal(1, Parts(alone));
+        Assert.Contains("o Cube", alone);
+        // One file, so it does not name a second that nobody was given.
+        Assert.DoesNotContain("mtllib", alone);
+
+        byte[] all = await http.GetByteArrayAsync($"/api/export/{scene}/scene.stl"), cube = await http.GetByteArrayAsync($"/api/export/{scene}/scene.stl?selected={me}");
+        Assert.Equal(12u, BitConverter.ToUInt32(cube, 80));
+        Assert.True(all.Length > cube.Length);
+
+        await one.Ask("\"c\":\"pick\",\"id\":null");
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/export/{scene}/scene.stl?selected={me}")).StatusCode);
+    });
+
+    [Fact]
+    public Task TheWindowsSceneHasANameAndIsSavedFromABrowserUnderIt() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        using var scenes = JsonDocument.Parse(await http.GetStringAsync("/api/scenes"));
+        string id = scenes.RootElement.EnumerateArray().First(s => s.GetProperty("window").GetBoolean()).GetProperty("id").GetString()!;
+        await using var one = await Browser.Open(host, id);
+        await one.Run("insert", "Cube");
+        Assert.NotEqual("", one.State.GetProperty("window").GetProperty("name").GetString());
+        Assert.False(one.State.GetProperty("saved").GetBoolean());
+
+        await one.Ask("\"c\":\"project\",\"name\":\"Garden shed\"", s => s.GetProperty("saved").GetBoolean());
+        Assert.Equal("Garden shed", one.State.GetProperty("window").GetProperty("name").GetString());
+        Assert.Contains("Garden shed", await http.GetStringAsync("/api/projects"));
+
+        await one.Run("insert", "Cone", s => !s.GetProperty("saved").GetBoolean());
+        await one.Ask("\"c\":\"save\"", s => s.GetProperty("saved").GetBoolean());
     });
 
     [Fact]

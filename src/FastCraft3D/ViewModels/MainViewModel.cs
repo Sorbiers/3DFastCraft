@@ -11135,9 +11135,23 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// <paramref name="onTheSpot"/> it is done before this returns, without the message, for what
     /// has to know whether it worked before it goes on - see <see cref="Run"/>.
     /// </summary>
-    private void SaveProject(bool saveAs, bool onTheSpot = false)
+    /// <summary>What the project is called, or will be: the name in the title bar and the one Save offers.</summary>
+    public string ProjectName => SuggestedName();
+
+    public bool HasProjectFile => projectPath is not null;
+
+    /// <summary>
+    /// Saves into the project's file, or with none into the one given, and asks nothing: for the web
+    /// interface, where a dialog would open on this screen and nobody may be at it.
+    /// </summary>
+    public void SaveWithoutAsking(string? path = null)
     {
-        string? target = projectPath;
+        if ((projectPath ?? path) is { } target) SaveProject(saveAs: false, at: target);
+    }
+
+    private void SaveProject(bool saveAs, bool onTheSpot = false, string? at = null)
+    {
+        string? target = at ?? projectPath;
         if (saveAs || target is null)
         {
             var dialog = new SaveFileDialog
@@ -11158,7 +11172,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         if (projectPath is not null && !string.Equals(Path.GetFullPath(path), Path.GetFullPath(projectPath), StringComparison.OrdinalIgnoreCase))
             LeaveSession();
 
-        string? projectFile = ProjectFileIdForSave(path);
+        string? projectFile = ProjectFileIdForSave(path, ask: at is null);
         Run(!onTheSpot && SaveIsSlow(), "Saving...", () => WriteProject(path, projectFile));
     }
 
@@ -11175,7 +11189,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             projectPath = target;
             versionsSource = null;
             IsDirty = false;
-            recent.Add(target);
+            if (!LeavesTheComputerAlone) recent.Add(target);
             Status = $"Saved {Path.GetFileName(target)}";
             UpdateProjectFile(target);
         }

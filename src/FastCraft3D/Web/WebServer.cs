@@ -94,7 +94,7 @@ public sealed class WebServer : IAsyncDisposable
 
         // The scene in the app's own window is a session like any other, under a name only those
         // given its link know.
-        var shown = WebSession.OfTheWindow(window);
+        var shown = WebSession.OfTheWindow(window, projects);
         windowSession = shown.Id;
         sessions[shown.Id] = shown;
 
@@ -503,7 +503,7 @@ public sealed class WebServer : IAsyncDisposable
         if (Find(http) is not { } session) return;
 
         string file = (string)http.Request.RouteValues["file"]!;
-        if (await session.Export(Path.GetExtension(file).ToLowerInvariant()) is not { } bytes)
+        if (await session.Export(Path.GetExtension(file).ToLowerInvariant(), http.Request.Query["selected"]) is not { } bytes)
         {
             await Refuse(http, StatusCodes.Status404NotFound);
             return;

@@ -61,7 +61,12 @@ public partial class MainViewModel
         {
             Owner = Application.Current?.MainWindow
         };
-        if (dialog.ShowDialog() != true || dialog.Result is not { } saved) return;
+        if (dialog.ShowDialog() == true && dialog.Result is { } saved) KeepFilaments(saved);
+    }
+
+    /// <summary>The project's table as somebody has filled it in, here or in a browser.</summary>
+    public void KeepFilaments(IReadOnlyList<FilamentSlot> saved)
+    {
         if (saved.SequenceEqual(filamentChoices.Select(c => c.Slot))) return;
 
         SetFilaments(saved);

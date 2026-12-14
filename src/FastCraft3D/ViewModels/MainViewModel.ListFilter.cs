@@ -73,8 +73,10 @@ public partial class MainViewModel
         return new AddObjectsCommand(label, objects);
     }
 
-    private bool Listed(SceneObject o) =>
-        (listPlate is not { } plate || o.Plate == plate) && (listFilament is not { } filament || o.Filament == filament);
+    private bool Listed(SceneObject o) => IsOn(o, listPlate, listFilament);
+
+    private static bool IsOn(SceneObject o, int? onPlate, int? inFilament) =>
+        (onPlate is not { } plate || o.Plate == plate) && (inFilament is not { } filament || o.Filament == filament);
 
     private List<(int Number, int Objects)> InUse(Func<SceneObject, int> of) =>
         Scene.Objects.GroupBy(of).OrderBy(g => g.Key).Select(g => (g.Key, g.Count())).ToList();
@@ -101,9 +103,12 @@ public partial class MainViewModel
         ListFilterChanged();
     }
 
-    private void ShowOnlyListed()
+    private void ShowOnlyListed() => ShowOnly(listPlate, listFilament);
+
+    /// <summary>Hides what is not on a plate or in a filament, and shows what is. A browser has a filter of its own to give.</summary>
+    public void ShowOnly(int? onPlate, int? inFilament)
     {
-        var change = Scene.Objects.Where(o => o.IsHidden == Listed(o)).ToList();
+        var change = Scene.Objects.Where(o => o.IsHidden == IsOn(o, onPlate, inFilament)).ToList();
         if (change.Count == 0) return;
 
         foreach (var o in change) o.IsHidden = !o.IsHidden;

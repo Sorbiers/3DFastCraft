@@ -131,6 +131,7 @@ export const ICONS = {
   Proportions: 'M7,11 L7,7 A5,5 0 0 1 17,7 L17,11 M4,11 L20,11 L20,22 L4,22 Z',
   OneSide: 'M4,3 L4,21 M8,12 L20,12 M15.5,7.5 L20,12 L15.5,16.5',
   Each: 'M2,2 L10,2 L10,10 L2,10 Z M16,1.5 L22.5,4.5 L19.5,11 L13,8 Z M7,15.5 L15,13 L17.5,20.5 L9.5,23 Z',
+  Blank: '',
   More: 'M5,11 L5,13 M12,11 L12,13 M19,11 L19,13',
   FoldOpen: 'M6,9 L12,15 L18,9',
   FoldShut: 'M9,6 L15,12 L9,18',

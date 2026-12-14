@@ -30,6 +30,9 @@ internal sealed class WebClient(WebSocket socket)
     /// </summary>
     public List<Assembly> Assemblies { get; set; } = [];
 
+    /// <summary>The plate its list is narrowed to, onto which what it adds goes, as in the app.</summary>
+    public int? ListPlate { get; set; }
+
     /// <summary>The last request of this client's that has been dealt with, so it knows when its own drag has come back.</summary>
     public int Done { get; set; }
 
