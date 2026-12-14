@@ -21,7 +21,8 @@ export class View {
     this.shapes = new Map();    // mesh name -> promise of a shape
     this.changed = () => {};
     this.arrived = () => {};    // a shape has come, and with it a size
-    this.look = { grid: true, shadows: true, reflections: false, wireframe: false, xray: false, outline: false, overhangs: false };
+    this.plate = null;          // how big the bed is, where the table is one and not endless
+    this.look = { axes: true, distances: false, grid: true, shadows: true, reflections: false, wireframe: false, xray: false, outline: false, overhangs: false };
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -64,6 +65,7 @@ export class View {
     this.shade.position.z = -0.02;
     this.labels = makeLabels();
     this.scene.add(this.table, this.shade, this.labels);
+    this.layTable();
 
     this.preview = new THREE.Mesh(new THREE.BufferGeometry(),
       partMaterial(this.lamps, { side: THREE.DoubleSide }));
@@ -389,9 +391,7 @@ export class View {
 
   setLook(change) {
     Object.assign(this.look, change);
-    this.table.material.uniforms.squares.value = this.look.grid ? 1 : 0;
-    this.labels.visible = this.look.grid;
-    this.shade.visible = this.look.shadows;
+    this.layTable();
     for (const o of this.objects.values()) {
       this.surface(o.mesh.material);
       o.mesh.material.needsUpdate = true;
@@ -399,6 +399,37 @@ export class View {
       this.dress(o);
     }
     this.draw();
+  }
+
+  /** The bed, as wide and deep as it is, or with null the endless table of Classic. */
+  setPlate(plate) {
+    if (String(plate) === String(this.plate)) return;
+    this.plate = plate;
+    this.layTable();
+    this.lightUp();
+    this.draw();
+  }
+
+  layTable() {
+    const { plate, look, table, labels } = this;
+    const { uniforms } = table.material;
+    const [w, d] = plate ?? [0, 0];
+    uniforms.reach.value.set(w / 2, d / 2);
+    uniforms.squares.value = look.grid ? 1 : 0;
+    uniforms.axes.value = plate && look.axes ? 1 : 0;
+    uniforms.sharp.value = this.sharp;
+    uniforms.light.value.set(plate ? 0xd3d7dd : 0xbcc1c8);
+    uniforms.dark.value.set(plate ? 0xbdc2c9 : 0xafb4bc);
+    // Without its board the endless table is still a floor. A bed put away is gone.
+    table.visible = !plate || look.grid || look.axes;
+    this.shade.visible = look.shadows && (!plate || look.grid);
+    labels.visible = plate ? look.distances : look.grid;
+    for (const label of labels.children) {
+      const { x, y } = label.userData;
+      // On the bed only the way that is plus, and beside the lines rather than on them.
+      label.visible = !plate || x >= 0 && y >= 0 && x <= w / 2 && y <= d / 2;
+      label.position.set(x - (plate && y ? 16 : 0), y - (plate && x ? 6 : 0), 0);
+    }
   }
 
   surface(material) {
@@ -420,6 +451,15 @@ export class View {
     return all;
   }
 
+  /** How low a part reaches, by its own corners: the box of one that is turned goes lower than it does. */
+  lowest(o) {
+    if (!o.shape) return 0;
+    const at = o.shape.geometry.attributes.position.array, e = o.group.matrix.elements;
+    let low = Infinity;
+    for (let i = 0; i < at.length; i += 3) low = Math.min(low, e[2] * at[i] + e[6] * at[i + 1] + e[10] * at[i + 2]);
+    return low + e[14];
+  }
+
   /** The shadow has to be sharp round the parts and reach all of them, so the sun follows the plate. */
   lightUp() {
     const box = this.bounds([...this.objects.keys()]);
@@ -431,6 +471,12 @@ export class View {
     this.sun.shadow.camera.updateProjectionMatrix();
     this.renderer.shadowMap.needsUpdate = true;
 
+    if (this.plate) {
+      // Nothing falls on the floor beside a bed: there is none.
+      this.shade.scale.set(this.plate[0], this.plate[1], 1);
+      this.shade.position.set(0, 0, this.shade.position.z);
+      return;
+    }
     // No bigger than the shadow can be: across the whole view it cost more than the parts did.
     this.shade.scale.set(reach * 8, reach * 8, 1);
     this.shade.position.set(centre.x, centre.y, this.shade.position.z);
@@ -564,7 +610,11 @@ function partMaterial(light, more = {}) {
   });
 }
 
-/** A checked table without an edge, ten millimetres to a square, fading out before the squares turn to noise. */
+/**
+ * A checked table, ten millimetres to a square: without an edge, fading out before the squares turn
+ * to noise, or with `reach` the bed itself - see-through, outlined, with X and Y across it, each
+ * paler on the minus side. The lines are drawn in here because WebGL's own are a pixel wide at most.
+ */
 function makeTable() {
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -572,6 +622,9 @@ function makeTable() {
     depthWrite: false,
     uniforms: {
       squares: { value: 1 },
+      reach: { value: new THREE.Vector2() },
+      axes: { value: 0 },
+      sharp: { value: 1 },
       light: { value: new THREE.Color(0xbcc1c8) },
       dark: { value: new THREE.Color(0xafb4bc) },
       far: { value: new THREE.Color(BACKGROUND) }
@@ -584,16 +637,34 @@ function makeTable() {
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: `
-      uniform float squares;
+      uniform float squares, axes, sharp;
+      uniform vec2 reach;
       uniform vec3 light, dark, far;
       varying vec3 at;
+      float line(float away, float step, float wide) {
+        return 1.0 - smoothstep(wide * 0.5 - 0.5, wide * 0.5 + 0.5, abs(away) / max(step, 0.00001));
+      }
       void main() {
-        vec2 cell = at.xy / 10.0;
+        bool bed = reach.x > 0.0;
+        vec2 step = fwidth(at.xy);
+        if (bed && (abs(at.x) > reach.x || abs(at.y) > reach.y)) discard;
+        vec2 cell = (at.xy + reach) / 10.0;
         vec2 blur = max(fwidth(cell), vec2(0.0001));
         vec2 wave = clamp((abs(fract(cell * 0.5) - 0.5) - 0.25) * 2.0 / blur, -0.5, 0.5);
         float check = 0.5 - 2.0 * wave.x * wave.y;
         float fine = 1.0 - smoothstep(0.25, 0.9, max(blur.x, blur.y));
         vec3 colour = mix(mix(dark, light, 0.5), mix(dark, light, check), fine * squares);
+        if (bed) {
+          vec4 shown = vec4(mix(mix(dark, light, 0.5), colour, fine), 0.55 * squares);
+          vec2 rim = reach - abs(at.xy);
+          float edge = max(line(rim.x, step.x, 2.4 * sharp), line(rim.y, step.y, 2.4 * sharp)) * squares;
+          shown = mix(shown, vec4(0.533, 0.549, 0.573, 1.0), edge);
+          vec3 red = vec3(0.91, 0.329, 0.384), green = vec3(0.208, 0.78, 0.353), pale = vec3(0.902, 0.91, 0.925);
+          shown = mix(shown, vec4(at.x < 0.0 ? mix(red, pale, 0.5) : red, 1.0), axes * line(at.y, step.y, (at.x < 0.0 ? 1.4 : 1.8) * sharp));
+          shown = mix(shown, vec4(at.y < 0.0 ? mix(green, pale, 0.5) : green, 1.0), axes * line(at.x, step.x, (at.y < 0.0 ? 1.4 : 1.8) * sharp));
+          gl_FragColor = shown;
+          return;
+        }
         float gone = smoothstep(300.0, 1600.0, distance(at, cameraPosition));
         gl_FragColor = vec4(mix(colour, far, gone), gl_FrontFacing ? 1.0 : 0.35);
       }`
@@ -622,6 +693,7 @@ function makeLabels() {
     const label = new THREE.Mesh(new THREE.PlaneGeometry(28, 7),
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0.85 }));
     label.position.set(x, y, 0);
+    label.userData = { x, y };
     label.renderOrder = -1;
     labels.add(label);
   };

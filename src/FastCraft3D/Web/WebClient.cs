@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
+using FastCraft3D.Model;
 
 namespace FastCraft3D.Web;
 
@@ -21,6 +22,13 @@ internal sealed class WebClient(WebSocket socket)
 
     /// <summary>What this client has selected, oldest first. Its own: nobody else's clicks change it.</summary>
     public List<Guid> Picks { get; set; } = [];
+
+    /// <summary>
+    /// The assemblies among them that were picked as a whole. Kept beside the parts, because every
+    /// part of one selected is not the same thing: only one picked by its name is taken apart, put
+    /// back together or lined up as a block.
+    /// </summary>
+    public List<Assembly> Assemblies { get; set; } = [];
 
     /// <summary>The last request of this client's that has been dealt with, so it knows when its own drag has come back.</summary>
     public int Done { get; set; }

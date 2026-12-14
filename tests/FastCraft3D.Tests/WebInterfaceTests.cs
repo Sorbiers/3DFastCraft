@@ -100,11 +100,16 @@ public class WebInterfaceTests
                 using var message = JsonDocument.Parse(buffer.AsMemory(0, length));
                 string kind = message.RootElement.GetProperty("t").GetString()!;
                 if (kind == "files") Asked.Add(message.RootElement.GetProperty("accept").GetString()!);
+                if (kind == "contact")
+                    Reach[message.RootElement.GetProperty("ask").GetInt32()] = message.RootElement.GetProperty("far") is { ValueKind: JsonValueKind.Number } far ? far.GetSingle() : null;
                 if (kind != "state") continue;
                 State = message.RootElement.Clone();
                 if (State.GetProperty("done").GetInt32() >= sent && seen(State)) return;
             }
         }
+
+        /// <summary>How far it has been told that something can go, by what it asked as.</summary>
+        public Dictionary<int, float?> Reach { get; } = [];
 
         /// <summary>The kinds of file it has been asked for.</summary>
         public List<string> Asked { get; } = [];
@@ -573,7 +578,12 @@ public class WebInterfaceTests
         await using var one = await Browser.Open(host, await NewScene(http));
         var parts = WebServer.LibraryIds;
         Assert.True(parts.Count > 20);
-        foreach (string part in parts)
+
+        // This one is made from a picture, which the browser is asked for.
+        Assert.Contains("lithophane.picture", parts);
+        await one.Run("library", "lithophane.picture");
+        await one.Ask("\"c\":\"pick\",\"id\":null", _ => one.Asked.Count > 0);
+        foreach (string part in parts.Where(p => p != "lithophane.picture"))
         {
             try { await one.Run("library", part, Browser.HasTool); }
             catch (OperationCanceledException) { Assert.Fail($"{part} did not open"); }
@@ -628,6 +638,114 @@ public class WebInterfaceTests
         await one.Run("connect", seen: Browser.HasTool);
         Assert.True(one.State.GetProperty("lines").GetArrayLength() > 0);
         await one.Run("apply", seen: s => Browser.IsDone(s) && s.GetProperty("undo").GetString()!.Contains("onnect"));
+    });
+
+    [Fact]
+    public Task AnAssemblyIsPickedWholeOrOnePartAtATimeAndPutBackTogether() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        string scene = await NewScene(http);
+        await using var one = await Browser.Open(host, scene);
+        await using var two = await Browser.Open(host, scene);
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cylinder");
+        await one.Run("insert", "Cone");
+        string cube = one.Id(0), cylinder = one.Id(1), cone = one.Id(2);
+
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cube}\"");
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cylinder}\",\"add\":true");
+        await one.Run("assemble", seen: s => s.GetProperty("assemblies").GetArrayLength() == 1);
+        string assembly = one.State.GetProperty("assemblies")[0].GetProperty("id").GetString()!;
+        Assert.Equal(assembly, Assert.Single(Whole(one)));
+
+        // Somebody else picking something does not make it merely two selected parts.
+        await two.Ask($"\"c\":\"pick\",\"id\":\"{cone}\"");
+        await two.Run("duplicate", seen: s => s.GetProperty("objects").GetArrayLength() == 4);
+        await one.Ask($"\"c\":\"assembly\",\"id\":\"{assembly}\",\"name\":\"Tower\"",
+            s => s.GetProperty("assemblies")[0].GetProperty("name").GetString() == "Tower");
+
+        // By its row one part comes alone, and is moved; by a click in the view the rest comes with it.
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cube}\",\"alone\":true");
+        Assert.Equal([cube], one.Picks);
+        Assert.Empty(Whole(one));
+        await one.Ask($$"""
+            "c":"move","label":"Move","items":[{"id":"{{cube}}","p":[70,0,10],"r":[0,0,0],"s":[1,1,1]}]
+            """);
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cube}\"");
+        Assert.Equal(2, one.Picks.Length);
+        await one.Run("reassemble", seen: s => s.GetProperty("undo").GetString() == "Reassemble Tower");
+        Assert.NotEqual(70f, one.Objects[0].GetProperty("p")[0].GetSingle());
+
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cube}\",\"alone\":true");
+        await one.Run("leaveassembly", seen: s => s.GetProperty("objects")[0].GetProperty("assembly").ValueKind == JsonValueKind.Null);
+        await one.Ask($"\"c\":\"pick\",\"id\":null,\"assembly\":\"{assembly}\"");
+        Assert.Equal([cylinder], one.Picks);
+        await one.Run("ungroup", seen: s => s.GetProperty("assemblies").GetArrayLength() == 0);
+        Assert.Equal(4, one.Objects.Length);
+
+        static string[] Whole(Browser b) => b.State.GetProperty("whole").EnumerateArray().Select(a => a.GetString()!).ToArray();
+    });
+
+    [Fact]
+    public Task WhatIsHiddenOrLockedIsLetGoOfByEverybodyAndAllOfItComesBack() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        string scene = await NewScene(http);
+        await using var one = await Browser.Open(host, scene);
+        await using var two = await Browser.Open(host, scene);
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cylinder");
+        string cube = one.Id(0);
+        await two.Until(s => s.GetProperty("objects").GetArrayLength() == 2);
+        await two.Ask($"\"c\":\"pick\",\"id\":\"{cube}\"");
+
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{one.Id(1)}\"");
+        await one.Run("showonly", seen: s => s.GetProperty("objects")[0].GetProperty("hidden").GetBoolean());
+        Assert.False(one.Objects[1].GetProperty("hidden").GetBoolean());
+        await two.Until(s => s.GetProperty("picks").GetArrayLength() == 0);
+
+        await one.Run("showall", seen: s => !s.GetProperty("objects")[0].GetProperty("hidden").GetBoolean());
+        await one.Run("lockall", seen: s => s.GetProperty("objects").EnumerateArray().All(o => o.GetProperty("locked").GetBoolean()));
+        Assert.Empty(one.Picks);
+        await one.Run("unlockall", seen: s => s.GetProperty("objects").EnumerateArray().All(o => !o.GetProperty("locked").GetBoolean()));
+    });
+
+    [Fact]
+    public Task TheBrowserIsToldHowFarAPartMayGoBeforeItMeetsAnother() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cube");
+        string cube = one.Id(0);
+        for (int i = 0; i < 2; i++)
+            await one.Ask($$"""
+                "c":"move","label":"Move","items":[{"id":"{{one.Id(i)}}","p":[{{50 * i}},0,10],"r":[0,0,0],"s":[1,1,1]}]
+                """);
+        Assert.Equal(2, one.State.GetProperty("plate").GetArrayLength());
+
+        // Twenty wide, fifty apart: thirty to go one way, and nothing to meet the other.
+        await one.Ask($"\"c\":\"contact\",\"ask\":1,\"ids\":[\"{cube}\"],\"way\":[1,0,0]");
+        await one.Ask($"\"c\":\"contact\",\"ask\":2,\"ids\":[\"{cube}\"],\"way\":[-1,0,0]");
+        Assert.Equal(30f, one.Reach[1]!.Value, 0.1f);
+        Assert.Null(one.Reach[2]);
+    });
+
+    [Fact]
+    public Task AligningToTheAxesZeroesTheAnglesOfATurnedPart() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Ask($$"""
+            "c":"move","label":"Rotate","items":[{"id":"{{one.Id(0)}}","p":[5,6,10],"r":[0,0,30],"s":[1,1,1]}]
+            """);
+        string mesh = one.Objects[0].GetProperty("mesh").GetString()!;
+        await one.Run("toaxes", seen: s => s.GetProperty("undo").GetString() == "Align to axes");
+        Assert.Equal([0f, 0f, 0f], one.Objects[0].GetProperty("r").EnumerateArray().Select(v => v.GetSingle()));
+        Assert.Equal(5f, one.Objects[0].GetProperty("p")[0].GetSingle(), 0.001f);
+        Assert.NotEqual(mesh, one.Objects[0].GetProperty("mesh").GetString());
+        Assert.Single(one.Picks);
     });
 
     [Fact]

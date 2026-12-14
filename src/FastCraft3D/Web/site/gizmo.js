@@ -9,6 +9,21 @@ const unit = axis => new THREE.Vector3(+(axis === 'x'), +(axis === 'y'), +(axis 
 // Z then Y then X on column vectors is the X, then Y, then Z the app turns its row vectors by.
 const ORDER = 'ZYX';
 
+/** Where something at `start` comes to when it lands on the grid: the travel, not the place. */
+export const snapTravel = (start, travel, step) => step > 0 ? Math.round((start + travel) / step) * step - start : travel;
+
+const apart = matrix => {
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  matrix.decompose(p, q, s);
+  return { p, q, s };
+};
+
+/** Which of a part's own ways lies nearest one of the world's: a part turned can only be stretched along its own. */
+function ownAxis(turn, way) {
+  const near = AXES.map(axis => Math.abs(unit(axis).applyQuaternion(turn).dot(way)));
+  return AXES[near.indexOf(Math.max(...near))];
+}
+
 const make = (name, attributes = {}, parent = null) => {
   const e = document.createElementNS(SVG, name);
   for (const [key, value] of Object.entries(attributes)) e.setAttribute(key, value);
@@ -18,8 +33,8 @@ const make = (name, attributes = {}, parent = null) => {
 
 export class Gizmo {
   /** `ends` is told what moved and how when a handle is let go of, and `moves` as it goes; `slides`, where a cutting plane is, and `turns`, how far further it has been tilted. */
-  constructor(view, svg, { moves, ends, slides, turns }) {
-    Object.assign(this, { view, svg, moves, ends, slides, turns });
+  constructor(view, svg, { moves, ends, slides, turns, rules, contact }) {
+    Object.assign(this, { view, svg, moves, ends, slides, turns, rules, contact });
     this.tapes = make('g', {}, svg);
     this.plane = null;
     this.runs = null;
@@ -178,8 +193,44 @@ export class Gizmo {
     this.redraw();
   }
 
+  /** Objects as they are before they are changed: where, and how far each reaches. */
+  grasp(objects) {
+    return objects.map(o => ({ o, matrix: o.group.matrix.clone(), size: this.view.bounds([o.state.id]).getSize(new THREE.Vector3()), low: this.view.lowest(o) }));
+  }
+
+  /**
+   * Holds what has changed to the bed: what has gone below it comes back up to stand on it. With
+   * `settle`, what stood on it before still does after, as when a size is typed.
+   */
+  hold(start, together, settle = false) {
+    const lift = (low, was) => settle && Math.abs(was) < 0.01 ? -low : Math.max(0, -low);
+    const raise = ({ o }, by) => { if (Math.abs(by) > 1e-5) this.view.place(o, new THREE.Matrix4().makeTranslation(0, 0, by).multiply(o.group.matrix)); };
+    if (!together) { for (const s of start) raise(s, lift(this.view.lowest(s.o), s.low)); return; }
+    const by = lift(Math.min(...start.map(s => this.view.lowest(s.o))), Math.min(...start.map(s => s.low)));
+    for (const s of start) raise(s, by);
+  }
+
+  /**
+   * Resized along one way to `ratio` of what it was, as GizmoController.DragScale: about where the
+   * part is held, or with One way only from the far face; several as one, or each on its own.
+   */
+  resize(start, axis, way, { centre, extent, ratio, uniform, oneSide }) {
+    const several = start.length > 1, asOne = several && !this.rules().each;
+    const far = centre.clone().addScaledVector(way, -extent / 2), still = oneSide ? far : centre;
+    for (const { o, matrix, size } of start) {
+      const { p, q, s } = apart(matrix), was = p.clone();
+      if (uniform) s.multiplyScalar(ratio);
+      else s[asOne ? ownAxis(q, way) : axis] *= ratio;
+      if (asOne && uniform) p.sub(still).multiplyScalar(ratio).add(still);
+      else if (asOne) p.addScaledVector(way, was.sub(still).dot(way) * (ratio - 1));
+      else if (oneSide && !several) p.addScaledVector(way, was.sub(far).dot(way) * (ratio - 1));
+      else if (oneSide) p.addScaledVector(way, Math.abs(size.dot(new THREE.Vector3(Math.abs(way.x), Math.abs(way.y), Math.abs(way.z)))) / 2 * (ratio - 1));
+      this.view.place(o, new THREE.Matrix4().compose(p, q, s));
+    }
+  }
+
   begin(label, frame, move, redraw) {
-    const start = frame.objects.map(o => ({ o, matrix: o.group.matrix.clone() }));
+    const start = this.grasp(frame.objects);
     this.drag = {
       label, start, moved: false, redraw: redraw ?? (() => {}),
       move: (at, e) => {
@@ -204,12 +255,16 @@ export class Gizmo {
     const single = frame.objects.length === 1;
 
     for (const axis of AXES) {
-      // Several parts stretched along one way would each have to shear, so they only scale as one.
-      if (this.mode === 'scale' && !single) continue;
+      const rules = this.rules();
+      // Classic has no way to say whether several are stretched as one or each, so they only scale by the corners.
+      if (this.mode === 'scale' && !single && !rules) continue;
 
       for (const side of [1, -1]) {
         const way = unit(axis).applyQuaternion(turn).multiplyScalar(side);
         const anchor = centre.clone().addScaledVector(way, half[axis]);
+        // A face the part is held by cannot move: without One way only, its arrow would do nothing.
+        if (rules && this.mode === 'scale' && single && !rules.oneSide
+          && Math.abs(anchor.clone().sub(apart(frame.objects[0].group.matrix).p).dot(way)) < 0.02) continue;
         const from = view.project(anchor), to = view.project(anchor.clone().add(way));
         if (!from || !to) continue;
 
@@ -235,6 +290,26 @@ export class Gizmo {
         if (!at) continue;
         const g = this.grip(() => this.begin(this.mode === 'move' ? 'Move' : 'Resize', frame, (p, e, start) => {
           let by = p.clone().sub(grab).dot(along) / pixels;
+          if (rules && this.mode === 'move') {
+            by = side * snapTravel(apart(start[0].matrix).p[axis], by * side, rules.snap || 0.1);
+            const go = now => {
+              this.slide(start, way.clone().multiplyScalar(now));
+              if (rules.bedMove) this.hold(start, true);
+              this.say(p, `${(now * side).toFixed(1)} mm${now < by - 1e-4 ? ' - stopped' : ''}`);
+            };
+            if (rules.contact) this.contact(start, way.clone().multiplyScalar(by), part => go(by * part));
+            else go(by);
+            return;
+          }
+          if (rules) {
+            const uniform = rules.uniform !== e.ctrlKey, oneSide = rules.oneSide !== e.altKey, extent = half[axis] * 2;
+            let ratio = Math.max(0.01, (extent + by * (oneSide ? 1 : 2)) / extent);
+            if (e.shiftKey) ratio = Math.max(1, Math.round(extent * ratio)) / extent;
+            this.resize(start, axis, way, { centre, extent, ratio, uniform, oneSide });
+            if (rules.bedSize) this.hold(start, single || !rules.each);
+            this.say(p, `${(extent * ratio).toFixed(1)} mm`);
+            return;
+          }
           const step = e.ctrlKey ? 1 : e.altKey ? 0.001 : 0.1;
           by = Math.round(by / step) * step;
           if (this.mode === 'move') this.slide(start, way.clone().multiplyScalar(by));
@@ -269,6 +344,20 @@ export class Gizmo {
 
       const across = at.clone().sub(other);
       const g = this.grip(() => this.begin('Resize', frame, (p, e, start) => {
+        const rules = this.rules();
+        if (rules) {
+          const still = rules.oneSide !== e.altKey ? fixed : centre, from = view.project(still);
+          if (!from) return;
+          const line = at.clone().sub(from), ratio = Math.max(0.02, 1 + p.clone().sub(at).dot(line) / Math.max(line.lengthSq(), 4));
+          for (const { o, matrix } of start) {
+            const { p: place, q, s } = apart(matrix);
+            view.place(o, new THREE.Matrix4().compose(place.sub(still).multiplyScalar(ratio).add(still), q, s.multiplyScalar(ratio)));
+          }
+          if (rules.bedSize) this.hold(start, true);
+          this.say(p, `${(ratio * 100).toFixed(0)}%`);
+          g.setAttribute('transform', `translate(${from.x + line.x * ratio}, ${from.y + line.y * ratio})`);
+          return;
+        }
         const factor = Math.max(0.01, p.clone().sub(other).dot(across) / across.lengthSq());
         for (const { o, matrix } of start) {
           this.view.place(o, new THREE.Matrix4().makeTranslation(fixed)
@@ -343,7 +432,7 @@ export class Gizmo {
         const now = angle(p);
         if (now === null || from === null) return null;
         const degrees = (THREE.MathUtils.radToDeg(now - from) + 540) % 360 - 180;
-        const step = e.shiftKey ? 15 : 1;
+        const step = !!this.rules()?.snapTurn !== e.shiftKey ? 15 : 1;
         return Math.round(degrees / step) * step;
       };
       const tilt = () => {
@@ -366,9 +455,12 @@ export class Gizmo {
         const degrees = turned(p, e);
         if (degrees === null) return;
         const turn = new THREE.Matrix4().makeRotationAxis(normal, THREE.MathUtils.degToRad(degrees));
+        // One part, or each on its own, turns about its pivot. Several as one swing round the middle of the lot.
+        const own = start.length === 1 || this.rules()?.each;
         for (const { o, matrix } of start) {
-          this.view.place(o, new THREE.Matrix4().makeTranslation(frame.centre).multiply(turn)
-            .multiply(new THREE.Matrix4().makeTranslation(frame.centre.clone().negate())).multiply(matrix));
+          const about = own ? apart(matrix).p : frame.centre;
+          this.view.place(o, new THREE.Matrix4().makeTranslation(about).multiply(turn)
+            .multiply(new THREE.Matrix4().makeTranslation(about.clone().negate())).multiply(matrix));
         }
         this.say(p, `${degrees.toFixed(0)}°`);
       }));

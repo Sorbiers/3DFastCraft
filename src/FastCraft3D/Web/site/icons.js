@@ -123,5 +123,20 @@ export const ICONS = {
   Feedback: 'M4,5 L20,5 L20,16 L11,16 L7,20 L7,16 L4,16 Z M8,9 L16,9 M8,12 L13,12',
   Move: 'M12,2 L12,22 M2,12 L22,12 M9,5 L12,2 L15,5 M9,19 L12,22 L15,19 M5,9 L2,12 L5,15 M19,9 L22,12 L19,15',
   Rotate: 'M7,6 A8,8 0 1 0 14,4.3 M11,2 L7,6 L11,10',
-  Scale: 'M4,4 L20,4 L20,20 L4,20 Z'
+  Scale: 'M4,4 L20,4 L20,20 L4,20 Z',
+  ToAxes: 'M4,3 L4,20 L21,20 M9,5 A10,10 0 0 1 19,15 M15.5,13.5 L19,15 L20.7,11.5',
+  // Those of the bar under the view, drawn in MainWindow.xaml itself.
+  Contact: 'M2,6 L10.5,6 L10.5,18 L2,18 M22,6 L13.5,6 L13.5,18 L22,18 M12,3 L12,21',
+  SnapTurn: 'M2,18 L8,18 L8,12 L15,12 L15,6 L22,6',
+  Proportions: 'M7,11 L7,7 A5,5 0 0 1 17,7 L17,11 M4,11 L20,11 L20,22 L4,22 Z',
+  OneSide: 'M4,3 L4,21 M8,12 L20,12 M15.5,7.5 L20,12 L15.5,16.5',
+  Each: 'M2,2 L10,2 L10,10 L2,10 Z M16,1.5 L22.5,4.5 L19.5,11 L13,8 Z M7,15.5 L15,13 L17.5,20.5 L9.5,23 Z',
+  More: 'M5,11 L5,13 M12,11 L12,13 M19,11 L19,13',
+  FoldOpen: 'M6,9 L12,15 L18,9',
+  FoldShut: 'M9,6 L15,12 L9,18',
+  // Those of the rows are drawn on sixteen squares, not twenty-four.
+  RowShown: 'M1,8 Q8,1 15,8 Q8,15 1,8 Z M8,6 A2,2 0 1 1 7.99,6 Z',
+  RowHidden: 'M1,7 Q8,13 15,7 M4,10 L2.5,12.5 M8,11.5 L8,14 M12,10 L13.5,12.5',
+  RowUnlocked: 'M5,7 L5,4.5 A3,3 0 0 1 11,4.5 M3,7 L13,7 L13,15 L3,15 Z',
+  RowLocked: 'M5,7 L5,4.5 A3,3 0 0 1 11,4.5 L11,7 M3,7 L13,7 L13,15 L3,15 Z'
 };

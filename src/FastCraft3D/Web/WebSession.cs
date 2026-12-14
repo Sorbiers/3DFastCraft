@@ -50,7 +50,6 @@ internal sealed class WebSession
         ["insert"] = m => m.InsertCommand,
         ["custom"] = m => m.InsertCustomCommand,
         ["sketch"] = m => m.BeginSketchCommand,
-        ["lithophane"] = m => m.InsertLithophaneCommand,
         ["splitconnect"] = m => m.BeginSplitWithConnectorsCommand,
         ["connect"] = m => m.BeginConnectCommand,
         ["studs"] = m => m.BeginEngraveCommand,
@@ -111,12 +110,28 @@ internal sealed class WebSession
         ["sprue"] = m => m.KitSprueCommand,
         ["cornertabs"] = m => m.CornerTabsCommand,
         ["fitcheck"] = m => m.FitCheckCommand,
-        ["editpart"] = m => m.EditGeneratedCommand
+        ["editpart"] = m => m.EditGeneratedCommand,
+        ["toaxes"] = m => m.AlignToAxesCommand,
+        ["assemble"] = m => m.AssembleCommand,
+        ["leaveassembly"] = m => m.LeaveAssemblyCommand,
+        ["reassemble"] = m => m.ReassembleCommand,
+        ["updateassembly"] = m => m.UpdateAssemblyCommand,
+        ["showall"] = m => m.ShowAllCommand,
+        ["hideall"] = m => m.HideAllCommand,
+        ["hideselection"] = m => m.HideSelectionCommand,
+        ["showonly"] = m => m.ShowOnlySelectionCommand,
+        ["swaphidden"] = m => m.SwapHiddenCommand,
+        ["lockall"] = m => m.LockAllCommand,
+        ["unlockall"] = m => m.UnlockAllCommand,
+        ["lockselection"] = m => m.LockSelectionCommand,
+        ["swaplocked"] = m => m.SwapLockedCommand
     };
 
-    /// <summary>The Library, but for what opens a tool of the app's own: that one asks for pictures on the server's disk.</summary>
-    internal static IReadOnlyList<Generator> Library { get; } =
-        GeneratorRegistry.All.Where(g => g.Listed && g is not Generators.Lithophanes.IOpensTool).ToList();
+    /// <summary>Those that hide and lock. No step to undo is made, so nothing else says that there is something to save.</summary>
+    private static readonly HashSet<string> HideOrLock =
+        ["showall", "hideall", "hideselection", "showonly", "swaphidden", "lockall", "unlockall", "lockselection", "swaplocked"];
+
+    internal static IReadOnlyList<Generator> Library { get; } = GeneratorRegistry.All.Where(g => g.Listed).ToList();
 
     private static readonly string[] Colours =
         ["#E8813A", "#8E63D6", "#4FC79A", "#D6455C", "#45BFD6", "#E87BA8", "#7ACB4F", "#EFD34D"];
@@ -129,6 +144,8 @@ internal sealed class WebSession
     private readonly Dispatcher thread;
     private readonly List<WebClient> clients = [];
     private readonly ConditionalWeakTable<Mesh, string> meshNames = new();
+    private readonly ConditionalWeakTable<Assembly, string> assemblyNames = new();
+    private int assembliesNamed;
     private readonly Dictionary<string, WeakReference<Mesh>> meshesByName = [];
     private readonly HashSet<SceneObject> watched = [];
 
@@ -194,6 +211,14 @@ internal sealed class WebSession
 
         saving = new DispatcherTimer { Interval = QuietFor };
         saving.Tick += (_, _) => Save();
+        // The bed the app was last used with, until a project says otherwise. The rest of what it
+        // remembers is about its own window.
+        if (LocalSettings.Load() is { PlateWidth: > 0, PlateDepth: > 0, PlateHeight: > 0 } remembered)
+        {
+            model.PlateWidth = remembered.PlateWidth;
+            model.PlateDepth = remembered.PlateDepth;
+            model.PlateHeight = remembered.PlateHeight;
+        }
         if (project is null)
         {
             Project = projects.Free(WebProjects.In(inside, ProjectNames.Suggest()));
@@ -551,7 +576,9 @@ internal sealed class WebSession
                 break;
             case "move": Move(client, m); break;
             case "drag": PassOn(client, m); break;
+            case "contact": Contact(client, m); break;
             case "object": Edit(client, m); break;
+            case "assembly": EditAssembly(client, m); break;
             case "face": PickFace(client, m); break;
             case "view":
                 // Filaments are a look of the scene's, as the colour it has them in is the project's.
@@ -613,37 +640,86 @@ internal sealed class WebSession
     {
         if (OfWindow) return;
 
+        ForgetBrokenAssemblies(client);
         var wanted = client.Picks.Select(Find).OfType<SceneObject>().Where(o => o.CanBeSelected).ToList();
-        if (model.Scene.SelectionInPickOrder.SequenceEqual(wanted)) return;
+        if (model.Scene.SelectionInPickOrder.SequenceEqual(wanted)
+            && model.Scene.Assemblies.Where(a => a.IsSelected).ToHashSet().SetEquals(client.Assemblies)) return;
 
-        foreach (var o in model.Scene.Selection) o.IsSelected = false;
-        foreach (var o in wanted) o.IsSelected = true;
+        foreach (var a in model.Scene.Assemblies) a.IsSelected = false;
+        model.Scene.ClearSelection();
+        foreach (var o in wanted)
+        {
+            if (o.IsSelected) continue;
+            if (o.Assembly is { } a && client.Assemblies.Contains(a)) model.Scene.SelectAssembly(a);
+            else o.IsSelected = true;
+        }
         model.RefreshSelection();
     }
 
-    private void Learn(WebClient client) =>
+    private void Learn(WebClient client)
+    {
         client.Picks = model.Scene.SelectionInPickOrder.Select(o => o.Id).ToList();
+        client.Assemblies = model.Scene.Assemblies.Where(a => a.IsSelected).ToList();
+    }
+
+    /// <summary>An assembly is picked as a whole only while it is there and every part of it that can be is picked.</summary>
+    private void ForgetBrokenAssemblies(WebClient client)
+    {
+        if (client.Assemblies.Count == 0) return;
+        client.Assemblies.RemoveAll(a => PartsOf(a) is var parts && (parts.Count == 0 || !parts.All(o => client.Picks.Contains(o.Id))));
+    }
+
+    /// <summary>The parts of an assembly that can be selected: not those hidden or locked.</summary>
+    private List<SceneObject> PartsOf(Assembly a) => model.Scene.MembersOf(a).Where(o => o.CanBeSelected).ToList();
+
+    private string NameOf(Assembly a)
+    {
+        if (!assemblyNames.TryGetValue(a, out string? name)) assemblyNames.Add(a, name = $"a{++assembliesNamed}");
+        return name;
+    }
+
+    private Assembly? FindAssembly(string? name) =>
+        name is null ? null : model.Scene.Assemblies.FirstOrDefault(a => NameOf(a) == name);
+
+    /// <summary>Lets go, for everybody, of what has been hidden, locked or taken away.</summary>
+    private void DropWhatCannotBePicked()
+    {
+        foreach (var c in clients) c.Picks.RemoveAll(id => Find(id) is not { CanBeSelected: true });
+    }
 
     private void Pick(WebClient client, JsonElement m)
     {
         bool add = m.TryGetProperty("add", out var adding) && adding.ValueKind == JsonValueKind.True;
+        // One part of an assembly without the rest of it, as its row in the list picks it.
+        bool alone = m.TryGetProperty("alone", out var only) && only.ValueKind == JsonValueKind.True;
         var target = Find(m);
+        var whole = FindAssembly(Text(m, "assembly")) ?? (alone ? null : target?.Assembly);
 
         // Somebody else has the scene's selection in use, so only what is kept for this client changes.
         if (Held(client) is not null)
         {
             if (OfWindow) return;
             if (!add) client.Picks = [];
-            if (target is not null && !client.Picks.Remove(target.Id) && target.CanBeSelected) client.Picks.Add(target.Id);
+            var parts = (whole is not null ? PartsOf(whole) : target is { CanBeSelected: true } ? [target] : []).Select(o => o.Id).ToList();
+            bool had = parts.All(client.Picks.Contains);
+            client.Picks.RemoveAll(parts.Contains);
+            if (!had) client.Picks.AddRange(parts);
+            if (!had && whole is not null && !client.Assemblies.Contains(whole)) client.Assemblies.Add(whole);
+            ForgetBrokenAssemblies(client);
             return;
         }
 
         Adopt(client);
         if (!add) model.Scene.ClearSelection();
-        if (target is not null)
+        if (whole is not null)
         {
-            if (add && target.IsSelected) model.Scene.ReleaseWithMates(target);
-            else model.Scene.SelectWithMates(target);
+            // A click on a part lets go of what it is in. One on the heading takes in the rest, when only some were picked.
+            if (add && (target?.IsSelected ?? whole.IsSelected)) model.Scene.ReleaseWithMates(target ?? model.Scene.MembersOf(whole)[0]);
+            else model.Scene.SelectAssembly(whole);
+        }
+        else if (target is not null)
+        {
+            target.IsSelected = !(add && target.IsSelected);
         }
         model.RefreshSelection();
         Learn(client);
@@ -679,6 +755,13 @@ internal sealed class WebSession
             command = model.InsertGeneratedCommand;
             parameter = Library.FirstOrDefault(g => g.Id == arg);
             if (parameter is null) return;
+            // Not made from settings but a tool of the app's, which asks for a picture first.
+            if (parameter is Generators.Lithophanes.IOpensTool { Tool: "lithophane" })
+            {
+                name = "lithophane";
+                command = model.InsertLithophaneCommand;
+                parameter = null;
+            }
         }
         else if (!Commands.TryGetValue(name, out var found)) return;
         else command = found(model);
@@ -697,6 +780,11 @@ internal sealed class WebSession
         if (name == "lithophane" || !OfWindow) For(client, () => command.Execute(parameter));
         else command.Execute(parameter);
         if (!model.IsToolInHand && toolOwner == client) toolOwner = null;
+        if (HideOrLock.Contains(name))
+        {
+            Unsaved();
+            DropWhatCannotBePicked();
+        }
 
         // A boolean or a texture goes on after this returns.
         if (model.IsBusy) worker = client;
@@ -763,6 +851,23 @@ internal sealed class WebSession
             if (client != from) client.Tell(new { t = "drag", items = m.GetProperty("items") });
     }
 
+    /// <summary>
+    /// How far some objects can go one way before they meet another: what Stop on contact holds a
+    /// drag to. Asked for once for each way gone, and measured from where they stood when the drag
+    /// began, which is where they still are here.
+    /// </summary>
+    private void Contact(WebClient client, JsonElement m)
+    {
+        var way = Vector(m, "way");
+        if (!IsSane(way, 10f) || way.Length() < 1e-3f) return;
+
+        var wanted = m.GetProperty("ids").EnumerateArray().Select(id => id.GetGuid()).ToHashSet();
+        var moving = model.Scene.Objects.Where(o => wanted.Contains(o.Id)).Select(o => o.ToWorldMesh()).ToList();
+        var others = model.Scene.Objects.Where(o => !wanted.Contains(o.Id) && !o.IsHidden).Select(o => o.ToWorldMesh()).ToList();
+        float far = others.Count == 0 ? float.PositiveInfinity : MeshSweep.Distance(moving, others, way);
+        client.Tell(new { t = "contact", ask = m.GetProperty("ask").GetInt32(), far = float.IsFinite(far) ? far : (float?)null });
+    }
+
     private void Edit(WebClient client, JsonElement m)
     {
         if (!MayStart(client) || model.IsToolInHand || Find(m) is not { } o) return;
@@ -772,7 +877,26 @@ internal sealed class WebSession
         if (Text(m, "name")?.Trim() is { Length: > 0 and <= 200 } name) o.Name = name;
         if (m.TryGetProperty("hidden", out var hidden) && hidden.GetBoolean() != o.IsHidden) model.ToggleHiddenCommand.Execute(o);
         if (m.TryGetProperty("locked", out var locked) && locked.GetBoolean() != o.IsLocked) model.ToggleLockedCommand.Execute(o);
-        foreach (var c in clients) c.Picks.RemoveAll(id => Find(id) is not { CanBeSelected: true });
+        DropWhatCannotBePicked();
+    }
+
+    /// <summary>The same for an assembly's heading: its name, and the eye and the lock for all its parts at once.</summary>
+    private void EditAssembly(WebClient client, JsonElement m)
+    {
+        if (!MayStart(client) || model.IsToolInHand || FindAssembly(Text(m, "id")) is not { } a) return;
+
+        Unsaved();
+        Adopt(client);
+        if (Text(m, "name")?.Trim() is { Length: > 0 and <= 200 } name)
+        {
+            // Through the model where it can be: the app's window then knows that its project has changed.
+            if (model.SelectedAssembly == a) model.AssemblyName = name;
+            else a.Name = name;
+        }
+        var parts = model.Scene.MembersOf(a);
+        if (m.TryGetProperty("hidden", out var hidden) && hidden.GetBoolean() != parts.All(o => o.IsHidden)) model.ToggleAssemblyHiddenCommand.Execute(a);
+        if (m.TryGetProperty("locked", out var locked) && locked.GetBoolean() != parts.All(o => o.IsLocked)) model.ToggleAssemblyLockedCommand.Execute(a);
+        DropWhatCannotBePicked();
     }
 
     /// <summary>The pointer over the table while sketching. MainWindow does the same with the mouse.</summary>
@@ -942,8 +1066,11 @@ internal sealed class WebSession
             colour = Palette.ToHex(o.ShownColour),
             hidden = o.IsHidden,
             locked = o.IsLocked,
-            made = o.Recipe is not null
+            made = o.Recipe is not null,
+            assembly = o.Assembly is { } a ? NameOf(a) : null
         }).ToList();
+        var assemblies = model.Scene.Assemblies.Select(a => new { id = NameOf(a), name = a.Name, open = a.IsExpanded }).ToList();
+        foreach (var client in clients) ForgetBrokenAssemblies(client);
 
         var tool = ToolInHand();
         if (tool is null) reading.Stop();
@@ -961,8 +1088,11 @@ internal sealed class WebSession
                 project = Project,
                 saved = OfWindow ? (bool?)null : unsavedSince is null,
                 objects,
+                assemblies,
+                plate = new[] { model.PlateWidth, model.PlateDepth },
                 light = model.Light,
                 picks = client.Picks,
+                whole = client.Assemblies.Select(NameOf),
                 people = clients.Select(c => new { id = c.Id, name = c.Name, colour = c.Colour, picks = c.Picks }),
                 undo = model.Undo.NextUndoLabel,
                 redo = model.Undo.NextRedoLabel,

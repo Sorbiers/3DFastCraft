@@ -12,7 +12,7 @@ export const element = (tag, properties = {}, ...children) => {
 /** One of the app's own icons, by its name in View/Icons.xaml. */
 export const icon = name => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('viewBox', name.startsWith('Row') ? '0 0 16 16' : '0 0 24 24');
   svg.setAttribute('class', 'icon');
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   path.setAttribute('d', ICONS[name] ?? ICONS.Cube);

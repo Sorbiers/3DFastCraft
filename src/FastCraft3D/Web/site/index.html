@@ -42,10 +42,11 @@
     <form id="panel" hidden></form>
     <div id="lists">
     <div id="selecting"></div>
-    <h2>Objects</h2>
+    <h2 class="with">Objects <button id="list-menu" type="button" aria-label="Show, hide and lock" title="Show, hide and lock many at once" aria-expanded="false"></button></h2>
     <ul id="objects"></ul>
     <div id="properties" hidden>
-      <label class="stack">Name <input id="name" maxlength="200" autocomplete="off"></label>
+      <label class="stack"><span id="name-of">Name</span> <input id="name" maxlength="200" autocomplete="off"></label>
+      <div id="assembly" hidden></div>
       <h2>Color</h2>
       <div id="swatches"></div>
       <div id="numbers"></div>
@@ -59,15 +60,17 @@
 <div id="menu" class="pop" hidden></div>
 <div id="mirror" class="pop" hidden></div>
 <div id="lineup" class="pop" hidden></div>
+<div id="context" class="pop" hidden></div>
 <div id="keys" class="pop" hidden>
   <h2>Looking round</h2>
   <dl><dt>Drag the table</dt><dd>Turn the view</dd><dt>Right drag</dt><dd>Slide the view</dd><dt>Wheel</dt><dd>Zoom</dd></dl>
   <h2>Parts</h2>
   <dl><dt>Click</dt><dd>Select one</dd><dt>Ctrl click</dt><dd>Add to the selection, or take out</dd><dt>Drag a part</dt><dd>Move it over the table</dd>
+  <dt>Right click</dt><dd>What can be done with a part, or the table</dd><dt>Alt click</dt><dd>One part of an assembly, without the rest</dd>
   <dt>Arrows and rings</dt><dd>Move, turn or resize - choose which below the view</dd></dl>
   <h2>Keys</h2>
   <dl><dt>Ctrl Z, Ctrl Y</dt><dd>Undo, redo</dd><dt>Ctrl C, X, V</dt><dd>Copy, cut, paste</dd><dt>Ctrl D</dt><dd>Duplicate</dd><dt>Ctrl A</dt><dd>Select all</dd>
-  <dt>Delete</dt><dd>Delete what is selected</dd><dt>Escape</dt><dd>Put the tool down</dd></dl>
+  <dt>Delete</dt><dd>Delete what is selected</dd><dt>H, L</dt><dd>Hide, lock what is selected</dd><dt>Alt H, Alt L</dt><dd>Show, unlock everything</dd><dt>Escape</dt><dd>Put the tool down</dd></dl>
 </div>
 <input id="colour" type="color" tabindex="-1" aria-label="Color">
 <div id="invite" class="pop" hidden>
