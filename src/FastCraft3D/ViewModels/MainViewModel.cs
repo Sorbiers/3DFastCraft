@@ -2454,6 +2454,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         AlignFaceDefaulted?.Invoke(tags);
     }
 
+    /// <summary>What <see cref="SetAlignFaceMode"/> was last told for this axis, or null for one left alone.</summary>
+    public AlignMode? AlignFaceModeOf(Axis axis, bool ofSelection = false) => (axis, ofSelection) switch
+    {
+        (Axis.X, false) => alignFaceModeX,
+        (Axis.Y, false) => alignFaceModeY,
+        (Axis.Z, false) => alignFaceModeZ,
+        (Axis.X, true) => alignFromX,
+        (Axis.Y, true) => alignFromY,
+        _ => alignFromZ
+    };
+
     /// <summary>Which way, if any, the selection's group box should line up on this axis with the picked face.</summary>
     /// <param name="ofSelection">The point of the selection, rather than the place on the face.</param>
     public void SetAlignFaceMode(Axis axis, AlignMode? mode, bool ofSelection = false)
@@ -9303,6 +9314,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     // --- The clipboard shared with other windows of the app ---------------------------
 
+    /// <summary>
+    /// For a scene worked on from a browser. The clipboard and the printer's settings are of the
+    /// computer this runs on, and belong to whoever sits there: it copies and pastes within itself,
+    /// and what is set of the printer is kept for this scene alone.
+    /// </summary>
+    public bool LeavesTheComputerAlone { get; init; }
+
     /// <summary>What the objects are put on the Windows clipboard as. Only this app reads it.</summary>
     private const string ClipboardFormat = "3DFastCraft.Objects";
 
@@ -9319,6 +9337,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void ShareClipboard()
     {
+        if (LeavesTheComputerAlone) return;
         try
         {
             sharedCopy = Guid.NewGuid();
@@ -9333,8 +9352,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private static bool SharedClipboardHasObjects()
+    private bool SharedClipboardHasObjects()
     {
+        if (LeavesTheComputerAlone) return false;
         try { return System.Windows.Clipboard.ContainsData(ClipboardFormat); }
         catch (Exception) { return false; }
     }
@@ -9342,6 +9362,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// <summary>Objects copied in another window of the app, taken in place of this window's own.</summary>
     private void TakeSharedClipboard()
     {
+        if (LeavesTheComputerAlone) return;
         try
         {
             if (System.Windows.Clipboard.GetData(ClipboardFormat) is not MemoryStream stream) return;

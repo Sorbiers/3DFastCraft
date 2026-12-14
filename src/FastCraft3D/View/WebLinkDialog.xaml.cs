@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,6 +16,8 @@ public partial class WebLinkDialog : Window
     {
         this.server = server;
         InitializeComponent();
+        PasswordText.Text = server.Password;
+        FolderText.Text = server.Folder;
 
         AddressBox.ItemsSource = WebServer.Addresses();
         AddressBox.SelectedIndex = 0;
@@ -25,6 +29,13 @@ public partial class WebLinkDialog : Window
         if (AddressBox.SelectedItem is not string address) return;
         ProjectsLink.Text = server.ProjectsLink(address);
         SceneLink.Text = server.WindowLink(address);
+    }
+
+    private void OnOpenFolder(object sender, RoutedEventArgs e)
+    {
+        // Made with the first project saved, and there may not have been one.
+        Directory.CreateDirectory(server.Folder);
+        Process.Start(new ProcessStartInfo(server.Folder) { UseShellExecute = true });
     }
 
     private void OnLinkFocus(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();

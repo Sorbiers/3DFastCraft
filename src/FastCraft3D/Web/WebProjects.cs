@@ -4,16 +4,27 @@ using FastCraft3D.Model;
 
 namespace FastCraft3D.Web;
 
+/// <param name="Name">The folders it is in and what it is called, with / between: "Castle/Tower".</param>
 internal sealed record WebProject(string Name, DateTime Saved);
 
+/// <summary>A model in the folder that is not a project. Opened, it starts one.</summary>
+internal sealed record WebModel(string Name, DateTime Saved, long Size);
+
+internal sealed record WebFolder(IReadOnlyList<string> Folders, IReadOnlyList<WebProject> Projects, IReadOnlyList<WebModel> Models);
+
 /// <summary>
-/// The folder the web interface keeps its projects in, each an ordinary project file the app opens too.
+/// The folder the web interface works in, and the folders in it. Each project is an ordinary
+/// project file the app opens too.
 ///
-/// Browsers name projects and never paths, and a name that is not a plain file name is nobody's.
+/// Browsers give names and never paths. A name may have folders in front of it, and each part has to
+/// be a plain file name - which leaves no way to say "the folder above", or another drive.
 /// </summary>
-internal sealed class WebProjects(string folder)
+internal sealed class WebProjects(string folder, Action<string>? discard = null)
 {
     private const int LongestName = 80;
+    private const int DeepestFolder = 8;
+
+    private static readonly string[] Models = [".stl", ".obj"];
 
     private static readonly string[] Reserved =
         ["CON", "PRN", "AUX", "NUL", .. Enumerable.Range(1, 9).SelectMany(n => new[] { $"COM{n}", $"LPT{n}" })];
@@ -24,9 +35,7 @@ internal sealed class WebProjects(string folder)
     public static string DefaultFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "3DFastCraft web projects");
 
-    public string Folder => folder;
-
-    /// <summary>The name as it will be kept, or null when it cannot be a file's.</summary>
+    /// <summary>The name as it will be kept, or null when it cannot be a file's. One name, with no folders.</summary>
     public static string? Clean(string? name)
     {
         name = name?.Trim().TrimEnd('.').TrimEnd();
@@ -37,19 +46,51 @@ internal sealed class WebProjects(string folder)
         return Reserved.Contains(name.Split('.')[0].Trim(), StringComparer.OrdinalIgnoreCase) ? null : name;
     }
 
-    private string PathOf(string name) => Path.Combine(folder, name + SceneSerializer.Extension);
+    /// <summary>Whether a name with folders in front of it is one that could be here.</summary>
+    private static bool IsPlain(string? name)
+    {
+        var parts = name?.Split('/');
+        return parts is { Length: > 0 and <= DeepestFolder } && parts.All(part => Clean(part) == part);
+    }
 
-    /// <summary>The newest first.</summary>
-    public IReadOnlyList<WebProject> List() => !Directory.Exists(folder)
-        ? []
-        : new DirectoryInfo(folder).EnumerateFiles("*" + SceneSerializer.Extension)
-            .Select(file => (File: file, Name: Path.GetFileNameWithoutExtension(file.Name)))
-            .Where(f => Clean(f.Name) == f.Name)
-            .OrderByDescending(f => f.File.LastWriteTimeUtc)
-            .Select(f => new WebProject(f.Name, f.File.LastWriteTimeUtc))
-            .ToList();
+    /// <summary>The folder a name is in, or nothing for the first one.</summary>
+    public static string FolderOf(string name) => name.LastIndexOf('/') is >= 0 and int at ? name[..at] : "";
 
-    public bool Has(string name) => Clean(name) == name && File.Exists(PathOf(name));
+    public static string TitleOf(string name) => name[(name.LastIndexOf('/') + 1)..];
+
+    public static string In(string inside, string title) => inside.Length == 0 ? title : $"{inside}/{title}";
+
+    private string Reach(string name) => Path.Combine([folder, .. name.Split('/')]);
+
+    private string PathOf(string name) => Reach(name) + SceneSerializer.Extension;
+
+    public bool HasFolder(string inside) => inside.Length == 0 || IsPlain(inside) && Directory.Exists(Reach(inside));
+
+    /// <summary>What is in a folder, the newest first.</summary>
+    public WebFolder List(string inside = "")
+    {
+        var here = new DirectoryInfo(inside.Length == 0 ? folder : Reach(inside));
+        if (!here.Exists) return new([], [], []);
+
+        var files = here.EnumerateFiles().OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+        return new(
+            here.EnumerateDirectories().Where(d => Clean(d.Name) == d.Name && !d.Attributes.HasFlag(FileAttributes.Hidden))
+                .Select(d => In(inside, d.Name)).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            files.Where(f => f.Extension.Equals(SceneSerializer.Extension, StringComparison.OrdinalIgnoreCase))
+                .Select(f => (File: f, Name: Path.GetFileNameWithoutExtension(f.Name)))
+                .Where(f => Clean(f.Name) == f.Name)
+                .Select(f => new WebProject(In(inside, f.Name), f.File.LastWriteTimeUtc)).ToList(),
+            files.Where(f => IsModel(f.Name) && Clean(f.Name) == f.Name)
+                .Select(f => new WebModel(In(inside, f.Name), f.LastWriteTimeUtc, f.Length)).ToList());
+    }
+
+    private static bool IsModel(string name) => Models.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Where a model is, or null when there is none of that name.</summary>
+    public string? ModelAt(string name) =>
+        IsPlain(name) && IsModel(name) && File.Exists(Reach(name)) ? Reach(name) : null;
+
+    public bool Has(string name) => IsPlain(name) && File.Exists(PathOf(name));
 
     public byte[]? Picture(string name) => Has(name) ? SceneSerializer.ReadThumbnail(PathOf(name)) : null;
 
@@ -75,7 +116,7 @@ internal sealed class WebProjects(string folder)
     {
         lock (gate)
         {
-            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(PathOf(name))!);
             string from = PathOf(name);
             bool ours = Written(name) == known;
             if (!ours) name = Free(name);
@@ -97,5 +138,29 @@ internal sealed class WebProjects(string folder)
             if (File.Exists(PathOf(from))) File.Move(PathOf(from), PathOf(to));
             return true;
         }
+    }
+
+    /// <summary>False when the name cannot be a folder's. One that is there already is as good as made.</summary>
+    public bool MakeFolder(string name)
+    {
+        if (!IsPlain(name) || !HasFolder(FolderOf(name)) && FolderOf(name).Length > 0) return false;
+        Directory.CreateDirectory(Reach(name));
+        return true;
+    }
+
+    /// <summary>Puts a project, a model or a whole folder in the recycle bin. False when it is not there.</summary>
+    public bool Discard(string name, string kind)
+    {
+        if (!IsPlain(name)) return false;
+        string? path = kind switch
+        {
+            "project" when File.Exists(PathOf(name)) => PathOf(name),
+            "model" => ModelAt(name),
+            "folder" when Directory.Exists(Reach(name)) => Reach(name),
+            _ => null
+        };
+        if (path is null) return false;
+        lock (gate) (discard ?? RecycleBin.Send)(path);
+        return true;
     }
 }

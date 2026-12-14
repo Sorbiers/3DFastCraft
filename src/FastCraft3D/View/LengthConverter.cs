@@ -14,7 +14,10 @@ namespace FastCraft3D.View;
 public sealed class LengthConverter : IValueConverter
 {
     /// <summary>The unit every box reads in. Set by the view model when the unit changes.</summary>
-    public static MeasureUnit Unit { get; set; } = MeasureUnit.Default;
+    /// <remarks>Per thread, or a scene opened from a browser would set the window's boxes back to millimetres.</remarks>
+    public static MeasureUnit Unit { get => unit ?? MeasureUnit.Default; set => unit = value; }
+
+    [ThreadStatic] private static MeasureUnit? unit;
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {

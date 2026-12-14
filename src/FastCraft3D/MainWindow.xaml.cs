@@ -1372,11 +1372,11 @@ public partial class MainWindow : Window
 
         // Said, not just done: the link made up from the short key is refused, with nothing to say why.
         if (options.KeyTooShort)
-            Prompt.Show($"The key given with --web-key is too short: it takes {Web.WebOptions.ShortestKey} characters or more. "
-                + "A random key is used instead. The link with it is under File > Web link, or Web link in the menu of Classic mode.",
+            Prompt.Show($"The password given with --web-password is too short: it takes {Web.WebOptions.ShortestKey} characters or more. "
+                + "One was made up instead. It is under File > Web link, or Web link in the menu of Classic mode.",
                 "Web interface", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-        if (options.OpenBrowser) Process.Start(new ProcessStartInfo(server.WindowLink()) { UseShellExecute = true });
+        if (options.OpenBrowser) Process.Start(new ProcessStartInfo(server.OwnLink) { UseShellExecute = true });
     }
 
     private void ConfigureCameraGestures()

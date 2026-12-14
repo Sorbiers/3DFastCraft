@@ -543,7 +543,7 @@ public sealed partial class MainViewModel
         if (view.Printer != CurrentPrinter)
         {
             UsePrinter(view.Printer);
-            PrinterProfile.Save(view.Printer);
+            if (!LeavesTheComputerAlone) PrinterProfile.Save(view.Printer);
         }
 
         return (done, view);

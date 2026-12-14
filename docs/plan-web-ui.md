@@ -17,10 +17,13 @@ network. Without the switch nothing listens and nothing is different.
 |---|---|
 | `--web` | Serves the web interface and opens it in this computer's browser |
 | `--web-port=8420` | Another port |
-| `--web-key=...` | A key of your own (12 characters or more; a shorter one is replaced, with a warning), so a link outlives a restart. File > Web link shows the links |
+| `--web-password=...` | A password of your own, 8 characters or more. Without it one is made up at each start. File > Web link shows it (`--web-key` is the same, from before) |
 | `--web-no-browser` | Does not open a browser |
-| `--web-folder=...` | Where the projects are kept; `Documents\3DFastCraft web projects` without it |
+| `--web-folder=...` | The folder the browser sees and keeps projects in, with the folders in it; `Documents\3DFastCraft web projects` without it |
 
+- **A password is asked for** once on each computer, on a page of its own, and is never part of a link. Five
+  wrong ones and an address has to wait.
+- **The scenes that are open are listed** above the projects, with who is in them, the app's window among them.
 - **Each scene is a session** with a view model, an undo history and a thread of its own. Opening the
   address without a scene in it lists the projects.
 - **Projects are kept on the server**, as ordinary `.3mf` projects the app opens too. A scene saves itself
@@ -30,10 +33,13 @@ network. Without the switch nothing listens and nothing is different.
 - **Several people can be in one scene**, by its link. Each has their own selection, sees the others'
   in their colors, and sees their drags as they happen. One tool is open at a time.
 - **The scene in the app's window is a session too**: the browser and the window show the same plate.
-- In the browser: the nine shapes, select, move, turn, resize, drag on the table, numbers, color,
-  duplicate, settle, mirror, group, hide and lock, merge, intersect, subtract with a clearance, textures
-  with a preview, undo and redo, adding STL / OBJ / 3MF, downloading STL and 3MF.
-- A button 3D Builder had and the preview has not is there, greyed out, so the layout can be judged.
+- **The folder is browsed**: its folders, its projects, and the STL and OBJ files in it, which start a
+  project when they are opened. Nothing above it can be reached. What is deleted goes to this computer's
+  recycle bin; on a drive that has none, nothing is deleted.
+- In the browser: 3D Builder's tabs as Classic has them, Custom, Text and the Library, and on two more tabs
+  the rest of the tools that ask for nothing but numbers and clicks.
+- Not there: Sketch, Connect objects, Split with connectors, Studs, Surface, pictures and drawings to emboss,
+  lithophanes of a picture, Blueprint, versions, Overhangs.
 
 ### How it is put together
 
@@ -42,7 +48,9 @@ src/FastCraft3D/Web/
   WebServer.cs    Kestrel: the key, the pages, meshes, files, the live connection
   WebSession.cs   one scene, its clients and their selections
   WebClient.cs    one browser
-  WebTool.cs      a tool's panel as data
+  WebTool.cs      a tool's panel as data, for those written into the app's window
+  WebPanel.cs     the same for every panel of its own, read off the panel itself
+  WebProjects.cs  the folder
   site/           the page: plain JavaScript modules and three.js, inside the exe
 ```
 
@@ -53,15 +61,17 @@ src/FastCraft3D/Web/
 - **A tool's panel is described, not drawn**: the server sends its fields, their kinds and values. The
   page does not know what a texture is. This is what keeps three clients from meaning three times the
   work.
+- **Most panels are not described by hand.** The app's own panel is opened in a window that is never shown,
+  and its boxes, ticks and words are read off it. A setting added to one is in the browser the same day.
 
 ### What it does not do
 
-- **No encryption.** The key and the models cross the network in the clear. It is for a network that is
+- **No encryption.** The password and the models cross the network in the clear. It is for a network that is
   trusted; over the internet it needs a proxy with HTTPS in front.
-- **One key for everybody.** There are no accounts, and whoever has a link can also start scenes.
+- **One password for everybody.** There are no accounts: whoever has it can open any scene and any project.
 - **Undo is not kept.** A scene nobody has looked at for 15 minutes is closed; the project is opened again
   without its history.
-- **Projects are everybody's**: one list, and no deleting from the browser.
+- **Projects are everybody's**: whoever has the password sees the whole folder and can delete from it.
 - A question the app would ask in a box is shown and answered No. SVG is not taken, because it asks.
 - It still needs Windows: the view model is WPF's, and the app's window opens with it.
 

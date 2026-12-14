@@ -17,6 +17,10 @@ public class WebInterfaceTests
 {
     private const string Key = "a-key-for-the-tests";
 
+    /// <summary>The cookie that stands for it.</summary>
+    private static readonly string Pass = Convert.ToHexStringLower(
+        System.Security.Cryptography.HMACSHA256.HashData(Encoding.UTF8.GetBytes(Key), "3DFastCraft web"u8));
+
     /// <summary>A server with a window's view model on a thread that pumps, as the app's does.</summary>
     private static async Task WithServer(Func<string, Task> body, string? folder = null)
     {
@@ -37,7 +41,7 @@ public class WebInterfaceTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(pump));
             pump.BeginInvoke(async () =>
             {
-                try { made.SetResult(await WebServer.Start(new WebOptions(at, Key, false, mine), new MainViewModel())); }
+                try { made.SetResult(await WebServer.Start(new WebOptions(at, Key, false, mine) { Discard = Gone }, new MainViewModel())); }
                 catch (Exception ex) { made.SetException(ex); }
             });
             Dispatcher.Run();
@@ -55,6 +59,13 @@ public class WebInterfaceTests
         }
     }
 
+    /// <summary>In place of the recycle bin, which is the real one of whoever runs the tests.</summary>
+    private static void Gone(string path)
+    {
+        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        else File.Delete(path);
+    }
+
     private sealed class Browser : IAsyncDisposable
     {
         private readonly ClientWebSocket socket = new();
@@ -64,7 +75,7 @@ public class WebInterfaceTests
         public static async Task<Browser> Open(string host, string session)
         {
             var browser = new Browser();
-            browser.socket.Options.SetRequestHeader("Cookie", $"fc3d-{host.Split(':')[1]}={Key}");
+            browser.socket.Options.SetRequestHeader("Cookie", $"fc3d-{host.Split(':')[1]}={Pass}");
             await browser.socket.ConnectAsync(new Uri($"ws://{host}/api/live/{session}"), Soon());
             await browser.Until(_ => true);
             return browser;
@@ -102,6 +113,22 @@ public class WebInterfaceTests
 
         public JsonElement[] Objects => State.GetProperty("objects").EnumerateArray().ToArray();
         public string[] Picks => State.GetProperty("picks").EnumerateArray().Select(p => p.GetString()!).ToArray();
+        public JsonElement Tool => State.GetProperty("tool");
+
+        /// <summary>The field of the tool in hand that says this.</summary>
+        public JsonElement Field(string label) => Tool.GetProperty("fields").EnumerateArray()
+            .First(f => f.GetProperty("label").GetString() == label && f.GetProperty("kind").GetString() != "note");
+
+        public Task Set(string label, string value, Func<JsonElement, bool>? seen = null) => Ask($$"""
+            "c":"field","id":"{{Field(label).GetProperty("id").GetString()}}","value":"{{value}}"
+            """, seen);
+
+        public Task Run(string command, string? argument = null, Func<JsonElement, bool>? seen = null) => Ask(
+            $"\"c\":\"run\",\"cmd\":\"{command}\"" + (argument is null ? "" : $",\"arg\":\"{argument}\""), seen);
+
+        public static bool HasTool(JsonElement s) => s.GetProperty("tool").ValueKind != JsonValueKind.Null;
+        public static bool IsDone(JsonElement s) => !HasTool(s) && s.GetProperty("busy").ValueKind == JsonValueKind.Null;
+
         public string Id(int i) => Objects[i].GetProperty("id").GetString()!;
 
         public async ValueTask DisposeAsync()
@@ -114,7 +141,7 @@ public class WebInterfaceTests
     private static HttpClient Client(string host, bool withKey = true)
     {
         var http = new HttpClient { BaseAddress = new Uri($"http://{host}") };
-        if (withKey) http.DefaultRequestHeaders.Add("Cookie", $"fc3d-{host.Split(':')[1]}={Key}");
+        if (withKey) http.DefaultRequestHeaders.Add("Cookie", $"fc3d-{host.Split(':')[1]}={Pass}");
         return http;
     }
 
@@ -141,8 +168,8 @@ public class WebInterfaceTests
         Assert.Equal("123456789abc", given.Key);
         Assert.False(given.KeyTooShort);
 
-        var tooShort = WebOptions.From(["--web", "--web-key=123456789"])!;
-        Assert.NotEqual("123456789", tooShort.Key);
+        var tooShort = WebOptions.From(["--web", "--web-password=1234567"])!;
+        Assert.NotEqual("1234567", tooShort.Key);
         Assert.True(tooShort.KeyTooShort);
 
         Assert.False(WebOptions.From(["--web"])!.KeyTooShort);
@@ -152,17 +179,82 @@ public class WebInterfaceTests
     public Task NobodyGetsInWithoutTheKeyOrFromAnotherSite() => WithServer(async host =>
     {
         using var stranger = Client(host, withKey: false);
-        foreach (string path in new[] { "/", "/app.js", "/?k=wrong", "/api/export/x/scene.stl" })
-            Assert.Equal(HttpStatusCode.Forbidden, (await stranger.GetAsync(path)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.PostAsync("/api/session", null)).StatusCode);
+        foreach (string path in new[] { "/", "/app.js", $"/?k={Key}", "/?t=wrong", "/api/projects", "/api/scenes", "/api/export/x/scene.stl" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync("/api/session", null)).StatusCode);
 
-        var let = await stranger.GetAsync($"/?k={Key}");
+        // What it gets in place of everything is the page that asks, and nothing of the scene's.
+        string asked = await (await stranger.GetAsync("/")).Content.ReadAsStringAsync();
+        Assert.Contains("type=\"password\"", asked);
+        Assert.DoesNotContain("app.js", asked);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.PostAsync("/api/login", new StringContent("wrong"))).StatusCode);
+        var let = await stranger.PostAsync("/api/login", new StringContent(Key));
         Assert.Equal(HttpStatusCode.OK, let.StatusCode);
-        Assert.Contains("httponly", let.Headers.GetValues("Set-Cookie").Single(), StringComparison.OrdinalIgnoreCase);
+        string cookie = Assert.Single(let.Headers.GetValues("Set-Cookie"));
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Key, cookie);
 
-        using var friend = Client(host);
-        friend.DefaultRequestHeaders.Add("Origin", "http://elsewhere.example");
-        Assert.Equal(HttpStatusCode.Forbidden, (await friend.PostAsync("/api/session", null)).StatusCode);
+        using var known = Client(host);
+        Assert.Equal(HttpStatusCode.OK, (await known.GetAsync("/app.js")).StatusCode);
+        var elsewhere = new HttpRequestMessage(HttpMethod.Get, "/app.js");
+        elsewhere.Headers.Add("Origin", "http://example.com");
+        Assert.Equal(HttpStatusCode.Forbidden, (await known.SendAsync(elsewhere)).StatusCode);
+    });
+
+    [Fact]
+    public Task SomebodyGuessingAtThePasswordIsMadeToWait() => WithServer(async host =>
+    {
+        using var stranger = Client(host, withKey: false);
+        for (int i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.Forbidden, (await stranger.PostAsync("/api/login", new StringContent("guess" + i))).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await stranger.PostAsync("/api/login", new StringContent(Key))).StatusCode);
+    });
+
+    [Fact]
+    public Task TheScenesOpenAreListedWithWhoIsInThem() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        async Task<JsonElement[]> Scenes() =>
+            JsonDocument.Parse(await http.GetStringAsync("/api/scenes")).RootElement.Clone().EnumerateArray().ToArray();
+
+        Assert.True(Assert.Single(await Scenes()).GetProperty("window").GetBoolean());
+        string scene = await NewScene(http);
+        await using (var one = await Browser.Open(host, scene))
+        {
+            await one.Ask("""
+                "c":"name","name":"Anna"
+                """);
+            await one.Run("insert", "Cube");
+            var listed = (await Scenes()).Single(s => s.GetProperty("id").GetString() == scene);
+            Assert.Equal("Anna", Assert.Single(listed.GetProperty("people").EnumerateArray()).GetString());
+            Assert.Equal(1, listed.GetProperty("parts").GetInt32());
+        }
+
+        // Left, it is still there to come back to, and nobody is counted in it.
+        for (int i = 0; i < 50; i++)
+        {
+            if ((await Scenes()).Single(s => s.GetProperty("id").GetString() == scene).GetProperty("people").GetArrayLength() == 0) return;
+            await Task.Delay(50);
+        }
+        Assert.Fail("Somebody who left is still counted");
+    });
+
+    [Fact]
+    public Task ASplitPlaneIsTiltedByItsRings() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("split", seen: Browser.HasTool);
+        await one.Set("Across", "Z");
+        for (int i = 0; i < 2; i++)
+            await one.Ask("""
+                "c":"field","id":"turn","value":"X 45"
+                """);
+        var plane = one.State.GetProperty("plane").EnumerateArray().Select(v => MathF.Abs(v.GetSingle())).ToArray();
+        Assert.Equal(1f, plane[1], 0.001f);
+        Assert.Equal(0f, plane[2], 0.001f);
     });
 
     [Fact]
@@ -411,4 +503,180 @@ public class WebInterfaceTests
         Assert.Equal(HttpStatusCode.UnsupportedMediaType,
             (await http.PostAsync($"/api/import/{scene}?name=..%2F..%2Fevil.exe", new ByteArrayContent([1]))).StatusCode);
     });
+
+    [Fact]
+    public Task APanelOfTheAppsIsReadAsDataAndWorkedFromABrowser() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("custom", seen: Browser.HasTool);
+        Assert.Equal("Custom shape", one.Tool.GetProperty("title").GetString());
+
+        // What is shown while it is open is on the plate, and gone again when it is cancelled.
+        Assert.Single(one.Objects);
+        await one.Set("Cancel", "", Browser.IsDone);
+        Assert.Empty(one.Objects);
+
+        await one.Run("custom", seen: Browser.HasTool);
+        var kinds = one.Field("Shape").GetProperty("choices").EnumerateArray().ToList();
+        string cylinder = kinds.First(c => c.GetProperty("label").GetString() == "Cylinder").GetProperty("id").GetString()!;
+        await one.Set("Shape", cylinder);
+        await one.Set("Width", "30.5");
+        await one.Set("Segments", "12");
+        Assert.Equal("30.5", one.Field("Width").GetProperty("value").GetString());
+        await one.Set("Add", "", Browser.IsDone);
+
+        Assert.Equal("Cylinder", Assert.Single(one.Objects).GetProperty("name").GetString());
+        Assert.True(one.Objects[0].GetProperty("tris").GetInt32() <= 48);
+        Assert.Equal([one.Id(0)], one.Picks);
+    });
+
+    [Fact]
+    public Task EveryToolOpensAndIsPutDownAgainWithNothingChanged() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cylinder");
+        string cube = one.Id(0);
+        string before = string.Join(';', one.Objects.Select(o => o.GetProperty("m").ToString() + o.GetProperty("tris")));
+
+        foreach (string tool in new[] { "simplify", "smooth", "hollow", "split", "extrude", "measure", "emboss", "texture", "cladding", "hole", "text",
+            "keyhole", "round", "twist", "taper", "bend", "grow", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild",
+            "lay", "bestface", "alignface", "centreface", "distribute", "pivot" })
+        {
+            bool two = tool is "cornertabs" or "sprue" or "distribute";
+            await one.Ask(two ? "\"c\":\"run\",\"cmd\":\"selectall\"" : $"\"c\":\"pick\",\"id\":\"{cube}\"");
+            try { await one.Run(tool, seen: Browser.HasTool); }
+            catch (OperationCanceledException) { Assert.Fail($"{tool} did not open"); }
+
+            // Those that only wait for a click have nothing to set.
+            if (tool is not ("lay" or "pivot")) Assert.True(one.Tool.GetProperty("fields").GetArrayLength() > 0, tool);
+            await one.Run("cancel", seen: Browser.IsDone);
+            Assert.Equal(before, string.Join(';', one.Objects.Select(o => o.GetProperty("m").ToString() + o.GetProperty("tris"))));
+        }
+        Assert.Equal("Insert Cylinder", one.State.GetProperty("undo").GetString());
+    });
+
+    [Fact]
+    public Task EveryPartOfTheLibraryOpensWithItsSettingsAndOneIsPutOnThePlate() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        var parts = WebServer.LibraryIds;
+        Assert.True(parts.Count > 20);
+        foreach (string part in parts)
+        {
+            try { await one.Run("library", part, Browser.HasTool); }
+            catch (OperationCanceledException) { Assert.Fail($"{part} did not open"); }
+            Assert.True(one.Tool.GetProperty("fields").EnumerateArray().Count(f => f.GetProperty("kind").GetString() is "number" or "choice" or "check") > 0, part);
+            await one.Run("cancel", seen: Browser.IsDone);
+            Assert.Empty(one.Objects);
+        }
+
+        await one.Run("library", parts[0], Browser.HasTool);
+        await one.Until(s => s.GetProperty("objects").GetArrayLength() > 0);
+        await one.Set("Insert", "", s => Browser.IsDone(s) && s.GetProperty("objects").GetArrayLength() > 0);
+        Assert.Contains(one.Objects, o => o.GetProperty("made").GetBoolean());
+    });
+
+    [Fact]
+    public Task ASplitFollowsItsPlaneAndTheTapeReadsBetweenTwoPoints() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        string cube = one.Id(0);
+        await one.Run("split", seen: Browser.HasTool);
+        Assert.Equal(4, one.State.GetProperty("plane").GetArrayLength());
+        await one.Set("Across", "Z");
+        await one.Set("At", "5");
+        Assert.Equal([0f, 0f, 1f, 5f], one.State.GetProperty("plane").EnumerateArray().Select(v => v.GetSingle()));
+        await one.Run("apply", seen: s => Browser.IsDone(s) && s.GetProperty("objects").GetArrayLength() == 2);
+
+        await one.Run("undo", seen: s => s.GetProperty("objects").GetArrayLength() == 1);
+        await one.Run("measure", seen: Browser.HasTool);
+        foreach (string point in new[] { "[0,0,0]", "[30,40,0]" })
+            await one.Ask($$"""
+                "c":"face","id":"{{cube}}","point":{{point}},"normal":[0,0,1]
+                """);
+        Assert.StartsWith("50 mm", one.Tool.GetProperty("summary").GetString());
+        Assert.Equal(2, one.State.GetProperty("tapes").EnumerateArray().Last().GetArrayLength());
+        await one.Run("cancel", seen: Browser.IsDone);
+    });
+
+    [Fact]
+    public Task WhatIsCopiedStaysInItsOwnScene() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await using var two = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("copy");
+        await one.Run("paste");
+        Assert.Equal(2, one.Objects.Length);
+        await two.Run("paste");
+        Assert.Empty(two.Objects);
+    });
+
+    [Fact]
+    public async Task TheFolderIsBrowsedAddedToAndClearedButNeverLeft()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-web-").FullName;
+        Directory.CreateDirectory(Path.Combine(folder, "Castle"));
+        FastCraft3D.Io.StlWriter.Write(Path.Combine(folder, "Castle", "tower.stl"), FastCraft3D.Geometry.Primitives.Box(10, 10, 30));
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "not a model");
+        try
+        {
+            await WithServer(async host =>
+            {
+                using var http = Client(host);
+                async Task<JsonElement> Look(string inside) =>
+                    JsonDocument.Parse(await http.GetStringAsync("/api/projects?folder=" + Uri.EscapeDataString(inside))).RootElement.Clone();
+                async Task<HttpStatusCode> Post(string path) => (await http.PostAsync(path, null)).StatusCode;
+
+                var top = await Look("");
+                Assert.Equal("Castle", Assert.Single(top.GetProperty("folders").EnumerateArray()).GetString());
+                Assert.Empty(top.GetProperty("models").EnumerateArray());
+                Assert.Equal("Castle/tower.stl", Assert.Single((await Look("Castle")).GetProperty("models").EnumerateArray()).GetProperty("name").GetString());
+
+                // A model opened starts a project beside it.
+                var answer = await http.PostAsync("/api/session?model=Castle%2Ftower.stl", null);
+                string scene = JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+                await using (var one = await Browser.Open(host, scene))
+                {
+                    Assert.Single(one.Objects);
+                    Assert.Equal("Castle/tower", one.State.GetProperty("project").GetString());
+                    await one.Ask("""
+                        "c":"save"
+                        """, s => s.GetProperty("saved").GetBoolean());
+                    Assert.True(File.Exists(Path.Combine(folder, "Castle", "tower.3mf")));
+                    Assert.Equal(HttpStatusCode.Conflict, await Post("/api/delete?kind=project&name=Castle%2Ftower"));
+
+                    // But whoever is alone in it can, from inside, and it does not come back.
+                    string inIt = one.State.GetProperty("people")[0].GetProperty("id").GetString()!;
+                    Assert.Equal(HttpStatusCode.OK, await Post($"/api/delete?kind=project&client={inIt}&name=Castle%2Ftower"));
+                    Assert.False(File.Exists(Path.Combine(folder, "Castle", "tower.3mf")));
+                }
+
+                Assert.Equal(HttpStatusCode.OK, await Post("/api/folder?name=Castle%2FOld"));
+                Assert.True(Directory.Exists(Path.Combine(folder, "Castle", "Old")));
+
+                foreach (string outside in new[] { "..", "../x", "Castle/../..", "C:/x", "/x", "Castle//x", "Castle/..", "con" })
+                {
+                    string name = Uri.EscapeDataString(outside);
+                    Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/api/projects?folder=" + name)).StatusCode);
+                    Assert.NotEqual(HttpStatusCode.OK, await Post("/api/folder?name=" + name));
+                    Assert.NotEqual(HttpStatusCode.OK, await Post("/api/delete?kind=folder&name=" + name));
+                    Assert.NotEqual(HttpStatusCode.OK, await Post("/api/session?folder=" + name));
+                }
+                Assert.Equal(HttpStatusCode.NotFound, await Post("/api/delete?kind=folder&name="));
+                Assert.Equal(HttpStatusCode.NotFound, await Post("/api/delete?kind=model&name=notes.txt"));
+
+                Assert.Equal(HttpStatusCode.OK, await Post("/api/delete?kind=folder&name=Castle"));
+                Assert.Equal(["notes.txt"], Directory.GetFileSystemEntries(folder).Select(Path.GetFileName));
+            }, folder);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
 }

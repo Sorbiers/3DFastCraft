@@ -2,12 +2,16 @@
 // the server beyond where a mesh is fetched from.
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { toCreasedNormals } from './vendor/BufferGeometryUtils.js';
+import { readShape, OUTLINE_TRIANGLES } from './shape.js';
+
+// The app reckons light in the colours as they are written, not in linear light, so this does too.
+THREE.ColorManagement.enabled = false;
 
 const BACKGROUND = 0xb8bcc2;
-const CREASE = THREE.MathUtils.degToRad(30);
-// Finding edges and creases is slow in script, and past this many triangles they are only noise.
-const FINE_TRIANGLES = 60000;
+// LightSettings.Standard, until the server says how the app's light is set.
+const LIGHT = { ambient: 0.11, key: 0.9, fill: 0.32, shadow: 0.5, shine: 0.25, fixedInScene: false, turn: -16.7, height: 23.3 };
+// A frame that comes this long after it was asked for is one the graphics card cannot keep up with.
+const SLOW = 40;
 
 export class View {
   constructor(canvas, fetchMesh) {
@@ -17,12 +21,16 @@ export class View {
     this.shapes = new Map();    // mesh name -> promise of a shape
     this.changed = () => {};
     this.arrived = () => {};    // a shape has come, and with it a size
-    this.look = { grid: true, shadows: true, wireframe: false, xray: false };
+    this.look = { grid: true, shadows: true, reflections: false, wireframe: false, xray: false };
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.sharp = Math.min(window.devicePixelRatio, 2);
+    this.renderer.setPixelRatio(this.sharp);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // The light that casts it stays put, so it only has to be worked out again when a part moves.
+    this.renderer.shadowMap.autoUpdate = false;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BACKGROUND);
@@ -38,8 +46,12 @@ export class View {
     this.controls.target.set(0, 0, 10);
     this.controls.addEventListener('change', () => this.draw());
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a3, 1.9));
-    this.sun = new THREE.DirectionalLight(0xffffff, 2.1);
+    this.light = LIGHT;
+    this.lamps = Object.fromEntries(['ambient', 'key', 'shine'].map(name => [name, { value: 0 }])
+      .concat(['keyWay', 'fillWay', 'fillColour'].map(name => [name, { value: new THREE.Vector3() }])));
+
+    // Only for the shadow on the table. The parts are lit by partMaterial.
+    this.sun = new THREE.DirectionalLight(0xffffff, 0);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
@@ -47,16 +59,22 @@ export class View {
     this.scene.add(this.sun, this.sun.target);
 
     this.table = makeTable();
-    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.22 }));
     this.shade.receiveShadow = true;
     this.shade.position.z = -0.02;
     this.labels = makeLabels();
     this.scene.add(this.table, this.shade, this.labels);
 
     this.preview = new THREE.Mesh(new THREE.BufferGeometry(),
-      new THREE.MeshStandardMaterial({ color: 0x1d2f4d, roughness: 0.8, flatShading: true, side: THREE.DoubleSide }));
+      partMaterial(this.lamps, { side: THREE.DoubleSide }));
+    this.preview.material.uniforms.colour.value.set(0x1d2f4d);
     this.preview.visible = false;
     this.scene.add(this.preview);
+
+    this.plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x3e7bd6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
+    this.plane.visible = false;
+    this.scene.add(this.plane);
 
     this.raycaster = new THREE.Raycaster();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
@@ -79,13 +97,47 @@ export class View {
   /** Asks for a frame. Nothing is drawn while nothing changes. */
   draw() {
     if (this.asked) return;
-    this.asked = true;
+    this.asked = performance.now();
     requestAnimationFrame(() => {
-      this.asked = false;
+      this.keepUp(performance.now() - this.asked);
+      this.asked = 0;
       this.camera.updateMatrixWorld();
+      this.aimLamps();
       this.renderer.render(this.scene, this.camera);
       this.changed();
     });
+  }
+
+  /** Where frames come too slowly, the view is coarser while it moves, and sharp again once it rests. */
+  keepUp(waited) {
+    this.late = waited > SLOW && waited < 1000 ? (this.late ?? 0) + 1 : 0;
+    if (this.late >= 4 && !this.coarse) {
+      this.coarse = true;
+      this.renderer.setPixelRatio(this.sharp / 2);
+    }
+    if (!this.coarse) return;
+    clearTimeout(this.resting);
+    this.resting = setTimeout(() => {
+      this.coarse = false;
+      this.late = 0;
+      this.renderer.setPixelRatio(this.sharp);
+      this.draw();
+    }, 250);
+  }
+
+  /** As MainWindow.LightTheView and ApplyLight: the key light goes with the viewer unless it is fixed, the fill never does. */
+  aimLamps() {
+    const { light, lamps } = this;
+    const turn = THREE.MathUtils.degToRad(light.turn), height = THREE.MathUtils.degToRad(light.height);
+    const back = Math.cos(height) * Math.cos(turn), side = Math.cos(height) * Math.sin(turn), up = Math.sin(height);
+    const toView = this.camera.matrixWorldInverse;
+    if (light.fixedInScene) lamps.keyWay.value.set(side, -back, up).transformDirection(toView);
+    else lamps.keyWay.value.set(side, up, back);
+    lamps.fillWay.value.set(-0.55, -0.35, -0.75).transformDirection(toView);
+    lamps.fillColour.value.set(0x4e, 0x52, 0x58).multiplyScalar(light.fill / 0.32 / 255);
+    lamps.ambient.value = light.ambient;
+    lamps.key.value = light.key;
+    lamps.shine.value = light.shine;
   }
 
   shape(name) {
@@ -99,11 +151,13 @@ export class View {
   }
 
   /** Brings the view up to what the server says. Objects in `held` are being dragged here, and keep their place. */
-  show(states, picks, people, held) {
+  show(states, picks, people, held, light, only) {
+    if (light) this.light = light;
     const here = new Set(states.map(s => s.id));
     for (const [id, o] of this.objects) {
       if (here.has(id)) continue;
       this.scene.remove(o.group);
+      if (o.mirrored) this.scene.remove(o.mirrored);
       this.objects.delete(id);
     }
 
@@ -113,9 +167,9 @@ export class View {
     for (const state of states) {
       let o = this.objects.get(state.id);
       if (!o) {
-        o = { group: new THREE.Group(), mesh: new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({
+        o = { group: new THREE.Group(), mesh: new THREE.Mesh(undefined, partMaterial(this.lamps, {
           // Set back a hair, or the outline along its own edges comes and goes.
-          roughness: 0.75, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+          polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
         })) };
         o.group.matrixAutoUpdate = false;
         o.mesh.castShadow = true;
@@ -129,13 +183,11 @@ export class View {
       o.picked = picked;
       o.edgeColour = picked ? '#ffffff' : others.get(state.id);
       o.state = state;
-      o.group.visible = !state.hidden;
-      o.mesh.material.color.set(state.colour);
-      if (picked) lift(o.mesh.material.color);
-      o.mesh.material.wireframe = this.look.wireframe;
-      o.mesh.material.transparent = this.look.xray;
-      o.mesh.material.opacity = this.look.xray ? 0.45 : 1;
-      o.mesh.material.depthWrite = !this.look.xray;
+      // With a tool's panel open, the plate but for what it is about stands aside, as in the app.
+      o.group.visible = only ? only.includes(state.id) : !state.hidden;
+      const colour = o.mesh.material.uniforms.colour.value.set(state.colour);
+      if (picked) chosen(colour, state.tris);
+      this.surface(o.mesh.material);
       if (!held.has(state.id)) this.place(o, new THREE.Matrix4().fromArray(state.m));
 
       if (o.showing !== state.mesh) {
@@ -145,12 +197,14 @@ export class View {
           o.shape = shape;
           o.mesh.geometry = shape.geometry;
           this.dress(o);
+          this.reflect(o);
           this.lightUp();
           this.draw();
           this.arrived();
         }, () => { o.showing = null; });
       }
       this.dress(o);
+      this.reflect(o);
     }
 
     // Kept while anything shows it, and the last few besides, so an undo has nothing to fetch.
@@ -185,9 +239,108 @@ export class View {
     o.edges.visible = true;
   }
 
+  /** The part again, upside down in the table, and faint. */
+  reflect(o) {
+    if (!this.look.reflections || !o.shape) {
+      if (o.mirrored) o.mirrored.visible = false;
+      return;
+    }
+    if (!o.mirrored) {
+      o.mirrored = new THREE.Mesh(undefined, partMaterial(this.lamps, { transparent: true }));
+      o.mirrored.material.uniforms.solid.value = 0.2;
+      o.mirrored.matrixAutoUpdate = false;
+      o.mirrored.renderOrder = -1;
+      this.scene.add(o.mirrored);
+    }
+    o.mirrored.geometry = o.shape.geometry;
+    o.mirrored.visible = o.group.visible;
+    o.mirrored.material.uniforms.colour.value.copy(o.mesh.material.uniforms.colour.value);
+    this.place(o, o.group.matrix.clone());
+  }
+
+  /**
+   * What the cut will leave, on the parts themselves: what is kept as it is, closed where it is cut,
+   * and the rest faint. With both halves kept, one is tinted.
+   */
+  cut(plane, ids) {
+    const [lower, upper] = plane ? { Front: [0, 1], Back: [1, 0], Both: [1, 2] }[this.keep] ?? [1, 1] : [1, 1];
+    for (const [id, o] of this.objects) {
+      const mine = !!plane && ids.includes(id);
+      const { uniforms } = o.mesh.material;
+      uniforms.plane.value.set(...(plane ?? [0, 0, 1, 0]));
+      uniforms.halves.value.set(mine ? lower : 1, mine ? upper : 1);
+      uniforms.cutting.value = mine ? 1 : 0;
+      // The far side of a part, seen through the cut, is what closes it - see partMaterial.
+      const side = mine ? THREE.DoubleSide : THREE.FrontSide;
+      if (o.mesh.material.side !== side) {
+        o.mesh.material.side = side;
+        o.mesh.material.needsUpdate = true;
+      }
+
+      const gone = mine && (!lower || !upper);
+      if (gone && !o.ghost) {
+        o.ghost = new THREE.Mesh(undefined, partMaterial(this.lamps, { transparent: true, depthWrite: false }));
+        o.ghost.material.uniforms.solid.value = 0.22;
+        o.ghost.material.uniforms.cutting.value = 1;
+        o.group.add(o.ghost);
+      }
+      if (!o.ghost) continue;
+      o.ghost.visible = gone;
+      if (!gone || !o.shape) continue;
+      o.ghost.geometry = o.shape.geometry;
+      o.ghost.material.uniforms.plane.value.copy(uniforms.plane.value);
+      o.ghost.material.uniforms.halves.value.set(1 - lower, 1 - upper);
+      o.ghost.material.uniforms.colour.value.copy(uniforms.colour.value);
+    }
+  }
+
+  /** The plane a split or an extrusion is cut along, as [x, y, z, how far], across what is selected. */
+  showPlane(plane, ids, keep = this.keep) {
+    this.keep = keep;
+    this.cut(plane, ids);
+    const box = this.bounds(ids);
+    this.plane.visible = !!plane && !box.isEmpty();
+    if (!this.plane.visible) return;
+    const normal = new THREE.Vector3(...plane), centre = box.getCenter(new THREE.Vector3());
+    const reach = box.getSize(new THREE.Vector3()).length() * 1.15;
+    this.plane.position.copy(centre).addScaledVector(normal, plane[3] - centre.dot(normal));
+    this.plane.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    this.plane.scale.set(reach, reach, 1);
+    this.draw();
+  }
+
+  /** The corner or the edge nearest a point that was clicked, when it was meant: a click is never quite on one. */
+  snap(hit, x, y) {
+    const o = this.objects.get(hit.id);
+    const edges = o?.shape?.edges?.attributes.position;
+    if (!edges) return hit.point;
+    const away = this.camera.position.distanceTo(hit.point);
+    const reach = 12 * 2 * away * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) / this.height;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), line = new THREE.Line3(a, b), near = new THREE.Vector3();
+    let corner = null, edge = null, toCorner = reach, toEdge = reach * 0.6;
+    for (let i = 0; i < edges.count; i += 2) {
+      a.fromBufferAttribute(edges, i).applyMatrix4(o.group.matrix);
+      b.fromBufferAttribute(edges, i + 1).applyMatrix4(o.group.matrix);
+      for (const end of [a, b]) {
+        const d = end.distanceTo(hit.point);
+        if (d < toCorner) { toCorner = d; corner = end.clone(); }
+      }
+      if (corner) continue;
+      line.closestPointToPoint(hit.point, true, near);
+      const d = near.distanceTo(hit.point);
+      if (d < toEdge) { toEdge = d; edge = near.clone(); }
+    }
+    return corner ?? edge ?? hit.point;
+  }
+
   place(o, matrix) {
     o.group.matrix.copy(matrix);
+    if (o.mirrored) {
+      o.mirrored.matrix.makeScale(1, 1, -1).multiply(matrix);
+      o.mirrored.matrixWorldNeedsUpdate = true;
+    }
     o.group.matrixWorldNeedsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   drag(items) {
@@ -219,14 +372,19 @@ export class View {
     this.labels.visible = this.look.grid;
     this.shade.visible = this.look.shadows;
     for (const o of this.objects.values()) {
-      const m = o.mesh.material;
-      m.wireframe = this.look.wireframe;
-      m.transparent = this.look.xray;
-      m.opacity = this.look.xray ? 0.45 : 1;
-      m.depthWrite = !this.look.xray;
-      m.needsUpdate = true;
+      this.surface(o.mesh.material);
+      o.mesh.material.needsUpdate = true;
+      this.reflect(o);
     }
     this.draw();
+  }
+
+  surface(material) {
+    const { wireframe, xray } = this.look;
+    material.wireframe = wireframe;
+    material.transparent = xray;
+    material.depthWrite = !xray;
+    material.uniforms.solid.value = xray ? 0.45 : 1;
   }
 
   /** The box round some objects, in world millimetres, by the corners of their own boxes. */
@@ -248,6 +406,11 @@ export class View {
     this.sun.position.copy(centre).add(new THREE.Vector3(-0.45, -0.75, 1.2).setLength(reach * 3));
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: reach, far: reach * 6 });
     this.sun.shadow.camera.updateProjectionMatrix();
+    this.renderer.shadowMap.needsUpdate = true;
+
+    // No bigger than the shadow can be: across the whole view it cost more than the parts did.
+    this.shade.scale.set(reach * 8, reach * 8, 1);
+    this.shade.position.set(centre.x, centre.y, this.shade.position.z);
   }
 
   centre() {
@@ -260,6 +423,15 @@ export class View {
     this.camera.position.copy(ball.center).add(back);
     this.controls.update();
     this.draw();
+  }
+
+  /** From one of the sides, at the distance there is now. */
+  lookFrom(side) {
+    const way = { Top: [0, -0.0001, 1], Front: [0, -1, 0], Right: [1, 0, 0], Isometric: [1, -1, 0.8] }[side];
+    const away = this.camera.position.distanceTo(this.controls.target);
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(...way).setLength(away));
+    this.controls.update();
+    this.centre();
   }
 
   ray(x, y) {
@@ -286,34 +458,82 @@ export class View {
   }
 }
 
-/** Selected parts keep their colour and are lifted a little. Less than in the app, whose light is softer: a grey roof went white. */
-function lift(colour) {
-  const seen = colour.getRGB({}, THREE.SRGBColorSpace);
-  colour.setRGB(Math.min(1, seen.r + 0.1), Math.min(1, seen.g + 0.1), Math.min(1, seen.b + 0.1), THREE.SRGBColorSpace);
+/**
+ * A part's colour while it is selected, as SelectionColour and SceneRenderer.MaterialFor have it in
+ * the app: lifted where there is an outline to go with it, and deepened where it is too dense for one.
+ */
+function chosen(colour, tris) {
+  const { r, g, b } = colour;
+  if (tris <= OUTLINE_TRIANGLES) {
+    colour.setRGB(Math.min(1, r + 0.22), Math.min(1, g + 0.22), Math.min(1, b + 0.22));
+    return;
+  }
+  const grey = 0.299 * r + 0.587 * g + 0.114 * b;
+  const towards = 0.4 * (1 - Math.min(1, (Math.max(r, g, b) - Math.min(r, g, b)) * 4));
+  const [x, y, z] = [[r, 0.243], [g, 0.482], [b, 0.839]].map(([c, accent]) => {
+    const deeper = grey + (c - grey) * 1.8;
+    return Math.min(1, Math.max(0, deeper + (accent - deeper) * towards));
+  });
+  colour.setRGB(x, y, z);
 }
 
-function readShape(buffer) {
-  const [corners, count] = new Uint32Array(buffer, 0, 2);
-  const indexed = new THREE.BufferGeometry();
-  indexed.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buffer, 8, corners * 3), 3));
-  indexed.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer, 8 + corners * 12, count), 1));
-
-  const fine = count / 3 <= FINE_TRIANGLES;
-  let geometry = indexed;
-  if (fine) geometry = toCreasedNormals(indexed, CREASE);
-  else {
-    // Flat: each triangle with corners and a normal of its own.
-    geometry = indexed.toNonIndexed();
-    geometry.computeVertexNormals();
-  }
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-
-  let edges = null;
-  if (fine) {
-    edges = new THREE.EdgesGeometry(indexed, 25);
-  }
-  return { geometry, edges };
+/**
+ * The app's own shading: what comes from everywhere, a key light over the viewer's shoulder and a
+ * faint one from below. three.js has materials of its own, but they reckon light differently, and
+ * the same paint came out another colour in the browser than in the window beside it. This one is
+ * also a good deal less work for a weak graphics card.
+ */
+function partMaterial(light, more = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      colour: { value: new THREE.Color() }, solid: { value: 1 },
+      // See View.cut. `halves` is what to do below the plane and above it: 0 leave out, 1 draw, 2 draw tinted.
+      plane: { value: new THREE.Vector4(0, 0, 1, 0) }, halves: { value: new THREE.Vector2(1, 1) }, cutting: { value: 0 },
+      ...light
+    },
+    vertexShader: `
+      varying vec3 at, facing, where;
+      void main() {
+        where = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec4 seen = modelViewMatrix * vec4(position, 1.0);
+        at = seen.xyz;
+        facing = normalMatrix * normal;
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `
+      uniform vec3 colour, keyWay, fillWay, fillColour;
+      uniform float solid, ambient, key, shine, cutting;
+      uniform vec4 plane;
+      uniform vec2 halves;
+      varying vec3 at, facing, where;
+      vec3 lamp(vec3 way, vec3 bright, vec3 n, vec3 eye) {
+        float square = dot(n, way);
+        if (square <= 0.0) return vec3(0.0);
+        return bright * (colour * square + shine * pow(max(dot(n, normalize(way + eye)), 0.0), 24.0));
+      }
+      void main() {
+        float above = dot(where, plane.xyz) - plane.w;
+        if (cutting > 0.5) {
+          float part = above > 0.0 ? halves.y : halves.x;
+          if (part < 0.5) discard;
+          // The inside of a closed part, seen where it is cut open, fills the cut exactly. In one
+          // flat color it looks like the face that will be there.
+          if (!gl_FrontFacing && solid > 0.9) {
+            gl_FragColor = vec4(mix(colour, vec3(0.24, 0.48, 0.84), 0.55), 1.0);
+            return;
+          }
+        }
+        vec3 n = normalize(facing) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 eye = normalize(-at);
+        vec3 lit = colour * ambient + lamp(keyWay, vec3(key), n, eye) + lamp(fillWay, fillColour, n, eye);
+        if (cutting > 0.5) {
+          if (above > 0.0 && halves.y > 1.5) lit = mix(lit, vec3(0.98, 0.62, 0.2), 0.35);
+          lit = mix(vec3(0.1, 0.25, 0.55), lit, smoothstep(0.8, 1.8, abs(above) / max(fwidth(above), 0.00001)));
+        }
+        gl_FragColor = vec4(lit, solid);
+      }`,
+    ...more
+  });
 }
 
 /** A checked table without an edge, ten millimetres to a square, fading out before the squares turn to noise. */
@@ -348,7 +568,6 @@ function makeTable() {
         vec3 colour = mix(mix(dark, light, 0.5), mix(dark, light, check), fine * squares);
         float gone = smoothstep(300.0, 1600.0, distance(at, cameraPosition));
         gl_FragColor = vec4(mix(colour, far, gone), gl_FrontFacing ? 1.0 : 0.35);
-        #include <colorspace_fragment>
       }`
   });
   const table = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), material);
@@ -371,7 +590,6 @@ function makeLabels() {
     pen.fillStyle = '#4a5058';
     pen.fillText(text, 128, 34);
     const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
     const label = new THREE.Mesh(new THREE.PlaneGeometry(28, 7),
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0.85 }));

@@ -17,9 +17,12 @@ const make = (name, attributes = {}, parent = null) => {
 };
 
 export class Gizmo {
-  /** `ends` is told what moved and how when a handle is let go of, and `moves` as it goes. */
-  constructor(view, svg, { moves, ends }) {
-    Object.assign(this, { view, svg, moves, ends });
+  /** `ends` is told what moved and how when a handle is let go of, and `moves` as it goes; `slides`, where a cutting plane is, and `turns`, how far further it has been tilted. */
+  constructor(view, svg, { moves, ends, slides, turns }) {
+    Object.assign(this, { view, svg, moves, ends, slides, turns });
+    this.tapes = make('g', {}, svg);
+    this.plane = null;
+    this.runs = null;
     this.mode = 'move';
     this.picks = [];
     this.compass = make('g', {}, svg);
@@ -30,9 +33,15 @@ export class Gizmo {
   }
 
   get busy() { return !!this.drag; }
+  get sliding() { return !!this.drag?.plane; }
 
-  set(mode, picks, enabled) {
+  set(mode, picks, enabled, plane, runs) {
+    this.runs = runs;
+    // Tilted, the plane is the server's to say; slid, it is where the pointer has it.
+    if (this.drag?.tilts) this.plane = plane && [...plane];
     if (this.drag) return;
+    this.plane = plane && [...plane];
+    this.about = picks;
     this.mode = mode;
     this.picks = enabled ? picks : [];
     this.redraw();
@@ -62,14 +71,81 @@ export class Gizmo {
 
   redraw() {
     this.drawCompass();
+    this.drawTapes();
     // The one being dragged has the pointer, and taking it out of the page would let go of it.
     if (this.drag) { this.drag.redraw(); return; }
 
     this.handles.replaceChildren();
+    if (this.plane) { this.drawPlane(); return; }
     const frame = this.frame();
     if (!frame) return;
     if (this.mode === 'rotate') this.drawRings(frame);
     else this.drawArrows(frame);
+  }
+
+  /** The measurements: each stretch with how long it is. */
+  drawTapes() {
+    this.tapes.replaceChildren();
+    for (const run of this.runs ?? []) {
+      const points = run.map(p => new THREE.Vector3(...p)), seen = points.map(p => this.view.project(p));
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [seen[i - 1], seen[i]];
+        if (!a || !b) continue;
+        make('line', { class: 'tape', x1: a.x, y1: a.y, x2: b.x, y2: b.y }, this.tapes);
+        const said = make('g', { transform: `translate(${(a.x + b.x) / 2 + 10}, ${(a.y + b.y) / 2 - 24})` }, this.tapes);
+        const back = make('rect', { class: 'readout-back', rx: 3, height: 22 }, said);
+        const text = make('text', { class: 'readout', x: 8, y: 15 }, said);
+        text.textContent = `${points[i].distanceTo(points[i - 1]).toFixed(2)} mm`;
+        back.setAttribute('width', text.getComputedTextLength() + 16);
+      }
+      for (const p of seen) if (p) make('circle', { class: 'tape-end', cx: p.x, cy: p.y, r: 4 }, this.tapes);
+    }
+  }
+
+  /** Two arrows along the way a cutting plane faces, to slide it by. */
+  drawPlane() {
+    const { view } = this;
+    const normal = new THREE.Vector3(...this.plane);
+    const at = () => view.plane.position.clone();
+    if (!view.plane.visible) return;
+    const box = view.bounds(this.about);
+    this.drawRings({ centre: at(), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.4) },
+      // Turned about the way it faces, a plane cuts where it did.
+      axis => Math.abs(normal.dot(unit(axis))) < 0.999);
+
+    const from = view.project(at()), to = view.project(at().add(normal));
+    if (!from || !to) return;
+    const along = to.sub(from), pixels = along.length();
+    if (pixels * view.camera.position.distanceTo(at()) < 0.15 * view.height) return;
+    along.divideScalar(pixels);
+
+    for (const side of [1, -1]) {
+      let grab, start;
+      const place = () => {
+        const p = view.project(at());
+        if (p) g.setAttribute('transform', `translate(${p.x + along.x * 34 * side}, ${p.y + along.y * 34 * side}) rotate(${THREE.MathUtils.radToDeg(Math.atan2(along.y, along.x))})`);
+      };
+      const g = this.grip(() => {
+        start = this.plane[3];
+        this.drag = {
+          plane: true, redraw: place,
+          move: (p, e) => {
+            const step = e.ctrlKey ? 1 : 0.1;
+            this.plane[3] = Math.round((start + p.clone().sub(grab).dot(along) / pixels) / step) * step;
+            view.showPlane(this.plane, this.about);
+            this.say(p, `${this.plane[3].toFixed(1)} mm`);
+            this.slides(this.plane[3], false);
+          }
+        };
+      });
+      g.addEventListener('pointerdown', e => {
+        const r = this.svg.getBoundingClientRect();
+        grab = new THREE.Vector2(e.clientX - r.left, e.clientY - r.top);
+      }, true);
+      make('rect', { x: -24, y: -12, width: 48, height: 24, fill: 'transparent' }, g);
+      make('path', { class: 'arrow', fill: '#3e7bd6', d: side > 0 ? 'M-8,-2.5 L8,-2.5 L8,-8 L20,0 L8,8 L8,2.5 L-8,2.5 Z' : 'M8,-2.5 L-8,-2.5 L-8,-8 L-20,0 L-8,8 L-8,2.5 L8,2.5 Z' }, g);
+      place();
+    }
   }
 
   grip(start) {
@@ -96,7 +172,9 @@ export class Gizmo {
     if (!drag) return;
     this.drag = null;
     this.readout.setAttribute('visibility', 'hidden');
-    if (drag.moved) this.ends(drag.label, drag.start.map(s => s.o));
+    if (drag.plane) this.slides(this.plane[3], true);
+    else if (drag.tilts) drag.flush();
+    else if (drag.moved) this.ends(drag.label, drag.start.map(s => s.o));
     this.redraw();
   }
 
@@ -236,10 +314,12 @@ export class Gizmo {
     return now;
   }
 
-  drawRings(frame) {
+  /** The rings round what is selected, or round a cutting plane when `tilts` says which of them turn it. */
+  drawRings(frame, tilts = null) {
     const { view } = this;
     const radius = frame.half.length() * 1.1;
     for (const axis of AXES) {
+      if (tilts && !tilts(axis)) continue;
       const normal = unit(axis);
       const u = unit(axis === 'x' ? 'y' : 'x'), v = new THREE.Vector3().crossVectors(normal, u);
       let path = '';
@@ -259,13 +339,32 @@ export class Gizmo {
         return Math.atan2(hit.dot(v), hit.dot(u));
       };
       let from = null;
-      const g = this.grip(() => this.begin('Rotate', frame, (p, e, start) => {
+      const turned = (p, e) => {
         const now = angle(p);
-        if (now === null || from === null) return;
-        let degrees = THREE.MathUtils.radToDeg(now - from);
-        degrees = ((degrees + 540) % 360) - 180;
+        if (now === null || from === null) return null;
+        const degrees = (THREE.MathUtils.radToDeg(now - from) + 540) % 360 - 180;
         const step = e.shiftKey ? 15 : 1;
-        degrees = Math.round(degrees / step) * step;
+        return Math.round(degrees / step) * step;
+      };
+      const tilt = () => {
+        let sent = 0, now = 0, last = 0;
+        const flush = () => {
+          if (now !== sent) this.turns(axis, now - sent);
+          sent = now;
+          last = performance.now();
+        };
+        this.drag = {
+          tilts: true, flush, redraw: () => {},
+          move: (p, e) => {
+            now = turned(p, e) ?? now;
+            this.say(p, `${now.toFixed(0)}°`);
+            if (performance.now() - last > 60) flush();
+          }
+        };
+      };
+      const g = this.grip(() => tilts ? tilt() : this.begin('Rotate', frame, (p, e, start) => {
+        const degrees = turned(p, e);
+        if (degrees === null) return;
         const turn = new THREE.Matrix4().makeRotationAxis(normal, THREE.MathUtils.degToRad(degrees));
         for (const { o, matrix } of start) {
           this.view.place(o, new THREE.Matrix4().makeTranslation(frame.centre).multiply(turn)

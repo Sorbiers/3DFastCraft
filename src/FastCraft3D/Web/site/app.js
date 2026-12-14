@@ -2,102 +2,49 @@
 // server. Nothing is worked out here that the server knows - this end only draws.
 import { View, THREE } from './scene.js';
 import { Gizmo, placing, matrixOf } from './gizmo.js';
+import { ToolForm } from './panel.js';
+import { Projects, Library, titleOf, folderOf } from './pages.js';
+import { $, element, icon } from './elements.js';
 
-const $ = id => document.getElementById(id);
-
-// The app's own icons, from View/Icons.xaml.
-const ICONS = {
-  menu: 'M4,7 L20,7 M4,12 L20,12 M4,17 L20,17',
-  plus: 'M12,5 L12,19 M5,12 L19,12',
-  custom: 'M4,7 L12,3 L20,7 L20,17 L12,21 L4,17 Z M4,7 L12,11 L20,7 M12,11 L12,21 M8,5 L8,19 M16,5 L16,19 M4,12 L12,16 L20,12',
-  cube: 'M4,7 L12,3 L20,7 L20,17 L12,21 L4,17 Z M4,7 L12,11 L20,7 M12,11 L12,21',
-  cylinder: 'M5,6 A7,3 0 1 1 19,6 A7,3 0 1 1 5,6 M5,6 L5,18 A7,3 0 0 0 19,18 L19,6',
-  pyramid: 'M12,3 L21,19 L3,19 Z M12,3 L12,19 M3,19 L12,15 L21,19',
-  cone: 'M12,3 L20,19 A8,3 0 0 1 4,19 Z',
-  sphere: 'M12,3 A9,9 0 1 1 11.9,3 Z M3,12 A9,4 0 0 0 21,12',
-  hexagon: 'M8,4 L16,4 L20,12 L16,20 L8,20 L4,12 Z',
-  wedge: 'M3,19 L21,19 L21,7 Z M3,19 L3,15 L21,4 L21,7',
-  torus: 'M12,5 A10,7 0 1 1 11.9,5 Z M12,10 A4,2.5 0 1 1 11.9,10 Z',
-  tetrahedron: 'M12,3 L21,19 L3,19 Z M12,3 L9,19 M9,19 L21,19',
-  duplicate: 'M8,3 L20,3 L20,15 M4,7 L16,7 L16,21 L4,21 Z',
-  copy: 'M4,4 L14,4 L14,14 L4,14 Z M9,9 L20,9 L20,20 L9,20 Z',
-  cut: 'M6,3 L15,14 M18,3 L9,14 M10.5,17.5 A2.5,2.5 0 1 1 5.5,17.5 A2.5,2.5 0 1 1 10.5,17.5 M18.5,17.5 A2.5,2.5 0 1 1 13.5,17.5 A2.5,2.5 0 1 1 18.5,17.5',
-  paste: 'M9,5 L6,5 L6,21 L18,21 L18,5 L15,5 M9,7 L15,7 L15,3 L9,3 Z',
-  remove: 'M5,6 L19,6 M9,6 L9,3 L15,3 L15,6 M7,6 L8,21 L16,21 L17,6 M11,10 L11,17 M14,10 L14,17',
-  settle: 'M12,3 L12,14 M8,10 L12,14 L16,10 M3,19 L21,19',
-  mirror: 'M12,3 L12,21 M9,7 L4,12 L9,17 Z M15,7 L20,12 L15,17 Z',
-  measure: 'M3,15 L15,3 L21,9 L9,21 Z M6,12 L8,14 M9,9 L12,12 M12,6 L15,9',
-  simplify: 'M12,3 L21,19 L3,19 Z M7.5,11 L16.5,11 L12,19 Z',
-  split: 'M4,4 L10,4 L10,20 L4,20 Z M14,4 L20,4 L20,20 L14,20 Z',
-  smooth: 'M3,16 C7,4 11,4 12,12 C13,20 17,20 21,8',
-  emboss: 'M4,6 L4,4 L20,4 L20,6 M12,4 L12,20 M9,20 L15,20',
-  extrude: 'M6,3 L18,3 L18,9 L6,9 Z M6,9 L6,20 M18,9 L18,20 M3,20 L21,20',
-  merge: 'M9,12 A6,6 0 1 1 8.9,12 Z M15,12 A6,6 0 1 1 14.9,12 Z M12,6.7 L12,17.3',
-  intersect: 'M9,12 A6,6 0 1 1 8.9,12 Z M15,12 A6,6 0 1 1 14.9,12 Z M12,6.7 A6,6 0 0 0 12,17.3 A6,6 0 0 0 12,6.7',
-  subtract: 'M9,12 A6,6 0 1 1 8.9,12 Z M15,12 A6,6 0 1 1 14.9,12 Z',
-  hollow: 'M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 L16,16 L8,16 Z',
-  colour: 'M12,3 A9,9 0 1 0 12,21 A2,2 0 0 0 12,17 A2,2 0 0 1 12,13 L16,13 A5,5 0 0 0 12,3 Z M8,7.5 A1,1 0 1 1 7.9,7.5 Z M13,6.5 A1,1 0 1 1 12.9,6.5 Z M6.5,12 A1,1 0 1 1 6.4,12 Z',
-  texture: 'M3,3 L21,3 L21,21 L3,21 Z M3,9 L9,3 M3,15 L15,3 M3,21 L21,3 M9,21 L21,9 M15,21 L21,15 M3,15 L9,21 M3,9 L15,21 M3,3 L21,21 M9,3 L21,15 M15,3 L21,9',
-  centre: 'M4,9 L4,4 L9,4 M15,4 L20,4 L20,9 M20,15 L20,20 L15,20 M9,20 L4,20 L4,15 M9,9 L15,9 L15,15 L9,15 Z',
-  shadows: 'M12,3 A6,6 0 1 1 11.9,3 Z M4,19 A8,2.2 0 1 1 20,19 A8,2.2 0 1 1 4,19',
-  wireframe: 'M12,3 L20,7.5 L20,16.5 L12,21 L4,16.5 L4,7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 L12,21 M4,16.5 L12,12 L20,16.5 M4,7.5 L20,16.5 M20,7.5 L4,16.5',
-  grid: 'M3,3 L21,3 L21,21 L3,21 Z M9,3 L9,21 M15,3 L15,21 M3,9 L21,9 M3,15 L21,15',
-  xray: 'M12,4 L12,20 M4,12 L20,12 M6.3,6.3 L17.7,17.7 M17.7,6.3 L6.3,17.7 M12,8.5 A3.5,3.5 0 1 1 11.9,8.5 Z',
-  undo: 'M9,7 L4,12 L9,17 M4,12 L15,12 A5,5 0 0 1 15,22',
-  redo: 'M15,7 L20,12 L15,17 M20,12 L9,12 A5,5 0 0 0 9,22',
-  save: 'M4,4 L17,4 L20,7 L20,20 L4,20 Z M8,4 L8,10 L16,10 L16,4 M7,14 L17,14 M7,17 L17,17',
-  open: 'M3,19 L3,5 L9,5 L11,8 L21,8 L21,19 Z',
-  fresh: 'M6,3 L14,3 L19,8 L19,21 L6,21 Z M14,3 L14,8 L19,8',
-  out: 'M12,14 L12,3 M8,7 L12,3 L16,7 M4,17 L4,20 L20,20 L20,17',
-  group: 'M3,3 L15,3 L15,15 L3,15 Z M9,9 L21,9 L21,21 L9,21 Z',
-  ungroup: 'M2,2 L10,2 L10,10 L2,10 Z M14,14 L22,14 L22,22 L14,22 Z',
-  all: 'M3,3 L21,3 L21,21 L3,21 Z M8,8 L16,8 L16,16 L8,16 Z',
-  none: 'M12,3 A9,9 0 1 1 11.9,3 Z',
-  invert: 'M12,3 A9,9 0 1 1 11.9,3 Z M12,3 L12,21 M12,7 L17,4.5 M12,11 L20.2,6.9 M12,15 L21,10.5 M12,19 L19.5,15.2',
-  move: 'M12,2 L12,22 M2,12 L22,12 M9,5 L12,2 L15,5 M9,19 L12,22 L15,19 M5,9 L2,12 L5,15 M19,9 L22,12 L19,15',
-  rotate: 'M7,6 A8,8 0 1 0 14,4.3 M11,2 L7,6 L11,10',
-  scale: 'M4,4 L20,4 L20,20 L4,20 Z',
-  eye: 'M2,12 C6,5 18,5 22,12 C18,19 6,19 2,12 Z M12,9 A3,3 0 1 1 11.9,9 Z',
-  lock: 'M6,11 L18,11 L18,21 L6,21 Z M8,11 L8,7 A4,4 0 0 1 16,7 L16,11'
-};
-
-const icon = name => {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'icon');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICONS[name]);
-  svg.append(path);
-  return svg;
-};
-
-const element = (tag, properties = {}, ...children) => {
-  const e = Object.assign(document.createElement(tag), properties);
-  e.append(...children);
-  return e;
-};
-
-// `needs` is how many objects have to be selected. A button with neither `run` nor `act` is one
-// 3D Builder had and this preview has not got yet: shown, so the layout can be judged whole.
-const shape = name => ({ label: name, icon: name.toLowerCase(), run: 'insert', arg: name });
+// `needs` is how many objects have to be selected, and `only` that it is not more than that.
+const shape = name => ({ label: name, icon: name, run: 'insert', arg: name });
+const tool = (label, iconName, run, needs = 1, more = {}) => ({ label, icon: iconName, run, needs, ...more });
+const one = { only: true };
 const TABS = {
-  Insert: [{ label: 'Add', icon: 'plus', act: () => $('file').click() }, { label: 'Custom', icon: 'custom' },
-    ...['Cube', 'Cylinder', 'Pyramid', 'Cone', 'Sphere', 'Hexagon', 'Wedge', 'Torus', 'Tetrahedron'].map(shape)],
-  Object: [{ label: 'Duplicate', icon: 'duplicate', run: 'duplicate', needs: 1 }, { label: 'Copy', icon: 'copy' },
-    { label: 'Cut', icon: 'cut' }, { label: 'Paste', icon: 'paste' }, { label: 'Delete', icon: 'remove', run: 'delete', needs: 1 },
-    { label: 'Settle', icon: 'settle', run: 'settle', needs: 1 },
-    { label: 'Mirror', icon: 'mirror', act: button => toggle('mirror', button), needs: 1 }, { label: 'Measure', icon: 'measure' }],
-  Edit: [{ label: 'Simplify', icon: 'simplify' }, { label: 'Split', icon: 'split' }, { label: 'Smooth', icon: 'smooth' },
-    { label: 'Emboss', icon: 'emboss' }, { label: 'Extrude down', icon: 'extrude' },
-    { label: 'Merge', icon: 'merge', run: 'union', needs: 2 }, { label: 'Intersect', icon: 'intersect', run: 'intersect', needs: 2 },
-    { label: 'Subtract', icon: 'subtract', run: 'subtract', needs: 2 }, { label: 'Hollow', icon: 'hollow' }],
-  Paint: [{ label: 'Texture', icon: 'texture', run: 'texture', needs: 1, only: true }],
-  View: [{ label: 'Center view', icon: 'centre', act: () => view.centre() },
-    { label: 'Shadows', icon: 'shadows', look: 'shadows' }, { label: 'Wireframe', icon: 'wireframe', look: 'wireframe' },
-    { label: 'Grid', icon: 'grid', look: 'grid' }, { label: 'X-ray', icon: 'xray', look: 'xray' }]
+  Insert: [{ label: 'Add', icon: 'Plus', act: () => $('file').click() }, tool('Custom', 'Custom', 'custom', 0),
+    ...['Cube', 'Cylinder', 'Pyramid', 'Cone', 'Sphere', 'Hexagon', 'Wedge', 'Torus', 'Tetrahedron'].map(shape),
+    tool('Text', 'Text3D', 'text', 0), { label: 'Library', icon: 'Library', act: () => library.show() }],
+  Object: [tool('Duplicate', 'Duplicate', 'duplicate'), tool('Copy', 'Copy', 'copy'), tool('Cut', 'Cut', 'cut'),
+    tool('Paste', 'Paste', 'paste', 0), tool('Delete', 'Delete', 'delete'), tool('Settle', 'DropToPlate', 'settle'),
+    { label: 'Mirror', icon: 'Mirror', act: button => toggle('mirror', button), needs: 1 }, tool('Measure', 'Measure', 'measure', 0),
+    tool('Edit part', 'Library', 'editpart', 1, { tip: 'The settings of a part made from the Library', when: o => o.made })],
+  Edit: [tool('Simplify', 'Simplify', 'simplify'), tool('Split', 'Split', 'split'), tool('Smooth', 'Smooth', 'smooth'),
+    tool('Emboss', 'Text', 'emboss', 1, one), tool('Extrude down', 'ExtrudeDown', 'extrude'),
+    tool('Merge', 'Merge', 'boolean', 2, { arg: 'Union' }), tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
+    tool('Subtract', 'Subtract', 'subtract', 2), tool('Hollow', 'Hollow', 'hollow')],
+  Tools: [tool('Hole', 'Hole', 'hole', 0), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
+    tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Trim', 'Trim', 'trim', 1, one),
+    tool('Fill up', 'FillUp', 'fillup', 1, one), tool('Repeat', 'Repeat', 'repeat'), tool('Convex hull', 'Hull', 'hull'), tool('Voronoi', 'Voronoi', 'voronoi'),
+    tool('Mold', 'Mould', 'mould', 1, one), tool('Kit sprue', 'KitSprue', 'sprue'), tool('Corner tabs', 'CornerTabs', 'cornertabs'),
+    tool('Rebuild', 'Rebuild', 'rebuild', 0), tool('Repair', 'Repair', 'repair', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
+  Align: [tool('Place on face', 'LayOnFace', 'lay', 1, one), tool('Best face down', 'BestFace', 'bestface', 1, one), tool('Drop down', 'DropDown', 'dropdown'),
+    { label: 'Line up', icon: 'AlignMin', act: button => toggle('lineup', button), needs: 1 },
+    tool('Align to', 'AlignCentre', 'alignto', 2, one), tool('Align to face', 'AlignToFace', 'alignface'),
+    tool('Center face to face', 'CentreFaceToFace', 'centreface'), tool('Fit', 'FitBed', 'fitbed'), tool('Distribute', 'ArrangeBed', 'distribute', 2),
+    tool('Set pivot', 'Pivot', 'pivot', 1, one), tool('Pivot to center', 'PivotCentre', 'pivotcentre', 1, one)],
+  Paint: [{ label: 'Color', icon: 'Colour', act: () => pickColour(), needs: 1 }, tool('Texture', 'Texture', 'texture', 1, one), tool('Cladding', 'Masonry', 'cladding', 1, one)],
+  View: [{ label: 'Center view', icon: 'ZoomFit', act: () => view.centre() },
+    ...[['Top', 'ViewTop'], ['Front', 'ViewFront'], ['Right', 'ViewRight'], ['Isometric', 'ViewIso']].map(([label, i]) => ({ label, icon: i, act: () => view.lookFrom(label) })),
+    { label: 'Shadows', icon: 'Shadow', look: 'shadows' },
+    { label: 'Filament', icon: 'Colour', act: () => send('view', { filaments: !state.filaments }), on: () => state?.filaments },
+    { label: 'Reflections', icon: 'Reflection', look: 'reflections' }, { label: 'Wireframe', icon: 'Wireframe', look: 'wireframe' },
+    { label: 'Grid', icon: 'Grid', look: 'grid' }, { label: 'X-ray', icon: 'Xray', look: 'xray' }],
+  Help: [{ label: 'Get started', icon: 'Help', act: button => toggle('keys', button) },
+    { label: 'User guide', icon: 'Guide', act: () => window.open('https://3dfastcraft.com/#guides', '_blank', 'noopener') }]
 };
+const always = ['View', 'Help'];
 
-let socket, session, me = null, state = null, tab = 'Insert', mode = 'move', count = 0, tries = 0;
+let socket, session, leaving = false, me = null, state = null, tab = 'Insert', mode = 'move', count = 0, tries = 0;
 const held = new Map(); // object id -> the request that placed it here, until the server has dealt with it
 
 // --- The server ------------------------------------------------------------------------
@@ -122,37 +69,10 @@ function stopped(text) {
 
 async function start() {
   session = new URLSearchParams(location.search).get('s');
-  // The key is in a cookie by now, and the address bar is no place to leave it.
+  // What the app signed this browser in with is used up, and no use in the address bar.
   history.replaceState(null, '', session ? `/?s=${session}` : '/');
   if (session) connect();
-  else await showProjects();
-}
-
-/** Opens a project by its name, or a new one, and goes to it. */
-async function openProject(name) {
-  const answer = await fetch('/api/session' + (name ? `?project=${encodeURIComponent(name)}` : ''), { method: 'POST' });
-  if (!answer.ok) return await answer.text() || 'The server did not open it.';
-  location.href = `/?s=${(await answer.json()).id}`;
-  return '';
-}
-
-async function showProjects() {
-  const answer = await fetch('/api/projects');
-  if (!answer.ok) { stopped(await answer.text()); return; }
-  const kept = await answer.json();
-
-  $('back').hidden = !state;
-  $('kept').replaceChildren(...kept.map(p => {
-    const picture = element('img', { src: `/api/picture/${encodeURIComponent(p.name)}?${Date.parse(p.saved)}`, alt: '', loading: 'lazy' });
-    picture.onerror = () => { picture.style.visibility = 'hidden'; };
-    const when = new Date(p.saved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    return element('li', {}, element('button', {
-      type: 'button',
-      onclick: async () => { const why = await openProject(p.name); if (why) { $('projects').hidden = true; stopped(why); } }
-    }, picture, element('b', { textContent: p.name }), element('small', { textContent: p.open ? 'Open now' : when })));
-  }));
-  $('projects').hidden = false;
-  $('new-project').focus();
+  else await projects.show(false);
 }
 
 function connect() {
@@ -161,6 +81,7 @@ function connect() {
   socket.onopen = () => { opened = true; tries = 0; $('gone').hidden = true; held.clear(); };
   socket.onmessage = e => hear(JSON.parse(e.data));
   socket.onclose = e => {
+    if (leaving) return;
     if (e.reason) { stopped(e.reason); return; }
     stopped('Connection lost. Trying again…');
     setTimeout(again, opened ? 500 : Math.min(8000, 1000 * ++tries));
@@ -175,16 +96,24 @@ async function again() {
   let answer;
   try { answer = await fetch(`/api/scene/${session}`); } catch { connect(); return; }
   if (answer.ok) { connect(); return; }
+  // Started again with another password: the page that asks for it comes at this same address.
+  if (answer.status === 401) { location.reload(); return; }
   if (answer.status !== 404) { stopped(await answer.text()); return; }
   const name = sessionStorage.getItem('project');
-  if (!name || await openProject(name)) location.href = '/';
+  if (!name || await projects.start({ project: name })) location.href = '/';
 }
+
+// A page gone back from is kept by the browser as it was, connection and all, and the scene went on
+// counting somebody who had left.
+addEventListener('pagehide', () => { leaving = true; socket?.close(); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 function hear(message) {
   if (message.t === 'hello') {
     me = message.me;
     showSwatches(message.swatches);
     showLinks(message.links);
+    library.parts = message.library ?? [];
     const name = localStorage.getItem('name');
     if (name) send('name', { name });
   } else if (message.t === 'state') {
@@ -209,15 +138,42 @@ function tell(text) {
 // --- Showing what it says --------------------------------------------------------------------
 
 const view = new View($('canvas'), fetchMesh);
+const form = new ToolForm($('tool'), $('panel'), { run, set: (id, value) => send('field', { id, value }) });
+const projects = new Projects({ open: id => { location.href = `/?s=${id}`; }, fail: stopped, here: () => ({ session, client: me, project: state?.project }) });
+const library = new Library(id => run('library', id));
 const picked = () => state.objects.filter(o => state.picks.includes(o.id));
 /** Free to start something: nothing running, and no tool open here or at anybody else's. */
 const free = () => state && !state.busy && !state.tool && !state.held;
+/** Free to take hold of what is selected: nothing in hand, or a panel open that lets go of what it shows. */
+const loose = () => free() || !!state?.movable && !state.busy;
+
+/** Several shapes arriving together are shown together. */
+let showing = false;
+function showSoon() {
+  if (showing) return;
+  showing = true;
+  requestAnimationFrame(() => { showing = false; show(); });
+}
+
+/**
+ * Selects here at once, and tells the server, which has the last word: it knows what is grouped with
+ * what. Waiting for it made every click on a heavy scene look as if it had been missed.
+ */
+function pick(id, add) {
+  if (!send('pick', { id, add })) return;
+  if (!free()) return;
+  const others = add ? state.picks.filter(p => p !== id) : [];
+  state.picks = id === null || add && state.picks.includes(id) ? others : [...others, id];
+  showSoon();
+}
 
 let lastNotice = '';
 function show() {
-  view.show(state.objects, state.picks, state.people.filter(p => p.id !== me), held);
+  view.show(state.objects, state.picks, state.people.filter(p => p.id !== me), held, state.light, state.only);
   view.showPreview(state.preview);
-  gizmo.set(mode, state.picks, free());
+  if (state.movable === 'turn' && mode === 'scale') mode = 'move';
+  if (!gizmo.sliding) view.showPlane(state.plane, state.picks, state.keep);
+  gizmo.set(mode, state.picks, loose(), state.plane, state.tapes);
 
   $('undo').disabled = !free() || !state.undo;
   $('redo').disabled = !free() || !state.redo;
@@ -225,7 +181,8 @@ function show() {
   $('redo').title = state.redo ? `Redo ${state.redo} (Ctrl+Y)` : 'Nothing to redo';
 
   showRibbon();
-  showTool();
+  form.show(state.tool, !!state.busy);
+  $('lists').hidden = !!state.tool?.wide;
   showObjects();
   showProperties();
   showPeople();
@@ -233,9 +190,9 @@ function show() {
   $('project').hidden = !state.project;
   if (state.project) {
     sessionStorage.setItem('project', state.project);
-    if ($('project-name') !== document.activeElement) $('project-name').value = state.project;
+    if ($('project-name') !== document.activeElement) $('project-name').value = titleOf(state.project);
     $('project').lastElementChild.textContent = state.saved ? (state.objects.length ? 'Saved' : '') : 'Saving…';
-    document.title = `${state.project} - 3DFastCraft`;
+    document.title = `${titleOf(state.project)} - 3DFastCraft`;
   }
   $('menu-save').disabled = !state.project;
   $('menu-save').title = state.project ? 'It is also saved by itself, a few seconds after a change' : 'This is the scene in the app’s window: save it there';
@@ -278,51 +235,19 @@ function showRibbon() {
     const item = TABS[tab][i];
     const here = item.run || item.act || item.look;
     const chosen = state ? state.picks.length : 0;
-    button.disabled = !here || (tab !== 'View' && !free())
-      || (item.needs ?? 0) > chosen || (item.only && chosen !== item.needs);
-    button.title = here ? item.label : `${item.label} is in the app, and not in the web preview yet`;
+    button.disabled = !here || (!always.includes(tab) && !free())
+      || (item.needs ?? 0) > chosen || (item.only && chosen !== item.needs) || (item.when && !picked().some(item.when));
+    button.title = item.tip ?? item.label;
     if (item.look) button.setAttribute('aria-pressed', view.look[item.look]);
+    if (item.on) button.setAttribute('aria-pressed', !!item.on());
   });
-  ribbon.hidden = !!state?.tool;
+  ribbon.hidden = !!state?.tool && !state.tool.wide;
 }
 
-// Drawn from the server's description alone: nothing here knows what a texture is.
-let toolShape = '';
-function showTool() {
-  const form = $('tool'), tool = state.tool;
-  form.hidden = !tool;
-  if (!tool) { toolShape = ''; return; }
-
-  const wanted = tool.id + tool.fields.map(f => f.id).join();
-  if (wanted !== toolShape) {
-    toolShape = wanted;
-    form.replaceChildren(
-      element('button', { type: 'button', textContent: 'Cancel', onclick: () => run('cancel') }),
-      element('button', { type: 'submit', textContent: tool.apply }),
-      ...tool.fields.map(field => {
-        let input;
-        if (field.kind === 'choice') {
-          input = element('select', {}, ...field.choices.map(c => element('option', { value: c.id, textContent: c.label })));
-        } else if (field.kind === 'check') input = element('input', { type: 'checkbox' });
-        else input = element('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off' });
-        input.name = field.id;
-        input.onchange = () => send('field', {
-          id: field.id, value: field.kind === 'check' ? String(input.checked) : input.value.trim().replace(',', '.')
-        });
-        const unit = { length: 'mm', angle: 'deg' }[field.kind];
-        return element('label', {}, ...(field.kind === 'check' ? [input, field.label] : [field.label, input]),
-          ...(unit ? [element('small', { textContent: unit })] : []));
-      }),
-      element('p'));
-  }
-  for (const field of tool.fields) {
-    const input = form.elements[field.id];
-    if (field.kind === 'check') input.checked = field.value;
-    else if (input !== document.activeElement || field.kind === 'choice') input.value = field.kind === 'choice' ? field.value : tidy(field.value);
-    input.disabled = !!state.busy;
-  }
-  form.querySelector('[type=submit]').disabled = !tool.ready || !!state.busy;
-  form.lastElementChild.textContent = tool.summary;
+function eyeIcon() {
+  const eye = icon('Cube');
+  eye.firstChild.setAttribute('d', 'M2,12 C6,5 18,5 22,12 C18,19 6,19 2,12 Z M12,9 A3,3 0 1 1 11.9,9 Z');
+  return eye;
 }
 
 function showObjects() {
@@ -330,8 +255,8 @@ function showObjects() {
   $('objects').replaceChildren(...state.objects.map(o => {
     const dot = element('span', { className: 'dot' });
     dot.style.background = o.colour;
-    const eye = element('button', { type: 'button', title: o.hidden ? 'Show' : 'Hide' }, icon('eye'));
-    const lock = element('button', { type: 'button', title: o.locked ? 'Unlock' : 'Lock' }, icon('lock'));
+    const eye = element('button', { type: 'button', title: o.hidden ? 'Show' : 'Hide' }, eyeIcon());
+    const lock = element('button', { type: 'button', title: o.locked ? 'Unlock' : 'Lock' }, icon('LockMove'));
     eye.setAttribute('aria-pressed', o.hidden);
     lock.setAttribute('aria-pressed', o.locked);
     eye.onclick = e => { e.stopPropagation(); send('object', { id: o.id, hidden: !o.hidden }); };
@@ -343,7 +268,7 @@ function showObjects() {
         return who;
       }), eye, lock);
     row.setAttribute('aria-selected', state.picks.includes(o.id));
-    row.onclick = e => send('pick', { id: o.id, add: e.ctrlKey || e.metaKey });
+    row.onclick = e => pick(o.id, e.ctrlKey || e.metaKey);
     return row;
   }));
   for (const b of $('selecting').children) b.disabled = !free() || state.picks.length < (+b.dataset.needs || 0);
@@ -371,7 +296,7 @@ const valuesOf = (o, kind) => kind === 'scale' ? sizeOf(o) : o[NUMBERS[kind][1]]
 
 function type(kind, axis, input) {
   const [o] = picked(), n = parseFloat(input.value.replace(',', '.'));
-  if (!free() || !o || o.locked || !Number.isFinite(n) || (kind === 'scale' && n <= 0)) { showProperties(); return; }
+  if (!loose() || !o || o.locked || !Number.isFinite(n) || (kind === 'scale' && n <= 0)) { showProperties(); return; }
 
   const now = { id: o.id, p: [...o.p], r: [...o.r], s: [...o.s] };
   if (kind === 'scale') now.s[axis] *= n / (sizeOf(o)[axis] || 1);
@@ -382,7 +307,7 @@ function type(kind, axis, input) {
 
 function showProperties() {
   const chosen = picked();
-  $('properties').hidden = $('manip').hidden = !chosen.length || !!state.tool;
+  $('properties').hidden = $('manip').hidden = !chosen.length || !!state.tool && !state.movable;
   if (!chosen.length) return;
 
   const one = chosen.length === 1 ? chosen[0] : null;
@@ -390,10 +315,13 @@ function showProperties() {
   if (name !== document.activeElement) name.value = one ? one.name : `${chosen.length} objects`;
   name.disabled = !one || !free();
   for (const { input, kind, axis } of boxes) {
-    input.disabled = !one || one.locked || !free();
+    input.disabled = !one || one.locked || !loose() || kind === 'scale' && state.movable === 'turn';
     if (input !== document.activeElement) input.value = one ? tidy(valuesOf(one, kind)[axis]) : '';
   }
-  for (const b of $('manip').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  for (const b of $('manip').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    b.disabled = b.dataset.mode === 'scale' && state.movable === 'turn';
+  }
   for (const g of $('manip').querySelectorAll('[data-for]')) g.hidden = g.dataset.for !== mode;
   for (const b of $('swatches').children) b.disabled = !free();
 }
@@ -443,14 +371,20 @@ const gizmo = new Gizmo(view, $('overlay'), {
   ends: (label, objects) => {
     const n = send('move', { label, items: objects.map(placing) });
     for (const o of objects) held.set(o.state.id, n);
-  }
+  },
+  slides: (offset, done) => {
+    if (!done && performance.now() - lastDrag < 60) return;
+    lastDrag = performance.now();
+    send('field', { id: 'offset', value: String(offset) });
+  },
+  turns: (axis, degrees) => send('field', { id: 'turn', value: `${axis.toUpperCase()} ${degrees}` })
 });
 view.changed = () => gizmo.redraw();
 
 // Sizes are only known once the shapes are here. The first lot of them is what there is to look at.
 let looked = false;
 view.arrived = () => {
-  show();
+  showSoon();
   if (looked || state.objects.some(o => !view.objects.get(o.id)?.shape)) return;
   looked = true;
   if (state.objects.length > 1) view.centre();
@@ -466,13 +400,13 @@ canvas.addEventListener('pointerdown', e => {
   const hit = view.under(e.offsetX, e.offsetY);
   press = { x: e.offsetX, y: e.offsetY, hit, add: e.ctrlKey || e.metaKey, moved: false };
   const o = hit && state.objects.find(s => s.id === hit.id);
-  press.body = !!o && !o.locked && free() && !press.add;
+  press.body = !!o && !o.locked && !press.add && (free() || loose() && state.picks.includes(o.id) && !state.tool.picks);
   if (!press.body) return;
 
   view.controls.enabled = false;
   canvas.setPointerCapture(e.pointerId);
-  if (!state.picks.includes(hit.id)) send('pick', { id: hit.id });
   press.many = state.picks.includes(hit.id) && state.picks.length > 1;
+  if (!state.picks.includes(hit.id)) pick(hit.id, false);
 }, true);
 
 canvas.addEventListener('pointermove', e => {
@@ -503,12 +437,15 @@ const release = e => {
   if (was.start) { gizmo.ends('Move', was.start.map(s => s.o)); return; }
   if (was.moved) return;
 
-  if (state.tool?.picksFace) {
-    if (was.hit) send('face', { id: was.hit.id, point: was.hit.point.toArray(), normal: was.hit.normal.toArray() });
+  if (state.tool) {
+    // With a panel open the server knows whether a click means anything to it.
+    if (!was.hit || !state.tool.picks && state.tool.id !== 'panel') return;
+    const at = state.tool.picks === 'point' && !was.add ? view.snap(was.hit, was.x, was.y) : was.hit.point;
+    send('face', { id: was.hit.id, point: at.toArray(), normal: was.hit.normal.toArray() });
   } else if (!was.hit) {
-    if (!was.add && state.picks.length) send('pick', { id: null });
+    if (!was.add && state.picks.length) pick(null, false);
   } else if (!was.body || was.many) {
-    send('pick', { id: was.hit.id, add: was.add });
+    pick(was.hit.id, was.add);
   }
 };
 canvas.addEventListener('pointerup', release, true);
@@ -523,7 +460,7 @@ function toggle(id, button) {
   if (!opening) return;
   pop.hidden = false;
   button.setAttribute('aria-expanded', 'true');
-  if (id === 'mirror') {
+  if (['mirror', 'lineup', 'keys'].includes(id)) {
     const at = button.getBoundingClientRect();
     pop.style.left = `${at.left}px`;
     pop.style.top = `${at.bottom + 4}px`;
@@ -537,9 +474,12 @@ document.addEventListener('pointerdown', e => {
   if (!e.target.closest('.pop, [aria-expanded="true"]')) closePops();
 }, true);
 
-async function begin() {
-  const why = await openProject(null);
-  if (why) { $('projects').hidden = true; stopped(why); }
+const begin = () => projects.start({ folder: projects.folder });
+
+/** The browser's own color chooser, which closes over a click anywhere and says only what was settled on. */
+function pickColour() {
+  $('colour').value = picked()[0].colour;
+  $('colour').click();
 }
 
 const menuRow = (name, text, act) => element('button', { type: 'button', disabled: !act, title: act ? '' : `${text} is in the app, and not in the web preview yet`,
@@ -560,27 +500,29 @@ async function add(files) {
   }
 }
 
-$('menu-button').append(icon('menu'));
+$('menu-button').append(icon('Menu'));
 $('menu-button').onclick = () => toggle('menu', $('menu-button'));
 $('menu').append(
-  menuRow('fresh', 'New project', begin), menuRow('open', 'Projects', showProjects),
-  Object.assign(menuRow('save', 'Save', () => send('save')), { id: 'menu-save' }), element('hr'),
-  menuRow('plus', 'Add a file', () => $('file').click()),
-  menuRow('out', 'Download STL', () => download('stl')), menuRow('out', 'Download 3MF', () => download('3mf')));
+  menuRow('New', 'New project', begin), menuRow('Open', 'Projects', () => { if (state?.project) projects.folder = folderOf(state.project); projects.show(true); }),
+  Object.assign(menuRow('Save', 'Save', () => send('save')), { id: 'menu-save' }), element('hr'),
+  menuRow('Plus', 'Add a file', () => $('file').click()),
+  menuRow('Export', 'Download STL', () => download('stl')), menuRow('Export', 'Download 3MF', () => download('3mf')));
 $('mirror').append(...['X', 'Y', 'Z'].map(axis => element('button', { type: 'button', textContent: `Mirror ${axis}`, onclick: () => { closePops(); run('mirror', axis); } })));
+$('lineup').append(...[['X', 'Left', 'Right'], ['Y', 'Front', 'Back'], ['Z', 'Bottom', 'Top']].map(([axis, low, high]) => element('div', { className: 'line' },
+  element('b', { textContent: axis }), ...[[low, 'Minimum'], ['Center', 'Centre'], [high, 'Maximum'], ['Spread', 'Distribute']].map(([label, how]) =>
+    element('button', { type: 'button', className: 'plain', textContent: label, onclick: () => { closePops(); run('align', `${axis}:${how}`); } })))),
+  element('p', { textContent: 'Everything lines up with what was selected last. One object on its own lines up on the bed. Spread takes three or more.' }));
+$('colour').onchange = () => run('colour', $('colour').value);
 $('invite-button').setAttribute('aria-expanded', 'false');
 $('invite-button').onclick = () => toggle('invite', $('invite-button'));
 $('new-scene').onclick = begin;
-$('new-project').onclick = begin;
-$('back').onclick = () => { $('projects').hidden = true; };
 $('project-name').onchange = () => send('project', { name: $('project-name').value });
 $('project-name').onkeydown = e => { if (e.key === 'Enter') $('project-name').blur(); };
-$('undo').append(icon('undo'));
+$('undo').append(icon('Undo'));
 $('undo').onclick = () => run('undo');
-$('redo').append(icon('redo'));
+$('redo').append(icon('Redo'));
 $('redo').onclick = () => run('redo');
 $('busy').lastElementChild.onclick = () => run('abort');
-$('tool').onsubmit = e => { e.preventDefault(); document.activeElement?.blur(); run('apply'); };
 $('my-name').onchange = () => { localStorage.setItem('name', $('my-name').value); send('name', { name: $('my-name').value }); };
 $('name').onchange = () => { const [o] = picked(); if (o) send('object', { id: o.id, name: $('name').value }); };
 $('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
@@ -592,8 +534,8 @@ $('tabs').append(...Object.keys(TABS).map(name => {
   return b;
 }));
 
-$('selecting').append(...[['Group', 'group', 'group', 2], ['Ungroup', 'ungroup', 'ungroup', 1], ['Select all', 'all', 'selectall', 0],
-  ['Deselect', 'none', 'deselect', 1], ['Invert', 'invert', 'invert', 0]].map(([label, name, cmd, needs]) => {
+$('selecting').append(...[['Group', 'Group', 'group', 2], ['Ungroup', 'Ungroup', 'ungroup', 1], ['Select all', 'SelectAll', 'selectall', 0],
+  ['Deselect', 'DeselectAll', 'deselect', 1], ['Invert', 'InvertSelection', 'invert', 0]].map(([label, name, cmd, needs]) => {
   const b = element('button', { type: 'button', onclick: () => run(cmd) }, icon(name), label);
   b.dataset.needs = needs;
   return b;
@@ -603,7 +545,7 @@ $('numbers').append(...Object.keys(NUMBERS).flatMap(kind => [element('h2', { tex
   element('div', { className: 'row' }, ...[0, 1, 2].flatMap(axis => ['XYZ'[axis], numberBox(kind, axis, '')]))]));
 
 $('manip').append(...[['move', 'Move'], ['rotate', 'Rotate'], ['scale', 'Resize']].map(([name, title]) => {
-  const b = element('button', { type: 'button', title, onclick: () => { mode = name; show(); } }, icon(name));
+  const b = element('button', { type: 'button', title, onclick: () => { mode = name; show(); } }, icon({ move: 'Move', rotate: 'Rotate', scale: 'Scale' }[name]));
   b.dataset.mode = name;
   return b;
 }), ...Object.keys(NUMBERS).flatMap(kind => [0, 1, 2].map(axis => {
@@ -619,10 +561,11 @@ $('manip').append(...[['move', 'Move'], ['rotate', 'Rotate'], ['scale', 'Resize'
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (document.querySelector('.pop:not([hidden])')) closePops();
+    else if (library.isOpen) library.close();
     else if (state?.tool && !state.busy) run('cancel');
     return;
   }
-  if (e.target.closest('input, select')) return;
+  if (e.target.closest('input, select') || library.isOpen || !$('projects').hidden) return;
   const key = e.key.toLowerCase();
   if (key === 'delete') run('delete');
   else if (!(e.ctrlKey || e.metaKey)) return;
@@ -630,6 +573,9 @@ document.addEventListener('keydown', e => {
   else if (key === 'y') run('redo');
   else if (key === 'a') run('selectall');
   else if (key === 'd') run('duplicate');
+  else if (key === 'c') run('copy');
+  else if (key === 'x') run('cut');
+  else if (key === 'v') run('paste');
   else if (key === 's') send('save');
   else return;
   e.preventDefault();

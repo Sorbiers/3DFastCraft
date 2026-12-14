@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3DFastCraft</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<form id="login">
+  <img src="/icon.svg" alt="" width="44" height="44">
+  <h1>3DFastCraft</h1>
+  <label class="stack">Your name <input id="login-name" maxlength="24" autocomplete="nickname"></label>
+  <label class="stack">Password <input id="login-password" type="password" autocomplete="current-password" required autofocus></label>
+  <p id="login-say" role="alert" hidden></p>
+  <button type="submit">Sign in</button>
+  <p class="hint">Whoever runs 3DFastCraft finds the password in it, under File &gt; Web link.</p>
+</form>
+
+<script type="module" src="/login.js"></script>
+</body>
+</html>

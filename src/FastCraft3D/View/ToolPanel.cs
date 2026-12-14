@@ -102,11 +102,16 @@ public class ToolPanel : UserControl
         }
     }
 
+    // Per thread: a scene worked on from a browser has a thread of its own, and tools open in it
+    // and in the window at the same time.
+    [ThreadStatic] private static Action<ToolPanel?>? host;
+    [ThreadStatic] private static ToolPanel? open;
+
     /// <summary>Puts a panel in the window, or takes it away when given null. Set by the main window.</summary>
-    public static Action<ToolPanel?>? Host { get; set; }
+    public static Action<ToolPanel?>? Host { get => host; set => host = value; }
 
     /// <summary>The panel being shown, if any.</summary>
-    public static ToolPanel? Open { get; private set; }
+    public static ToolPanel? Open { get => open; private set => open = value; }
 
     /// <summary>The heading the panel is shown under.</summary>
     public string Title { get; set; } = "";

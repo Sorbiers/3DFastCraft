@@ -21,10 +21,13 @@ namespace FastCraft3D.Web;
 public sealed record WebOptions(int Port, string Key, bool OpenBrowser, string? Folder = null,
     bool KeyTooShort = false)
 {
+    /// <summary>What deleting does. The recycle bin, but for the tests, which have no business in anybody's.</summary>
+    public Action<string>? Discard { get; init; }
+
     public const int DefaultPort = 8420;
 
-    /// <summary>The key is all that stands between the network and the scenes, so it cannot be a short one.</summary>
-    public const int ShortestKey = 12;
+    /// <summary>The password is all that stands between the network and the scenes, so it cannot be a short one.</summary>
+    public const int ShortestKey = 8;
 
     /// <summary>
     /// Null unless --web is there: without it nothing listens, and the app is as it always was.
@@ -40,12 +43,16 @@ public sealed record WebOptions(int Port, string Key, bool OpenBrowser, string? 
             .FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..];
 
         int port = int.TryParse(Value("--web-port"), out int asked) && asked is > 0 and < 65536 ? asked : DefaultPort;
-        string? given = Value("--web-key");
+        string? given = Value("--web-password") ?? Value("--web-key");
         bool tooShort = given?.Length < ShortestKey;
-        string key = given is null || tooShort ? Token(16) : given;
+        string key = given is null || tooShort ? Password() : given;
         string? folder = Value("--web-folder") is { Length: > 0 } where ? Path.GetFullPath(where) : null;
         return new WebOptions(port, key, !args.Contains("--web-no-browser", StringComparer.OrdinalIgnoreCase), folder, tooShort);
     }
+
+    /// <summary>One made up, to be read off one screen and typed at another: no letter in it is taken for another.</summary>
+    private static string Password() => string.Join('-', Enumerable.Range(0, 3)
+        .Select(_ => RandomNumberGenerator.GetString("abcdefghjkmnpqrstuvwxyz23456789", 4)));
 
     internal static string Token(int bytes) => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(bytes));
 }
@@ -56,7 +63,9 @@ public sealed record WebOptions(int Port, string Key, bool OpenBrowser, string? 
 /// Kestrel rather than HttpListener, which needs an administrator to listen to anything but this
 /// computer, and which is Windows' own - this has to be the same code on Linux later.
 ///
-/// Everything asks for the key. It comes in the link, and is kept in a cookie from then on.
+/// Everything but the page that asks for the password wants it. Once given, a cookie stands for it.
+/// It was part of the link at first, where it stayed in the browser's history and in every message
+/// the link was sent in.
 /// </summary>
 public sealed class WebServer : IAsyncDisposable
 {
@@ -81,7 +90,7 @@ public sealed class WebServer : IAsyncDisposable
     private WebServer(WebOptions options, MainViewModel window)
     {
         this.options = options;
-        projects = new WebProjects(options.Folder ?? WebProjects.DefaultFolder);
+        projects = new WebProjects(options.Folder ?? WebProjects.DefaultFolder, options.Discard);
 
         // The scene in the app's own window is a session like any other, under a name only those
         // given its link know.
@@ -99,11 +108,21 @@ public sealed class WebServer : IAsyncDisposable
         });
 
         app = builder.Build();
-        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
+        app.UseWebSockets(new WebSocketOptions
+        {
+            KeepAliveInterval = TimeSpan.FromSeconds(15),
+            // A computer that fell asleep or off the network says nothing, and was taken for somebody still at work.
+            KeepAliveTimeout = TimeSpan.FromSeconds(20)
+        });
         app.Use(Guard);
+        app.MapPost("/api/login", (RequestDelegate)SignIn);
+        app.MapGet("/api/scenes", (RequestDelegate)ListScenes);
         app.MapPost("/api/session", (RequestDelegate)Open);
         app.MapGet("/api/projects", (RequestDelegate)ListProjects);
-        app.MapGet("/api/picture/{name}", (RequestDelegate)SendPicture);
+        app.MapPost("/api/folder", (RequestDelegate)MakeFolder);
+        app.MapPost("/api/delete", (RequestDelegate)Delete);
+        app.MapGet("/api/picture/{**name}", (RequestDelegate)SendPicture);
+        app.MapGet("/api/library/{id}", (RequestDelegate)SendLibraryPicture);
         app.MapGet("/api/mesh/{session}/{mesh}", (RequestDelegate)SendMesh);
         app.MapPost("/api/import/{session}", (RequestDelegate)Import);
         app.MapGet("/api/export/{session}/{file}", (RequestDelegate)Export);
@@ -112,7 +131,28 @@ public sealed class WebServer : IAsyncDisposable
         app.MapGet("/{**path}", (RequestDelegate)SendPage);
     }
 
+    /// <summary>The parts of the Library a browser can ask for.</summary>
+    public static IReadOnlyList<string> LibraryIds { get; } = WebSession.Library.Select(g => g.Id).ToList();
+
     private string Cookie => $"fc3d-{options.Port}";
+
+    /// <summary>What the cookie holds: made from the password, so a sign-in outlives a restart with the same one, without being it.</summary>
+    private string Pass => pass ??= Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(options.Key), "3DFastCraft web"u8));
+    private string? pass;
+
+    public string Password => options.Key;
+
+    public string Folder => Path.GetFullPath(options.Folder ?? WebProjects.DefaultFolder);
+
+    /// <summary>For the browser this app opens itself, which has no need to ask: good once, and not for long.</summary>
+    private readonly string ticket = WebOptions.Token(16);
+    private readonly DateTime ticketUntil = DateTime.UtcNow.AddMinutes(5);
+    private int ticketUsed;
+
+    public string OwnLink => WindowLink() + "&t=" + ticket;
+
+    /// <summary>Wrong passwords from an address, and when it may try again.</summary>
+    private readonly ConcurrentDictionary<IPAddress, (int Wrong, DateTime Again)> tries = new();
 
     /// <summary>A link to the scene in the app's window.</summary>
     public string WindowLink(string address = "localhost") => Link(address, windowSession);
@@ -120,9 +160,8 @@ public sealed class WebServer : IAsyncDisposable
     /// <summary>A link to the list of projects, to begin or go on with a scene of one's own.</summary>
     public string ProjectsLink(string address = "localhost") => Link(address);
 
-    // The key can be anything that was typed, and an & or a # in it would end it early.
     private string Link(string address, string? session = null) =>
-        $"http://{address}:{options.Port}/?k={Uri.EscapeDataString(options.Key)}" + (session is null ? "" : $"&s={session}");
+        $"http://{address}:{options.Port}/" + (session is null ? "" : $"?s={session}");
 
     public static async Task<WebServer> Start(WebOptions options, MainViewModel window)
     {
@@ -169,14 +208,6 @@ public sealed class WebServer : IAsyncDisposable
         headers["Content-Security-Policy"] =
             "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'";
 
-        bool brought = Matches(http.Request.Query["k"]);
-        if (!brought && !Matches(http.Request.Cookies[Cookie]))
-        {
-            await Refuse(http, StatusCodes.Status403Forbidden,
-                "This link is missing its key, or the key is from an earlier run. Ask for a new link.");
-            return;
-        }
-
         // Another site's page can reach this address from a browser that has the cookie. SameSite
         // keeps the cookie from going with it; this is for the live connection and older browsers.
         if (http.Request.Headers.Origin is { Count: > 0 } from
@@ -186,18 +217,73 @@ public sealed class WebServer : IAsyncDisposable
             return;
         }
 
-        // Set on the page itself, not on a redirect: a link followed from a message is a visit
-        // from elsewhere, and a Strict cookie is not sent back across the redirect.
-        if (brought)
-            http.Response.Cookies.Append(Cookie, options.Key,
-                new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
+        bool signedIn = Same(http.Request.Cookies[Cookie], Pass);
+        if (!signedIn && DateTime.UtcNow < ticketUntil && Same(http.Request.Query["t"], ticket) && Interlocked.Exchange(ref ticketUsed, 1) == 0)
+        {
+            GivePass(http);
+            signedIn = true;
+        }
+
+        string path = http.Request.Path.Value ?? "/";
+        if (!signedIn && path is not ("/api/login" or "/app.css" or "/icon.svg" or "/login.js"))
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            headers.CacheControl = "no-store";
+            if (path != "/" || !HttpMethods.IsGet(http.Request.Method)) return;
+            http.Response.ContentType = "text/html; charset=utf-8";
+            await http.Response.Body.WriteAsync(Site["login.html"]);
+            return;
+        }
 
         await next(http);
     }
 
-    private bool Matches(string? given) =>
+    private void GivePass(HttpContext http) => http.Response.Cookies.Append(Cookie, Pass,
+        new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = TimeSpan.FromDays(90) });
+
+    private static bool Same(string? given, string wanted) =>
         given is { Length: > 0 }
-        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(options.Key));
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(wanted));
+
+    /// <summary>
+    /// Takes the password. After five wrong ones an address waits half a minute for each more, which
+    /// leaves guessing at a short one no hope.
+    /// </summary>
+    private async Task SignIn(HttpContext http)
+    {
+        var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
+        if (tries.TryGetValue(from, out var before) && before.Again > DateTime.UtcNow)
+        {
+            await Refuse(http, StatusCodes.Status429TooManyRequests,
+                $"Too many wrong passwords. Try again in {Math.Ceiling((before.Again - DateTime.UtcNow).TotalSeconds):0} seconds.");
+            return;
+        }
+
+        var bytes = new byte[1024];
+        int length = await http.Request.Body.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false);
+        if (!Same(Encoding.UTF8.GetString(bytes, 0, length).Trim(), options.Key))
+        {
+            if (tries.Count > 1000) tries.Clear();
+            tries.AddOrUpdate(from, (1, DateTime.MinValue),
+                (_, was) => (was.Wrong + 1, was.Wrong + 1 >= 5 ? DateTime.UtcNow.AddSeconds(30) : DateTime.MinValue));
+            await Refuse(http, StatusCodes.Status403Forbidden, "That is not the password.");
+            return;
+        }
+        tries.TryRemove(from, out _);
+        GivePass(http);
+    }
+
+    /// <summary>The scenes open here, to go back to one without having its address.</summary>
+    private Task ListScenes(HttpContext http)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        return http.Response.WriteAsJsonAsync(sessions.Values
+            .Select(s => (Session: s, s.Now))
+            // One nobody is in and nothing is on is only waiting to be closed.
+            .Where(s => s.Session.OfWindow || s.Now.People.Count > 0 || s.Now.Parts > 0)
+            .OrderByDescending(s => s.Session.OfWindow).ThenBy(s => s.Session.Project, StringComparer.CurrentCultureIgnoreCase)
+            .Select(s => new { id = s.Session.Id, project = s.Session.Project, window = s.Session.OfWindow, parts = s.Now.Parts, people = s.Now.People.Select(p => p.Name) }));
+    }
 
     private async Task Open(HttpContext http)
     {
@@ -205,7 +291,13 @@ public sealed class WebServer : IAsyncDisposable
         try
         {
             // Two scenes on one project would save over each other, so the second to open it joins the first.
-            string? project = http.Request.Query["project"];
+            string? project = http.Request.Query["project"], model = http.Request.Query["model"];
+            string inside = (string?)http.Request.Query["folder"] ?? "";
+            if (model is not null && projects.ModelAt(model) is null || !projects.HasFolder(inside))
+            {
+                await Refuse(http, StatusCodes.Status404NotFound, "That is not there any more.");
+                return;
+            }
             if (project is not null)
             {
                 if (sessions.Values.FirstOrDefault(s => project.Equals(s.Project, StringComparison.OrdinalIgnoreCase)) is { } open)
@@ -227,7 +319,7 @@ public sealed class WebServer : IAsyncDisposable
             }
 
             WebSession session;
-            try { session = await WebSession.New(projects, project); }
+            try { session = await WebSession.New(projects, project, model is null ? inside : WebProjects.FolderOf(model), model); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
             {
                 await Refuse(http, StatusCodes.Status422UnprocessableEntity, "That project could not be opened. " + ex.Message);
@@ -243,7 +335,84 @@ public sealed class WebServer : IAsyncDisposable
     {
         http.Response.Headers.CacheControl = "no-store";
         var open = sessions.Values.Where(s => s.IdleSince is null).Select(s => s.Project).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return http.Response.WriteAsJsonAsync(projects.List().Select(p => new { name = p.Name, saved = p.Saved, open = open.Contains(p.Name) }));
+        string inside = (string?)http.Request.Query["folder"] ?? "";
+        if (!projects.HasFolder(inside)) return Refuse(http, StatusCodes.Status404NotFound, "That folder is not there any more.");
+
+        var here = projects.List(inside);
+        return http.Response.WriteAsJsonAsync(new
+        {
+            folder = inside,
+            folders = here.Folders,
+            projects = here.Projects.Select(p => new { name = p.Name, saved = p.Saved, open = open.Contains(p.Name) }),
+            models = here.Models.Select(m => new { name = m.Name, saved = m.Saved, size = m.Size })
+        });
+    }
+
+    private Task MakeFolder(HttpContext http)
+    {
+        string name = (string?)http.Request.Query["name"] ?? "";
+        try
+        {
+            if (projects.MakeFolder(name)) return Task.CompletedTask;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Refuse(http, StatusCodes.Status422UnprocessableEntity, "The folder could not be made. " + ex.Message);
+        }
+        return Refuse(http, StatusCodes.Status422UnprocessableEntity, "A folder's name is up to 80 letters, without / \\ : * ? \" < > |");
+    }
+
+    /// <summary>
+    /// To the recycle bin. Not while somebody else is working on it: the scene would save itself again
+    /// the moment it changed. Whoever asks may be in it themselves - that is where most deleting is
+    /// done from - and then it is closed under them.
+    /// </summary>
+    private async Task Delete(HttpContext http)
+    {
+        string name = (string?)http.Request.Query["name"] ?? "", kind = (string?)http.Request.Query["kind"] ?? "";
+        bool IsIt(WebSession s) => s.Project is { } p && kind switch
+        {
+            "project" => p.Equals(name, StringComparison.OrdinalIgnoreCase),
+            "folder" => p.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+
+        await opening.WaitAsync();
+        try
+        {
+            var open = sessions.Where(s => IsIt(s.Value)).ToList();
+            string? asking = http.Request.Query["client"];
+            var others = open.SelectMany(s => s.Value.Now.People).Where(p => p.Id != asking).Select(p => p.Name).Distinct().ToList();
+            if (others.Count > 0)
+            {
+                await Refuse(http, StatusCodes.Status409Conflict,
+                    $"{string.Join(", ", others)} {(others.Count == 1 ? "has" : "have")} it open. It can be deleted once that page is closed.");
+                return;
+            }
+            foreach (var (id, session) in open)
+                if (sessions.TryRemove(id, out _)) await session.Close();
+
+            if (!projects.Discard(name, kind)) await Refuse(http, StatusCodes.Status404NotFound, "That is not there any more.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await Refuse(http, StatusCodes.Status422UnprocessableEntity, "It could not be deleted. " + ex.Message);
+        }
+        finally { opening.Release(); }
+    }
+
+    /// <summary>A part of the Library, drawn the first time anybody looks.</summary>
+    private static async Task SendLibraryPicture(HttpContext http)
+    {
+        var part = WebSession.Library.FirstOrDefault(g => g.Id == (string?)http.Request.RouteValues["id"]);
+        if (part is null || await Task.Run(() => Generators.LibraryPictures.Shared.Get(part)) is not { } picture)
+        {
+            await Refuse(http, StatusCodes.Status404NotFound);
+            return;
+        }
+        http.Response.ContentType = "image/png";
+        http.Response.Headers.CacheControl = "private, max-age=86400";
+        await http.Response.Body.WriteAsync(picture);
     }
 
     private async Task SendPicture(HttpContext http)
@@ -355,7 +524,8 @@ public sealed class WebServer : IAsyncDisposable
         }
         finally
         {
-            await session.Leave(client);
+            try { await session.Leave(client); }
+            catch (OperationCanceledException) { /* the scene was closed under it */ }
             client.Finish();
             await ending.CancelAsync();
             try { await sending; }

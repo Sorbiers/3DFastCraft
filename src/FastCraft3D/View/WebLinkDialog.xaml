@@ -32,8 +32,25 @@
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Link to this scene" />
         </DockPanel>
 
+        <TextBlock Text="Password" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
+        <TextBlock Text="Asked for once on each computer. Set one of your own with --web-password." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=PasswordText}" Click="OnCopy"
+                    MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the password" />
+            <TextBox x:Name="PasswordText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center" FontFamily="Consolas"
+                     GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Password" />
+        </DockPanel>
+
+        <TextBlock Text="Where the projects are kept" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Open" Click="OnOpenFolder"
+                    MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Open the folder" />
+            <TextBox x:Name="FolderText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center"
+                     GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Folder of the projects" />
+        </DockPanel>
+
         <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,16,0,0"
-                   Text="The links work on your network while 3DFastCraft is open. Anyone who has one can open and change the web projects and this scene." />
+                   Text="The links work on your network while 3DFastCraft is open. Anyone with the password can open, change and delete the web projects, and work on this scene." />
 
         <Button Content="Close" IsDefault="True" IsCancel="True" MinWidth="80" Padding="10,6"
                 HorizontalAlignment="Right" Margin="0,16,0,0" />
