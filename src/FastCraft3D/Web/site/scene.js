@@ -26,6 +26,8 @@ export class View {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    // For the outline of a part being split, which has to stop at the plane as the part does.
+    this.renderer.localClippingEnabled = true;
     this.sharp = Math.min(window.devicePixelRatio, 2);
     this.renderer.setPixelRatio(this.sharp);
     this.renderer.shadowMap.enabled = true;
@@ -288,7 +290,9 @@ export class View {
    * and the rest faint. With both halves kept, one is tinted.
    */
   cut(plane, ids) {
-    const [lower, upper] = plane ? { Front: [0, 1], Back: [1, 0], Both: [1, 2] }[this.keep] ?? [1, 1] : [1, 1];
+    let [lower, upper] = plane ? { Front: [0, 1], Back: [1, 0], Both: [1, 2] }[this.keep] ?? [1, 1] : [1, 1];
+    // Discarded: Show draws nothing differently, and Hide leaves out what goes without a ghost of it.
+    if (this.offcut === 'Shown' && (!lower || !upper)) [lower, upper] = [1, 1];
     for (const [id, o] of this.objects) {
       const mine = !!plane && ids.includes(id);
       const { uniforms } = o.mesh.material;
@@ -302,7 +306,12 @@ export class View {
         o.mesh.material.needsUpdate = true;
       }
 
-      const gone = mine && (!lower || !upper);
+      // The outline of a selected part would draw the half that goes, whole, through the plane.
+      if (o.edges) {
+        const [x, y, z, w] = plane ?? [0, 0, 1, 0], way = !lower ? 1 : -1;
+        o.edges.material.clippingPlanes = mine && (!lower || !upper) ? [new THREE.Plane(new THREE.Vector3(x, y, z).multiplyScalar(way), -w * way)] : null;
+      }
+      const gone = mine && (!lower || !upper) && this.offcut !== 'Hidden';
       if (gone && !o.ghost) {
         o.ghost = new THREE.Mesh(undefined, partMaterial(this.lamps, { transparent: true, depthWrite: false }));
         o.ghost.material.uniforms.solid.value = 0.22;
@@ -320,8 +329,9 @@ export class View {
   }
 
   /** The plane a split or an extrusion is cut along, as [x, y, z, how far], across what is selected. */
-  showPlane(plane, ids, keep = this.keep) {
+  showPlane(plane, ids, keep = this.keep, offcut = this.offcut) {
     this.keep = keep;
+    this.offcut = offcut;
     this.cut(plane, ids);
     const box = this.bounds(ids);
     this.plane.visible = !!plane && !box.isEmpty();
@@ -423,6 +433,13 @@ export class View {
     this.draw();
   }
 
+  /** Custom's Show the triangles: every edge drawn while it is ticked, whatever this browser has Wireframe at. */
+  setTriangles(on) {
+    if (!!this.triangles === on) return;
+    this.triangles = on;
+    this.setLook({});
+  }
+
   /** The bed, as wide and deep as it is, or with null the endless table of Classic. */
   setPlate(plate) {
     if (String(plate) === String(this.plate)) return;
@@ -456,7 +473,7 @@ export class View {
 
   surface(material) {
     const { wireframe, xray } = this.look;
-    material.wireframe = wireframe;
+    material.wireframe = wireframe || !!this.triangles;
     material.transparent = xray;
     material.depthWrite = !xray;
     material.uniforms.solid.value = xray ? 0.45 : 1;

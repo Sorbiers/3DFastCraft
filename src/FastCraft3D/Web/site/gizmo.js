@@ -36,6 +36,14 @@ export class Gizmo {
   constructor(view, svg, { moves, ends, slides, turns, rules, contact }) {
     Object.assign(this, { view, svg, moves, ends, slides, turns, rules, contact });
     this.tapes = make('g', {}, svg);
+    this.dots = make('g', {}, svg);
+    /** Balls on the parts: a pivot, the middle of a face read. Each `at` is a point, or says where one is now. */
+    this.marks = [];
+    /** Where the pointer is on a part while measuring, and whether the tape runs to it from the last point. */
+    this.hover = null;
+    this.tapeOpen = false;
+    /** As the app's bar under the view has it while splitting: slide the plane, or turn it. */
+    this.planeMode = 'move';
     this.plane = null;
     this.runs = null;
     this.mode = 'move';
@@ -87,6 +95,7 @@ export class Gizmo {
   redraw() {
     this.drawCompass();
     this.drawTapes();
+    this.drawDots();
     // The one being dragged has the pointer, and taking it out of the page would let go of it.
     if (this.drag) { this.drag.redraw(); return; }
 
@@ -115,6 +124,28 @@ export class Gizmo {
       }
       for (const p of seen) if (p) make('circle', { class: 'tape-end', cx: p.x, cy: p.y, r: 4 }, this.tapes);
     }
+    // Where a click would put the next point, and how far that is from the last.
+    const near = this.hover && this.view.project(this.hover);
+    if (!near) return;
+    const last = this.tapeOpen && this.runs?.at(-1)?.at(-1);
+    const from = last && new THREE.Vector3(...last), seenFrom = from && this.view.project(from);
+    if (seenFrom) {
+      make('line', { class: 'tape aim', x1: seenFrom.x, y1: seenFrom.y, x2: near.x, y2: near.y }, this.tapes);
+      const said = make('g', { transform: `translate(${near.x + 12}, ${near.y + 8})` }, this.tapes);
+      const back = make('rect', { class: 'readout-back', rx: 3, height: 22 }, said);
+      const text = make('text', { class: 'readout', x: 8, y: 15 }, said);
+      text.textContent = `${this.hover.distanceTo(from).toFixed(2)} mm`;
+      back.setAttribute('width', text.getComputedTextLength() + 16);
+    }
+    make('circle', { class: 'tape-hover', cx: near.x, cy: near.y, r: 5 }, this.tapes);
+  }
+
+  drawDots() {
+    this.dots.replaceChildren();
+    for (const { at, kind } of this.marks) {
+      const p = this.view.project(typeof at === 'function' ? at() : new THREE.Vector3(...at));
+      if (p) make('circle', { class: `dot ${kind}`, cx: p.x, cy: p.y, r: kind === 'anchor' ? 6 : 7 }, this.dots);
+    }
   }
 
   /** Two arrows along the way a cutting plane faces, to slide it by. */
@@ -124,9 +155,11 @@ export class Gizmo {
     const at = () => view.plane.position.clone();
     if (!view.plane.visible) return;
     const box = view.bounds(this.about);
-    this.drawRings({ centre: at(), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.4) },
-      // Turned about the way it faces, a plane cuts where it did.
-      axis => Math.abs(normal.dot(unit(axis))) < 0.999);
+    if (this.planeMode !== 'move')
+      this.drawRings({ centre: at(), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.4) },
+        // Turned about the way it faces, a plane cuts where it did.
+        axis => Math.abs(normal.dot(unit(axis))) < 0.999);
+    if (this.planeMode === 'turn') return;
 
     const from = view.project(at()), to = view.project(at().add(normal));
     if (!from || !to) return;

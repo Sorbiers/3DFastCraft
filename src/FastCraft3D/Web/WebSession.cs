@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -10,6 +11,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using FastCraft3D.Generators;
 using FastCraft3D.Geometry;
+using FastCraft3D.Geometry.Drawings;
 using FastCraft3D.Io;
 using FastCraft3D.Model;
 using FastCraft3D.Model.Commands;
@@ -200,6 +202,9 @@ internal sealed class WebSession
         model.Scene.Objects.CollectionChanged += (_, _) => { Watch(); Changed(); };
         Watch();
         reading.Tick += (_, _) => ReadPanel();
+        // Neither is a property of the model's: a keyhole moved, a face pointed at.
+        model.WallMountChanged += () => { previewStale = true; Changed(); };
+        model.SurfaceInfoChanged += () => { previewStale = true; Changed(); };
 
         // A dialog closed with nothing done changes nothing else, so without this the browsers
         // would go on waiting for it.
@@ -577,7 +582,8 @@ internal sealed class WebSession
             links,
             window = OfWindow,
             library = Library.Select(g => new { id = g.Id, title = g.Title, category = g.Category, about = g.Summary }),
-            swatches = Palette.Swatches.Select(s => new { name = s.Name, colour = Palette.ToHex(s.Colour) })
+            swatches = Palette.Swatches.Select(s => new { name = s.Name, colour = Palette.ToHex(s.Colour) }),
+            version = MainViewModel.Version
         });
         Changed();
         return true;
@@ -655,6 +661,9 @@ internal sealed class WebSession
                 DropWhatCannotBePicked();
                 break;
             case "face": PickFace(client, m); break;
+            case "hover": Hover(client, m); break;
+            case "versions": Versions(client, m); break;
+            case "scene": SetScene(client, Text(m, "key") ?? "", Text(m, "value") ?? ""); break;
             case "view":
                 // Filaments are a look of the scene's, as the colour it has them in is the project's.
                 model.ShowFilamentColours = m.GetProperty("filaments").GetBoolean();
@@ -1029,6 +1038,10 @@ internal sealed class WebSession
         if (!IsSane(point, 1e5f) || !IsSane(normal, 10f) || normal.Length() < 0.5f) return;
         normal = Vector3.Normalize(normal);
 
+        // Ctrl+click, as in the app's window: a texture carried on round the walls to the next one.
+        bool add = m.TryGetProperty("add", out var adding) && adding.ValueKind == JsonValueKind.True;
+        if (add && model.IsEmbossMode && model.AddEmbossWall(o, point, normal)) return;
+
         if (model.IsMeasureMode) model.TakeMeasurePoint(point);
         else if (model.IsPivotMode) model.TakePivot(o, point);
         else if (model.IsLayMode) model.LayOnFace(o, point, normal);
@@ -1040,6 +1053,259 @@ internal sealed class WebSession
         else if (model.IsEngraveMode && o.IsSelected) model.PickEngraveFace(o, point, normal);
         else if (model.IsAlignFaceMode) model.PickAlignFace(o, point, normal);
         else if (model.IsCentreFaceMode) model.PickCentreFace(o, point, normal);
+    }
+
+    // --- Versions kept in the project's file, as File > Save version and Versions do in the app ---
+
+    /// <summary>The file the versions are kept in: the window's project, or this scene's among the web projects once written.</summary>
+    private string? VersionFile()
+    {
+        if (OfWindow) return model.ProjectPath;
+        if (projects is null || Project is null) return null;
+        string path = projects.PathFor(Project);
+        return File.Exists(path) ? path : null;
+    }
+
+    private void Versions(WebClient client, JsonElement m)
+    {
+        string op = Text(m, "op") ?? "list";
+        if (op != "list")
+        {
+            if (!MayStart(client)) return;
+            if (model.IsToolInHand)
+            {
+                client.Tell(new { t = "notice", text = "Put the tool down first." });
+                return;
+            }
+        }
+
+        string? path = VersionFile();
+        try
+        {
+            switch (op)
+            {
+                case "keep":
+                    if (model.Scene.Objects.Count == 0)
+                    {
+                        client.Tell(new { t = "notice", text = "There is nothing on the plate to keep." });
+                        return;
+                    }
+                    // A version lives in the file, so the scene is saved first if it has none yet or is behind it.
+                    if (OfWindow)
+                    {
+                        if (!model.HasProjectFile) SaveWindow(client, null);
+                    }
+                    else if (path is null || unsavedSince is not null)
+                    {
+                        unsavedSince ??= DateTime.UtcNow;
+                        Save();
+                    }
+                    path = VersionFile();
+                    if (path is null) return;
+
+                    string label = (Text(m, "label") ?? "").Trim();
+                    if (label.Length == 0) label = "Version";
+                    if (label.Length > 80) label = label[..80];
+                    Quietly(() => model.KeepVersionNamed(path, label));
+                    Written();
+                    break;
+                case "restore" when path is not null && Number(m, "index") is int index:
+                    Quietly(() => model.RestoreVersionAt(path, index));
+                    Learn(client);
+                    break;
+                case "forget" when path is not null && Number(m, "index") is int index:
+                    model.ForgetVersionAt(path, index);
+                    Written();
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentOutOfRangeException)
+        {
+            client.Tell(new { t = "notice", text = "The versions could not be read or written: " + ex.Message });
+        }
+
+        TellVersions(client, VersionFile());
+    }
+
+    /// <summary>What this scene wrote itself, so that the next save does not take it for somebody else's.</summary>
+    private void Written()
+    {
+        if (!OfWindow && projects is not null && Project is not null) fileWritten = projects.Written(Project);
+    }
+
+    private static void TellVersions(WebClient client, string? path)
+    {
+        var kept = new List<SceneVersion>();
+        try
+        {
+            if (path is not null) kept = SceneSerializer.ReadVersions(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+
+        client.Tell(new
+        {
+            t = "versions",
+            filed = path is not null,
+            list = kept.Select(v => new
+            {
+                label = v.Label,
+                saved = v.SavedUtc,
+                count = v.ObjectCount,
+                picture = v.Thumbnail is { Length: > 0 } png ? "data:image/png;base64," + Convert.ToBase64String(png) : null
+            })
+        });
+    }
+
+    // --- Blueprint: the app's drawing of the views, as a picture for a browser to show and print ---
+
+    /// <summary>The views last drawn, and of what: drawing them again for every tick of an option took seconds.</summary>
+    private (string Key, Dictionary<DrawingView, ViewLines> Views, List<DrawingRenderer.PartEntry>? Parts)? drawn;
+
+    /// <summary>A page of the drawing as a PNG, how many pages there are, what the app's window says under it, and its title.</summary>
+    public async Task<(byte[] Png, int Pages, string Summary, string Title)?> Blueprint(string? who, WebBlueprint ask)
+    {
+        var job = await On(() =>
+        {
+            var picks = clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
+            var chosen = model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
+            var subjects = chosen.Count > 0 ? chosen : model.Scene.Shown.ToList();
+            if (subjects.Count == 0) return null;
+
+            string key = string.Join(";", subjects.Select(o => $"{NameOf(o.Mesh)} {string.Join(",", Numbers(o.Transform))}"));
+            string title = ask.Title is { Length: > 0 } wanted ? wanted
+                : OfWindow ? model.ProjectName
+                : chosen.Count == 1 ? chosen[0].Name
+                : Project is not null ? WebProjects.TitleOf(Project) : "Untitled";
+            return new
+            {
+                key, title, unit = model.Unit, scale = model.ModelScale,
+                meshes = drawn?.Key == key ? null : subjects.Select(o => o.ToWorldMesh()).ToList(),
+                names = subjects.Select(o => o.Name).ToList(),
+                known = drawn?.Key == key ? drawn : null
+            };
+        });
+        if (job is null) return null;
+
+        // Off the scene's thread: a big plate takes a while, and everybody else in the scene would wait.
+        (string Key, Dictionary<DrawingView, ViewLines> Views, List<DrawingRenderer.PartEntry>? Parts) known = job.known
+            ?? (job.key, await Task.Run(() => Enum.GetValues<DrawingView>().ToDictionary(v => v, v => ViewDrawing.Build(job.meshes!, v))), null);
+        if (ask.Parts && known.Parts is null)
+        {
+            // Drawn before without the list, the parts are not to hand: they are taken again.
+            var meshes = job.meshes ?? await On(() =>
+            {
+                var picks = clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
+                var chosen = model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
+                return (chosen.Count > 0 ? chosen : model.Scene.Shown.ToList()).Select(o => o.ToWorldMesh()).ToList();
+            });
+            var list = meshes;
+            known.Parts = await Task.Run(() => list.Select((mesh, i) =>
+                DrawingWindow.PartEntry(mesh, i < job.names.Count ? job.names[i] : $"Part {i + 1}", job.unit.Label, job.unit.Millimetres, job.scale)).ToList());
+        }
+
+        return await On(() =>
+        {
+            drawn = known;
+            var size = DrawingWindow.Papers[Math.Clamp(ask.Paper, 0, DrawingWindow.Papers.Length - 1)];
+            var paper = ask.Landscape ? new Vector2(size.Long, size.Short) : new Vector2(size.Short, size.Long);
+            var options = new DrawingOptions
+            {
+                Projection = ask.ThirdAngle ? Projection.ThirdAngle : Projection.FirstAngle,
+                HiddenLines = ask.Hidden,
+                Dimensions = ask.Dimensions,
+                AllDimensions = ask.Every,
+                Isometric = ask.Isometric,
+                FillPage = ask.Fill,
+                SmallFigures = ask.HideSmall ? SmallFigures.Hide : SmallFigures.Callout,
+                HideOverlaps = ask.HideOverlaps,
+                Title = job.title,
+                UnitLabel = job.unit.Label,
+                UnitMillimetres = job.unit.Millimetres,
+                ModelScale = job.scale,
+                ScaleFormat = Enum.TryParse<ScaleFormat>(ask.ScaleFormat, out var format) ? format : ScaleFormat.ModelWithReal
+            };
+
+            System.Windows.Media.Visual page;
+            int pages = 1;
+            string summary;
+            if (ask.Parts)
+            {
+                var parts = known.Parts!;
+                int each = DrawingRenderer.PartsPerPage(paper);
+                pages = Math.Max(1, (parts.Count + each - 1) / each);
+                page = DrawingRenderer.RenderParts(parts, Math.Clamp(ask.Page, 0, pages - 1), paper, options, DateTime.Now);
+                summary = $"{parts.Count} object{(parts.Count == 1 ? "" : "s")}, {each} to a page on {size.Name}.";
+            }
+            else
+            {
+                var sheet = DrawingSheet.Layout(known.Views, paper, options);
+                page = DrawingRenderer.Render(sheet, options, DateTime.Now);
+                summary = $"Scale {sheet.ScaleText} on {size.Name} - the largest {(options.FillPage ? "" : "standard ")}scale the views fit at."
+                    + (sheet.Scale < 1f / 20f ? " A part this big is small on the page: a bigger sheet draws it larger." : "");
+            }
+
+            double dpi = Math.Clamp(ask.Dpi, 48, 300);
+            var area = DrawingRenderer.PageSize(paper);
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Round(area.Width * dpi / 96), (int)Math.Round(area.Height * dpi / 96),
+                dpi, dpi, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(page);
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var memory = new MemoryStream();
+            encoder.Save(memory);
+            return ((byte[], int, string, string)?)(memory.ToArray(), pages, summary, job.title);
+        });
+    }
+
+    /// <summary>The face under the pointer, for the tool that lights it before it is clicked.</summary>
+    private void Hover(WebClient client, JsonElement m)
+    {
+        if (toolOwner != client || model.IsBusy || !model.IsSurfaceInfoMode) return;
+        if (!m.TryGetProperty("id", out _) || Find(m) is not { } o)
+        {
+            model.HoverSurfaceInfo(null, Vector3.Zero, Vector3.Zero);
+            return;
+        }
+        Vector3 point = Vector(m, "point"), normal = Vector(m, "normal");
+        if (!IsSane(point, 1e5f) || !IsSane(normal, 10f) || normal.Length() < 0.5f) return;
+        model.HoverSurfaceInfo(o, point, Vector3.Normalize(normal));
+    }
+
+    /// <summary>
+    /// What the app's Scene panel and its scale box set: the printable area and the scale go with the
+    /// project, the light with the scene. How the bed is drawn is each browser's own, and never comes here.
+    /// </summary>
+    private void SetScene(WebClient client, string key, string value)
+    {
+        if (!MayStart(client)) return;
+        switch (key)
+        {
+            case "preset":
+                if (model.LightPresets.FirstOrDefault(p => p.Name == value) is { } preset) model.SelectedLightPreset = preset;
+                return;
+            case "reset": model.ResetLightCommand.Execute(null); return;
+            case "follows": model.LightFollowsView = value == "true"; return;
+            case "scale":
+                model.ModelScaleText = value;
+                Unsaved();
+                return;
+        }
+        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || !double.IsFinite(n)) return;
+        switch (key)
+        {
+            case "width": model.PlateWidth = (float)n; break;
+            case "depth": model.PlateDepth = (float)n; break;
+            case "height": model.PlateHeight = (float)n; break;
+            case "ambient": model.LightAmbient = n; return;
+            case "key": model.LightKey = n; return;
+            case "fill": model.LightFill = n; return;
+            case "shadow": model.LightShadow = n; return;
+            case "shine": model.LightShine = n; return;
+            case "turn": model.LightTurn = n; return;
+            case "up": model.LightHeight = n; return;
+            default: return;
+        }
+        Unsaved();
     }
 
     public Task Import(string? client, string path) => On(() =>
@@ -1108,7 +1374,9 @@ internal sealed class WebSession
     {
         // Follows the pointer while sketching, which is told of by itself.
         if (e.PropertyName == nameof(MainViewModel.SketchReadout)) return;
-        if (e.PropertyName?.Contains("Emboss", StringComparison.Ordinal) == true) previewStale = true;
+        if (e.PropertyName is { } said && (said.Contains("Emboss", StringComparison.Ordinal) || said.Contains("WallMount", StringComparison.Ordinal)
+            || said.Contains("Keyhole", StringComparison.Ordinal) || said.Contains("SurfaceInfo", StringComparison.Ordinal)))
+            previewStale = true;
         Changed();
     }
 
@@ -1165,7 +1433,9 @@ internal sealed class WebSession
             made = o.Recipe is not null,
             assembly = o.Assembly is { } a ? NameOf(a) : null,
             filament = o.Filament,
-            plate = o.Plate
+            plate = o.Plate,
+            // Only one set on purpose: the middle of the box is where everything turns about otherwise.
+            pivot = o.PivotIsOwn ? Numbers(o.WorldCentre) : null
         }).ToList();
         var assemblies = model.Scene.Assemblies.Select(a => new { id = NameOf(a), name = a.Name, open = a.IsExpanded }).ToList();
         foreach (var client in clients) ForgetBrokenAssemblies(client);
@@ -1223,6 +1493,21 @@ internal sealed class WebSession
                 tapes = model.IsMeasureMode
                     ? model.KeptMeasures.Append(model.MeasurePoints).Select(run => run.Select(p => Numbers(p))).ToList()
                     : null,
+                // Whether the next point carries on from the last, so the pointer is followed from it.
+                tapeOpen = model.IsMeasureMode && !model.MeasureFinished && model.MeasurePoints.Count > 0,
+                offcut = model.IsSplitMode ? model.SplitOffcut.ToString() : null,
+                // Custom's Show the triangles, which is the app's wireframe while its panel is open.
+                triangles = toolOwner == client && model.HasOpenPanel && model.ShowWireframe,
+                dots = model.IsSurfaceInfoMode ? model.SurfaceInfoAnchors.Select(Numbers).ToList() : null,
+                scene = new
+                {
+                    height = model.PlateHeight,
+                    presets = model.LightPresets.Select(p => p.Name),
+                    preset = model.SelectedLightPreset?.Name,
+                    scale = model.ModelScale,
+                    scaleText = model.ModelScaleText,
+                    scales = model.ModelScales
+                },
                 filaments = model.ShowFilamentColours,
                 spools
             });
@@ -1230,7 +1515,7 @@ internal sealed class WebSession
 
     private void RefreshPreview()
     {
-        if (!model.IsEmbossMode || !model.HasEmbossFace)
+        if (!(model.IsEmbossMode && model.HasEmbossFace || model.IsWallMountMode || model.IsSurfaceInfoMode))
         {
             preview = null;
             previewStale = false;
@@ -1238,8 +1523,21 @@ internal sealed class WebSession
         }
         if (!previewStale || model.IsBusy) return;
 
-        preview = model.EmbossPreview();
+        preview = model.IsEmbossMode ? model.EmbossPreview()
+            : model.IsWallMountMode ? model.WallMountPreview()
+            : Lit(model.SurfaceInfoFace);
         previewStale = false;
+    }
+
+    /// <summary>A face on its own, a hair in front of the part, to light it as the app does.</summary>
+    private static Mesh? Lit(FacePatch? face)
+    {
+        if (face is null) return null;
+        var positions = new List<Vector3>(face.Triangles.Count * 3);
+        foreach (int first in face.Triangles)
+            for (int corner = 0; corner < 3; corner++)
+                positions.Add(face.Mesh.Positions[face.Mesh.Indices[first + corner]] + face.Normal * 0.05f);
+        return new Mesh(positions, Enumerable.Range(0, positions.Count));
     }
 
     private static float[] Numbers(Vector3 v) => [v.X, v.Y, v.Z];

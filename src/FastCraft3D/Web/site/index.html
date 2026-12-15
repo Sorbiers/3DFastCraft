@@ -35,11 +35,13 @@
       <b></b><span></span><progress max="1"></progress><button type="button">Stop</button>
     </div>
     <div id="manip" hidden></div>
+    <div id="planebar" hidden></div>
     <div id="drop" hidden>Drop STL, OBJ or 3MF files to add them</div>
   </div>
 
   <aside id="side">
     <form id="panel" hidden></form>
+    <form id="scene" hidden></form>
     <div id="lists">
     <div id="selecting"></div>
     <h2 class="with">Objects <button id="list-menu" type="button" aria-label="Show, hide and lock" title="Show, hide and lock many at once" aria-expanded="false"></button></h2>
@@ -50,6 +52,7 @@
       <div id="assembly" hidden></div>
       <h2>Color</h2>
       <div id="swatches"></div>
+      <button id="custom-colour" type="button" class="plain" title="Pick any color">Custom…</button>
       <div id="print">
         <label>Filament <i class="dot"></i><select id="filament"></select></label>
         <button id="spools-button" type="button" class="plain" title="The color and name of each filament, kept with the project" aria-label="Filaments">…</button>
@@ -78,6 +81,22 @@
   <h2>Keys</h2>
   <dl><dt>Ctrl Z, Ctrl Y</dt><dd>Undo, redo</dd><dt>Ctrl C, X, V</dt><dd>Copy, cut, paste</dd><dt>Ctrl D</dt><dd>Duplicate</dd><dt>Ctrl A</dt><dd>Select all</dd>
   <dt>Delete</dt><dd>Delete what is selected</dd><dt>H, L</dt><dd>Hide, lock what is selected</dd><dt>Alt H, Alt L</dt><dd>Show, unlock everything</dd><dt>Escape</dt><dd>Put the tool down</dd></dl>
+</div>
+<form id="keep-version" class="pop" hidden>
+  <h2>Save version</h2>
+  <p>A named snapshot kept inside the project's file, to come back to later.</p>
+  <input id="version-name" maxlength="80" autocomplete="off" placeholder="Version" aria-label="Name of the version">
+  <button class="plain">Keep</button>
+</form>
+<div id="versions" class="pop" hidden><h2>Versions</h2><p></p><ul></ul></div>
+<div id="about" class="pop" hidden>
+  <h2>3DFastCraft</h2>
+  <p id="about-version"></p>
+  <p>A small, offline replacement for the retired Microsoft 3D Builder: drop in shapes, size them exactly, cut and combine them, and export a printable STL. Millimeters, Z-up, everything on one plate.</p>
+  <p>BSD 3-Clause with the Commons Clause - free to use, change and pass on, including in a business; selling the software itself needs a commercial license. Models you make are your own. See LICENSE in the repository.</p>
+  <p>Built on HelixToolkit and SharpDX, each under its own MIT license. The web interface draws with three.js, under the MIT license.</p>
+  <p>Not affiliated with or endorsed by Microsoft. 3D Builder is a trademark of Microsoft Corporation.</p>
+  <p><a href="https://github.com/Sorbiers/3DFastCraft" target="_blank" rel="noopener">github.com/Sorbiers/3DFastCraft</a> - Support the project: <a href="https://ko-fi.com/sorbiers" target="_blank" rel="noopener">ko-fi.com/sorbiers</a></p>
 </div>
 <input id="colour" type="color" tabindex="-1" aria-label="Color">
 <div id="invite" class="pop" hidden>
@@ -112,6 +131,11 @@
     <button id="library-close" type="button" class="plain">Back</button>
     <div id="library-list"></div>
   </div>
+</section>
+
+<section id="blueprint" class="page" aria-label="Blueprint" hidden>
+  <form id="blueprint-options"></form>
+  <div id="blueprint-sheet"><img id="blueprint-page" alt="The drawing"><p id="blueprint-working">Drawing the views...</p></div>
 </section>
 
 <div id="gone" hidden><p></p></div>

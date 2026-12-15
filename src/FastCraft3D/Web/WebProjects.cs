@@ -149,6 +149,9 @@ internal sealed class WebProjects(string folder, Action<string>? discard = null)
     }
 
     /// <summary>The file for a new project of this name, in the first folder.</summary>
+    /// <summary>Where a project is kept, whether or not it has been written yet.</summary>
+    public string PathFor(string name) => PathOf(name);
+
     public string FileFor(string title)
     {
         Directory.CreateDirectory(folder);

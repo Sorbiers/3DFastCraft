@@ -18,9 +18,10 @@ namespace FastCraft3D.View;
 /// </summary>
 public partial class DrawingWindow : Window
 {
-    private readonly record struct Paper(string Name, float Long, float Short, PageMediaSizeName Media);
+    internal readonly record struct Paper(string Name, float Long, float Short, PageMediaSizeName Media);
 
-    private static readonly Paper[] Papers =
+    // Shared with the web interface, which draws the same sheets for a browser.
+    internal static readonly Paper[] Papers =
     [
         new("A4", 297f, 210f, PageMediaSizeName.ISOA4),
         new("A3", 420f, 297f, PageMediaSizeName.ISOA3),
@@ -127,21 +128,24 @@ public partial class DrawingWindow : Window
         if (parts is not null) return parts;
 
         WorkingText.Visibility = Visibility.Visible;
-        parts = await Task.Run(() => meshes.Select((mesh, i) =>
-        {
-            var bounds = mesh.ComputeBounds();
-            string Size(float mm) => (mm / MathF.Max(unitMillimetres, 1e-6f)).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
-            var details = new List<string>
-            {
-                $"{Size(bounds.Size.X)} x {Size(bounds.Size.Y)} x {Size(bounds.Size.Z)} {unitLabel}",
-                $"{Math.Abs(mesh.ComputeSignedVolume()) / 1000.0:0.##} cm3, {mesh.TriangleCount:N0} triangles"
-            };
-            if (modelScale > 1.001f)
-                details.Add($"Stands for {bounds.Size.X * modelScale / 1000f:0.##} x {bounds.Size.Y * modelScale / 1000f:0.##} x {bounds.Size.Z * modelScale / 1000f:0.##} m at 1:{modelScale:0}");
-            return new DrawingRenderer.PartEntry(names[i], ViewDrawing.Build([mesh], DrawingView.Isometric), details);
-        }).ToList());
+        parts = await Task.Run(() => meshes.Select((mesh, i) => PartEntry(mesh, names[i], unitLabel, unitMillimetres, modelScale)).ToList());
         WorkingText.Visibility = Visibility.Collapsed;
         return parts;
+    }
+
+    /// <summary>A part's line in the parts list: its isometric, its size and what it is made of.</summary>
+    internal static DrawingRenderer.PartEntry PartEntry(Mesh mesh, string name, string unitLabel, float unitMillimetres, float modelScale)
+    {
+        var bounds = mesh.ComputeBounds();
+        string Size(float mm) => (mm / MathF.Max(unitMillimetres, 1e-6f)).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+        var details = new List<string>
+        {
+            $"{Size(bounds.Size.X)} x {Size(bounds.Size.Y)} x {Size(bounds.Size.Z)} {unitLabel}",
+            $"{Math.Abs(mesh.ComputeSignedVolume()) / 1000.0:0.##} cm3, {mesh.TriangleCount:N0} triangles"
+        };
+        if (modelScale > 1.001f)
+            details.Add($"Stands for {bounds.Size.X * modelScale / 1000f:0.##} x {bounds.Size.Y * modelScale / 1000f:0.##} x {bounds.Size.Z * modelScale / 1000f:0.##} m at 1:{modelScale:0}");
+        return new DrawingRenderer.PartEntry(name, ViewDrawing.Build([mesh], DrawingView.Isometric), details);
     }
 
     private int PageCount(Vector2 paper) =>

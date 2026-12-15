@@ -102,6 +102,7 @@ public class WebInterfaceTests
                 if (kind == "files") Asked.Add(message.RootElement.GetProperty("accept").GetString()!);
                 if (kind == "contact")
                     Reach[message.RootElement.GetProperty("ask").GetInt32()] = message.RootElement.GetProperty("far") is { ValueKind: JsonValueKind.Number } far ? far.GetSingle() : null;
+                if (kind == "versions") Versions = message.RootElement.Clone();
                 if (kind != "state") continue;
                 State = message.RootElement.Clone();
                 if (State.GetProperty("done").GetInt32() >= sent && seen(State)) return;
@@ -110,6 +111,9 @@ public class WebInterfaceTests
 
         /// <summary>How far it has been told that something can go, by what it asked as.</summary>
         public Dictionary<int, float?> Reach { get; } = [];
+
+        /// <summary>What it was last told of the versions kept in the project's file.</summary>
+        public JsonElement Versions { get; private set; }
 
         /// <summary>The kinds of file it has been asked for.</summary>
         public List<string> Asked { get; } = [];
@@ -624,6 +628,83 @@ public class WebInterfaceTests
     });
 
     [Fact]
+    public Task ASplitOffersWhatTheAppsPanelDoesAndCanHideWhatItThrowsAway() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("split", seen: Browser.HasTool);
+        var slider = one.Tool.GetProperty("fields").EnumerateArray().First(f => f.GetProperty("kind").GetString() == "slider");
+        Assert.True(slider.GetProperty("min").GetDouble() < slider.GetProperty("max").GetDouble());
+        Assert.DoesNotContain(one.Tool.GetProperty("fields").EnumerateArray(), f => f.GetProperty("label").GetString() == "Discarded");
+
+        await one.Set("Keep", "Front");
+        await one.Set("Discarded", "Hidden");
+        Assert.Equal("Hidden", one.State.GetProperty("offcut").GetString());
+        await one.Run("cancel", seen: Browser.IsDone);
+    });
+
+    [Fact]
+    public Task AKeyholeIsShownOnItsFaceAndAPivotWhereItWasSet() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        string cube = one.Id(0);
+        await one.Ask($$"""
+            "c":"move","label":"Resize","items":[{"id":"{{cube}}","p":[0,0,50],"r":[0,0,0],"s":[5,5,5]}]
+            """);
+        await one.Run("keyhole", seen: Browser.HasTool);
+        await one.Ask($$"""
+            "c":"face","id":"{{cube}}","point":[0,-50,50],"normal":[0,-1,0]
+            """, s => s.GetProperty("preview").ValueKind == JsonValueKind.String);
+        await one.Run("cancel", seen: Browser.IsDone);
+
+        Assert.Equal(JsonValueKind.Null, one.Objects[0].GetProperty("pivot").ValueKind);
+        await one.Run("pivot", seen: Browser.HasTool);
+        await one.Ask($$"""
+            "c":"face","id":"{{cube}}","point":[50,0,100],"normal":[0,0,1]
+            """, s => s.GetProperty("objects")[0].GetProperty("pivot").ValueKind == JsonValueKind.Array);
+        Assert.Equal([50f, 0f, 100f], one.Objects[0].GetProperty("pivot").EnumerateArray().Select(v => MathF.Round(v.GetSingle(), 3)));
+    });
+
+    [Fact]
+    public Task AFacePointedAtIsLitAndOneReadIsMarked() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        string cube = one.Id(0);
+        await one.Run("surface", seen: Browser.HasTool);
+        await one.Ask($$"""
+            "c":"hover","id":"{{cube}}","point":[0,0,20],"normal":[0,0,1]
+            """, s => s.GetProperty("preview").ValueKind == JsonValueKind.String);
+        await one.Ask($$"""
+            "c":"face","id":"{{cube}}","point":[0,0,20],"normal":[0,0,1]
+            """, s => s.GetProperty("dots").GetArrayLength() == 1);
+        await one.Ask("\"c\":\"hover\"");
+        await one.Run("cancel", seen: s => Browser.IsDone(s) && s.GetProperty("preview").ValueKind == JsonValueKind.Null);
+    });
+
+    [Fact]
+    public Task TheSceneSettingsSetThePrintableAreaTheLightAndTheScale() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Ask("\"c\":\"scene\",\"key\":\"width\",\"value\":\"250\"", s => s.GetProperty("plate")[0].GetSingle() == 250);
+        await one.Ask("\"c\":\"scene\",\"key\":\"scale\",\"value\":\"87\"", s => s.GetProperty("scene").GetProperty("scale").GetSingle() == 87);
+        await one.Ask("\"c\":\"scene\",\"key\":\"ambient\",\"value\":\"0.5\"",
+            s => MathF.Abs(s.GetProperty("light").GetProperty("ambient").GetSingle() - 0.5f) < 1e-3f);
+        Assert.Equal(JsonValueKind.Null, one.State.GetProperty("scene").GetProperty("preset").ValueKind);
+
+        string preset = one.State.GetProperty("scene").GetProperty("presets")[0].GetString()!;
+        await one.Ask($"\"c\":\"scene\",\"key\":\"preset\",\"value\":\"{preset}\"",
+            s => s.GetProperty("scene").GetProperty("preset").GetString() == preset);
+        await one.Ask("\"c\":\"scene\",\"key\":\"width\",\"value\":\"nonsense\"");
+        Assert.Equal(250, one.State.GetProperty("plate")[0].GetSingle());
+    });
+
+    [Fact]
     public Task TwoPartsStandingOnEachOtherShowWhereTheirConnectorsGo() => WithServer(async host =>
     {
         using var http = Client(host);
@@ -731,6 +812,47 @@ public class WebInterfaceTests
 
         await one.Ask("\"c\":\"showlisted\",\"plate\":2,\"filament\":null", s => s.GetProperty("objects")[1].GetProperty("hidden").GetBoolean());
         Assert.False(one.Objects[0].GetProperty("hidden").GetBoolean());
+    });
+
+    [Fact]
+    public Task AVersionIsKeptInTheProjectsFileRestoredAndForgotten() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Ask("\"c\":\"versions\",\"op\":\"list\"");
+        Assert.False(one.Versions.GetProperty("filed").GetBoolean());
+
+        await one.Run("insert", "Cube");
+        await one.Ask("\"c\":\"versions\",\"op\":\"keep\",\"label\":\"Just the cube\"");
+        var kept = one.Versions.GetProperty("list");
+        Assert.Equal("Just the cube", Assert.Single(kept.EnumerateArray()).GetProperty("label").GetString());
+
+        await one.Run("insert", "Cone", seen: s => s.GetProperty("objects").GetArrayLength() == 2);
+        await one.Ask("\"c\":\"versions\",\"op\":\"restore\",\"index\":0", s => s.GetProperty("objects").GetArrayLength() == 1);
+        Assert.Equal("Cube", one.Objects[0].GetProperty("name").GetString());
+
+        await one.Ask("\"c\":\"versions\",\"op\":\"forget\",\"index\":0");
+        Assert.Empty(one.Versions.GetProperty("list").EnumerateArray());
+    });
+
+    [Fact]
+    public Task TheBlueprintIsDrawnAsAPictureOfThePage() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        string scene = await NewScene(http);
+        await using var one = await Browser.Open(host, scene);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/blueprint/{scene}?dpi=48")).StatusCode);
+
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cone");
+        foreach (string parts in new[] { "0", "1" })
+        {
+            using var answer = await http.GetAsync($"/api/blueprint/{scene}?dpi=48&landscape=1&dims=1&parts={parts}");
+            byte[] png = await answer.Content.ReadAsByteArrayAsync();
+            Assert.Equal(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, png[..4]);
+            Assert.Equal("1", answer.Headers.GetValues("X-Pages").Single());
+            Assert.NotEmpty(Uri.UnescapeDataString(answer.Headers.GetValues("X-Summary").Single()));
+        }
     });
 
     [Fact]

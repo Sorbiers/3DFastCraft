@@ -111,6 +111,22 @@ public partial class MainViewModel
     }
 
     /// <summary>Brings the .3dfp up to date with the .3mf just written. A failure here is said, not thrown: the .3mf is saved.</summary>
+    /// <summary>The file the project is saved in, or null while it has none.</summary>
+    public string? ProjectPath => projectPath;
+
+    /// <summary>Save version for a browser, which has asked for the name itself.</summary>
+    public void KeepVersionNamed(string path, string label) => KeepVersion(path, label);
+
+    /// <summary>Restores a kept version as one step to undo, as the Versions dialog does.</summary>
+    public void RestoreVersionAt(string path, int index) => RestoreVersion(path, index);
+
+    /// <summary>Forgets a kept version, and keeps the .3dfp that holds a copy of them in step.</summary>
+    public void ForgetVersionAt(string path, int index)
+    {
+        SceneSerializer.DeleteVersion(path, index);
+        UpdateProjectFile(path);
+    }
+
     private void UpdateProjectFile(string modelPath)
     {
         if (keepProjectFile != true || projectFileId is null) return;

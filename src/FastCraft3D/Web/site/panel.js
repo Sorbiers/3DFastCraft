@@ -117,6 +117,7 @@ export class ToolForm {
       if (field.kind === 'button') continue;
       if (field.kind === 'check' || field.kind === 'radio') input.checked = field.value;
       else if (field.kind === 'choice') input.value = field.value;
+      else if (field.kind === 'slider' && !this.waiting?.has(field.id)) Object.assign(input, { min: field.min, max: field.max, value: field.value });
       else if (input !== document.activeElement && !this.waiting?.has(field.id)) input.value = NUMBERS.includes(field.kind) ? tidy(field.value) : field.value;
     }
     const apply = (tool.wide ? this.side : this.bar).querySelector('[type=submit]');

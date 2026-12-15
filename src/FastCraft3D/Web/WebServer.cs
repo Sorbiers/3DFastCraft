@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
@@ -127,6 +128,7 @@ public sealed class WebServer : IAsyncDisposable
         app.MapPost("/api/import/{session}", (RequestDelegate)Import);
         app.MapPost("/api/offer/{session}", (RequestDelegate)Offer);
         app.MapGet("/api/export/{session}/{file}", (RequestDelegate)Export);
+        app.MapGet("/api/blueprint/{session}", (RequestDelegate)SendBlueprint);
         app.MapGet("/api/scene/{session}", (RequestDelegate)(http => { Find(http); return Task.CompletedTask; }));
         app.MapGet("/api/live/{session}", (RequestDelegate)Live);
         app.MapGet("/{**path}", (RequestDelegate)SendPage);
@@ -513,6 +515,32 @@ public sealed class WebServer : IAsyncDisposable
         http.Response.Headers.ContentDisposition = "attachment";
         http.Response.ContentType = "application/octet-stream";
         await http.Response.Body.WriteAsync(bytes);
+    }
+
+    /// <summary>A page of the Blueprint, with how many there are and what it says about itself alongside.</summary>
+    private async Task SendBlueprint(HttpContext http)
+    {
+        if (Find(http) is not { } session) return;
+
+        var q = http.Request.Query;
+        bool On(string name) => q[name] == "1";
+        int Whole(string name, int otherwise) => int.TryParse(q[name], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : otherwise;
+        var ask = new WebBlueprint(On("parts"), (q["title"].ToString() ?? "").Trim() is var t && t.Length > 120 ? t[..120] : t,
+            Whole("paper", 0), On("landscape"), On("third"), On("hidden"), On("dims"), On("every"), On("iso"), On("fill"), On("small"), On("overlaps"),
+            q["scale"].ToString(), Whole("page", 0), Whole("dpi", 96));
+
+        if (await session.Blueprint(q["client"], ask) is not { } drawn)
+        {
+            await Refuse(http, StatusCodes.Status404NotFound);
+            return;
+        }
+        http.Response.Headers.CacheControl = "no-store";
+        // Headers are Latin-1 only, and a title may be in any language.
+        http.Response.Headers["X-Pages"] = drawn.Pages.ToString(CultureInfo.InvariantCulture);
+        http.Response.Headers["X-Summary"] = Uri.EscapeDataString(drawn.Summary);
+        http.Response.Headers["X-Title"] = Uri.EscapeDataString(drawn.Title);
+        http.Response.ContentType = "image/png";
+        await http.Response.Body.WriteAsync(drawn.Png);
     }
 
     private async Task Live(HttpContext http)

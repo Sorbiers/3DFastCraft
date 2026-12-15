@@ -6,6 +6,7 @@ using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
 using FastCraft3D.Geometry.Sketches;
 using FastCraft3D.Model;
+using FastCraft3D.Render;
 using FastCraft3D.ViewModels;
 
 namespace FastCraft3D.Web;
@@ -85,10 +86,22 @@ internal static class WebTools
         "Drag the arrows to slide the plane and the rings to tilt it, or click a face to cut along it.", "face", true, model.SplitWithConnectors,
         [
             Choice("axis", "Across", model.SplitAxis, [Axis.X, Axis.Y, Axis.Z], a => a.ToString(), v => model.SplitAxis = v),
-            Length("offset", "At", model.SplitOffset, v => model.SplitOffset = v),
-            .. model.SplitWithConnectors ? (WebField[])[] : [Choice("keep", "Keep", model.SplitKeep, [SplitKeep.Both, SplitKeep.Front, SplitKeep.Back],
+            Length("offset", "At", model.SplitOffset, v => model.SplitOffset = v) with
+                { Tip = "How far along its own facing the plane sits, from the middle of the plate" },
+            // The app's slider, from one end of what is selected to the other.
+            Number("slide", "", model.SplitOffset, v => model.SplitOffset = v) with
+                { Kind = "slider", Min = model.SplitMinimum, Max = model.SplitMaximum, Step = 0.1 },
+            .. model.SplitKeepChoosable ? [Choice("keep", "Keep", model.SplitKeep, [SplitKeep.Both, SplitKeep.Front, SplitKeep.Back],
                 k => k switch { SplitKeep.Front => Capital(model.KeepFrontLabel), SplitKeep.Back => Capital(model.KeepBackLabel), _ => "Both" },
-                v => model.SplitKeep = v)],
+                v => model.SplitKeep = v)] : (WebField[])[],
+            .. model.SplitOffcutApplies && model.SplitKeepChoosable
+                ? [Choice("offcut", "Discarded", model.SplitOffcut, [SplitOffcut.Shown, SplitOffcut.Faded, SplitOffcut.Hidden],
+                    o => o switch { SplitOffcut.Shown => "Show", SplitOffcut.Faded => "Fade", _ => "Hide" }, v => model.SplitOffcut = v)]
+                : (WebField[])[],
+            .. model.SplitCutFaceApplies
+                ? [Check("fills", "Close the cut face over", model.SplitFillsCut, v => model.SplitFillsCut = v) with
+                    { Tip = "Off leaves the cut open, so you can see into the piece - how thick a wall is, or whether anything is in there" }]
+                : (WebField[])[],
             Angle("roll", "Turn X", model.SplitRoll, v => model.SplitRoll = v),
             Angle("pitch", "Y", model.SplitPitch, v => model.SplitPitch = v),
             Angle("yaw", "Z", model.SplitYaw, v => model.SplitYaw = v),
@@ -280,6 +293,8 @@ internal static class WebTools
                     Line(Round(i), Round(i + 1));
                 }
         }
+        // The web a Voronoi cut would leave, while its numbers are being set.
+        foreach (var (from, to) in model.VoronoiOutline) Line(from, to);
         return lines.Count > 0 ? lines : null;
     }
 
@@ -453,3 +468,7 @@ internal static class WebTools
             }
         };
 }
+
+/// <summary>What the Blueprint window offers, as a browser asks for it: the app's own options, one for one.</summary>
+internal sealed record WebBlueprint(bool Parts, string Title, int Paper, bool Landscape, bool ThirdAngle, bool Hidden, bool Dimensions, bool Every,
+    bool Isometric, bool Fill, bool HideSmall, bool HideOverlaps, string ScaleFormat, int Page, double Dpi);
