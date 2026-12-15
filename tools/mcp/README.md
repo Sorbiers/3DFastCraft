@@ -39,6 +39,32 @@ and the like, 14B or larger, 30B and up for anything with several steps. One tha
 gets much more from `picture`. No training is needed to start: the app tells the model how to
 work (below) when it connects.
 
+### Over HTTP, for ChatGPT and other clients that only take an address
+
+Some clients cannot start a program; they take a URL. ChatGPT's connectors are one. For them:
+
+```powershell
+.\3DFastCraft.exe --mcp-http | Out-Host
+```
+
+It still opens no window. It listens on **this computer only**, port 8765 (`--mcp-http=9000` for
+another), and prints its address: `http://localhost:8765/<token>/mcp`. The token is the only
+thing keeping others out, so treat the address as a password. It is kept in `mcp-token.txt` in
+the projects folder, so the address stays the same from one run to the next; delete the file for
+a new one, or give your own with `--mcp-token=...`. Ctrl+C stops it. Every client that connects
+works in the same scene, one request at a time.
+
+ChatGPT works in the cloud, so it needs a public `https` address that leads here. A tunnel gives
+one, for example [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
+
+```powershell
+cloudflared tunnel --url http://localhost:8765
+```
+
+Then, in ChatGPT, turn on developer mode (Settings, Apps & Connectors, Advanced) and create a
+connector with the tunnel's address plus the path - `https://<name>.trycloudflare.com/<token>/mcp`
+- and no authentication. The files it saves land on this computer, in the projects folder.
+
 ## For the model: how to work
 
 The app sends this to the model when it connects; it is here to be read and improved.

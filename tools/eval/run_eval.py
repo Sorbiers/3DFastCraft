@@ -170,6 +170,16 @@ async def main(args) -> None:
     server = StdioServerParameters(command=args.exe, args=["--mcp", f"--mcp-folder={folder}"])
 
     results = []
+    out = Path(args.out or HERE / f"results-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    model = None if args.reference else args.model
+
+    def keep() -> None:
+        # After every case, not once at the end: a run of a slow model takes hours, and one
+        # stopped half way should still leave what it found.
+        out.write_text(json.dumps({"model": model, "passed": sum(r["passed"] for r in results), "of": len(results),
+                                   "results": results}, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    print(f"Results go to {out} as each case ends.", flush=True)
     async with stdio_client(server) as (read, write), ClientSession(read, write) as session:
         hello = await session.initialize()
         instructions = hello.instructions or ""
@@ -199,13 +209,11 @@ async def main(args) -> None:
             results.append({"id": case["id"], "prompt": case["prompt"], "passed": not wrong, "wrong": wrong,
                             "steps": steps, "tool_errors": errors, "seconds": round(seconds, 1), "log": log})
             mark = "pass" if not wrong else "FAIL"
-            print(f"{mark}  {case['id']:<22} {steps:>3} steps {errors:>2} errors {seconds:6.1f} s  {'; '.join(wrong)}")
+            print(f"{mark}  {case['id']:<22} {steps:>3} steps {errors:>2} errors {seconds:6.1f} s  {'; '.join(wrong)}", flush=True)
+            keep()
 
     passed = sum(r["passed"] for r in results)
     print(f"\n{passed} of {len(results)} passed with {'the reference answers' if args.reference else args.model}.")
-    out = Path(args.out or HERE / f"results-{time.strftime('%Y%m%d-%H%M%S')}.json")
-    out.write_text(json.dumps({"model": None if args.reference else args.model, "passed": passed, "of": len(results),
-                               "results": results}, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"Written to {out}; the files made are in {folder}.")
 
 

@@ -57,7 +57,7 @@ public partial class App : Application
         Opening = IncomingFiles.Wanted(e.Args);
         Web = FastCraft3D.Web.WebOptions.From(e.Args);
         NoStartPage = e.Args.Contains("--no-start-page", StringComparer.OrdinalIgnoreCase);
-        Mcp = e.Args.Contains("--mcp", StringComparer.OrdinalIgnoreCase);
+        Mcp = FastCraft3D.Mcp.McpHost.Wanted(e.Args);
 
         // Off the UI thread: telling Explorer an association changed can take a moment.
         Task.Run(ShellRegistration.RegisterProjectFile);
