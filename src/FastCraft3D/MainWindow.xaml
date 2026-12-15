@@ -2715,6 +2715,12 @@
                                   Margin="0,0,0,8"
                                   ToolTip="For lettering in another filament: cut, the letters come back as a plug that fills the recess; raised, they stand on it. They go on the next filament, saved with the project, which is a 3MF." />
 
+                        <Button Content="All the way round" Style="{StaticResource PanelButton}" HorizontalAlignment="Left"
+                                Margin="0,0,0,8" AutomationProperties.AutomationId="EmbossAllWalls"
+                                Command="{Binding TakeEveryWallCommand}"
+                                Visibility="{Binding CanTakeEveryWall, Converter={StaticResource BoolToVisibility}}"
+                                ToolTip="Every wall round the part, rather than Ctrl+clicking them one at a time" />
+
                         <StackPanel Orientation="Horizontal">
                             <Button view:BarSkin.Text="{Binding EmbossTitle}" Content="Apply" Style="{StaticResource PanelButton}"
                                     Command="{Binding ApplyEmbossCommand}" />

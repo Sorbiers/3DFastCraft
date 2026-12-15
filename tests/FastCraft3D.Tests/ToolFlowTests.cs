@@ -624,6 +624,62 @@ public class ToolFlowTests
     });
 
     /// <summary>
+    /// "All the way round" takes in every wall as the Ctrl+clicks round them would, and the bricks
+    /// it lays are the same: a box, one press, one closed solid with bricks on all four walls.
+    /// </summary>
+    [Fact]
+    public void AllTheWayRoundBricksEveryWallAsTheClicksRoundThemWould() => WithModel(model =>
+    {
+        var part = new SceneObject("Box", Primitives.Box(40, 30, 20)).Centred();
+        part.Position = new Vector3(0, 0, 10);
+        model.Scene.Objects.Add(part);
+        part.IsSelected = true;
+        model.RefreshSelection();
+
+        model.BeginMasonryCommand.Execute(null);
+        Assert.True(model.PickEmbossFace(part, new Vector3(20, 0, 10), Vector3.UnitX));
+        model.EmbossTexturePitch = 6f;
+        model.EmbossTextureLine = 0.2f;
+        model.EmbossTextureAspect = 3f;
+        model.EmbossDepth = 0.4f;
+
+        Assert.True(model.CanTakeEveryWall, model.Status);
+        model.TakeEveryWallCommand.Execute(null);
+        Assert.Contains("All 4 walls", model.Status);
+        Assert.Contains("bricks", model.Status);
+        Assert.False(model.CanTakeEveryWall);
+        Assert.NotNull(model.EmbossPreview());
+
+        model.ApplyEmbossCommand.Execute(null);
+        PumpUntil(() => model.Scene.Objects.Count == 1 && !ReferenceEquals(model.Scene.Objects[0], part), 120000);
+        Assert.True(!ReferenceEquals(part, model.Scene.Objects[0]), model.Status);
+        Assert.True(model.Scene.Objects[0].ToWorldMesh().CheckHealth().IsWatertight);
+    });
+
+    /// <summary>
+    /// Round a cylinder's flats brickwork cannot go - its corners are not square - so "All the way
+    /// round" is not offered there. It was, and pressed, it took every flat and the bricks refused,
+    /// leaving no preview and nothing to apply.
+    /// </summary>
+    [Fact]
+    public void AllTheWayRoundIsNotOfferedWhereBricksCannotGoRound() => WithModel(model =>
+    {
+        var part = new SceneObject("Cylinder", Primitives.Create(PrimitiveKind.Cylinder, 20f)).Centred();
+        part.Position = new Vector3(0, 0, 10);
+        model.Scene.Objects.Add(part);
+        part.IsSelected = true;
+        model.RefreshSelection();
+
+        model.BeginMasonryCommand.Execute(null);
+        Assert.True(model.PickEmbossFace(part, new Vector3(10, 0, 10), Vector3.UnitX));
+        Assert.NotNull(model.EmbossPreview());
+        Assert.False(model.CanTakeEveryWall);
+
+        model.TakeEveryWallCommand.Execute(null);
+        Assert.NotNull(model.EmbossPreview());
+    });
+
+    /// <summary>
     /// Rubble by Masonry round all four walls of a box: its own starting numbers, one closed solid,
     /// and rubble still in hand the next time the tool is picked up.
     /// </summary>

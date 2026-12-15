@@ -317,6 +317,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         VoronoiCommand = Track(AsyncRelayCommand.Simple(VoronoiSelection, () => Scene.Selection.Count > 0));
         BeginEmbossCommand = Track(RelayCommand.Simple(BeginEmboss, () => Scene.Selection.Count == 1));
         BeginMasonryCommand = Track(RelayCommand.Simple(BeginMasonry, () => Scene.Selection.Count == 1));
+        TakeEveryWallCommand = RelayCommand.Simple(TakeEveryWall, () => CanTakeEveryWall);
         BeginTextureCommand = Track(RelayCommand.Simple(BeginTexture, () => Scene.Selection.Count == 1));
         BeginLayCommand = Track(RelayCommand.Simple(BeginLay, () => Scene.Selection.Count == 1));
         BestFaceCommand = Track(AsyncRelayCommand.Simple(BestFaceDown, () => Scene.Selection.Count == 1));
@@ -477,6 +478,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public System.Windows.Input.ICommand PivotToCentreCommand { get; }
     public System.Windows.Input.ICommand BeginEmbossCommand { get; }
     public System.Windows.Input.ICommand BeginMasonryCommand { get; }
+
+    /// <summary>Texture or cladding round every wall at once - see <see cref="TakeEveryWall"/>.</summary>
+    public System.Windows.Input.ICommand TakeEveryWallCommand { get; }
     public System.Windows.Input.ICommand BeginTextureCommand { get; }
     public System.Windows.Input.ICommand BeginLayCommand { get; }
     public System.Windows.Input.ICommand BestFaceCommand { get; }
@@ -3178,20 +3182,34 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                   + $"or one at either end to let it go. {EmbossSummary}";
 
     /// <summary>Whether the walls picked stop short of the whole way round, so there is more to take in.</summary>
-    public bool CanTakeEveryWall => isEmbossMode && embossProjection == TextProjection.Walls && Run() is { Closed: false };
+    public bool CanTakeEveryWall =>
+        isEmbossMode && embossProjection == TextProjection.Walls && Run() is { Closed: false } run && EveryWall(run) is not null;
+
+    private (WallRun For, WallRun? All)? everyWall;
+
+    /// <summary>
+    /// Every wall round the part, when what is in hand can be laid on them all - or null. Cladding
+    /// turns square corners only: offered round a cylinder's thirty-two flats, the button took them
+    /// all and the bricks then refused, and the preview went with them. Worked out once per strip.
+    /// </summary>
+    private WallRun? EveryWall(WallRun run)
+    {
+        if (everyWall is { } known && ReferenceEquals(known.For, run)) return known.All;
+
+        var all = embossMesh is { } world ? WallRun.Round(run.Loop, world, out _) : null;
+        if (all is not null && isMasonryMode && BrickBond.Refusal(all) is not null) all = null;
+        everyWall = (run, all);
+        return all;
+    }
 
     /// <summary>
     /// Every wall at once. A model driving the web panel has no Ctrl key: going round a castle
-    /// of thirty-two walls was thirty-one clicks, each a round trip, before this.
+    /// of thirty-two walls was thirty-one clicks, each a round trip, before this. In the window it
+    /// saves the same Ctrl+clicks round a house.
     /// </summary>
     public void TakeEveryWall()
     {
-        if (!CanTakeEveryWall || embossMesh is not { } world || Run() is not { } run) return;
-        if (WallRun.Round(run.Loop, world, out var why) is not { } all)
-        {
-            Status = why ?? "The walls cannot all be taken in.";
-            return;
-        }
+        if (!CanTakeEveryWall || Run() is not { } run || EveryWall(run) is not { } all) return;
 
         embossRun = all;
         RefreshLettering();
@@ -4919,6 +4937,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         Raise(nameof(EmbossSummary));
         Raise(nameof(EmbossExtent));
+        Raise(nameof(CanTakeEveryWall));
 
         if (!isEmbossMode) return;
 

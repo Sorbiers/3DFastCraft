@@ -1,9 +1,10 @@
 ﻿# 3DFastCraft
 
 A lightweight Windows app for 3D printing: shapes at exact sizes, cut and combine, a library of
-parts made to your numbers, watertight STL and 3MF.
+parts made to your numbers, watertight STL and 3MF. Ask an AI model for a part and it builds it
+here, through MCP; open the app in any browser on your network.
 
-**Website: [3dfastcraft.com](https://3dfastcraft.com/)** Â· [Download the latest release](https://github.com/Sorbiers/3DFastCraft/releases/latest)
+**Website: [3dfastcraft.com](https://3dfastcraft.com/)** · [Download the latest release](https://github.com/Sorbiers/3DFastCraft/releases/latest)
 
 > **In active testing.** Tools marked **beta** are new and still being proved in real prints -
 > check what they give you before a long print. Releases come often.
@@ -158,12 +159,15 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
     courses of squared stone, fissured plates, flowing wood grain with knots. Round a barrel they
     go the whole way round as one closed ring, no seam; **Perimeter** takes the walls of a box,
     a house or any upright part with flat sides as one strip that goes round the corners.
+  - **Cylindrical** wraps round the round part clicked, even one joined to others: a tower of a
+    castle merged into its walls takes its stone round the tower, not round the castle.
 - **Cladding** - walls built the way a mason builds them, round a house or any upright part:
   bricks in a bond with corner bricks, logs, siding, rubble or coursed stone with cornerstones.
   Texture and Cladding show each pattern flat and in 3D - for log walls, a corner of the wall. Siding,
   rubble, coursed stone and bark can have no groove at all.
 - **Engrave** - brick, tile, plank, grain and more, cut or raised, laid *around* openings.
-- **Repeat** - along a line, round a circle (with a rise, for spiral stairs) or in a grid.
+- **Repeat** - along a line, round a circle (with a rise, for spiral stairs) or in a grid. The
+  circle turns about Z, or about X or Y for a ring standing up - the hour marks of a clock face.
 - **Surface** - point at a face to light it, click to read its middle, direction, size, area and
   triangles. **Rebuild face** lays that one face again from its outline. **Clone** adds it as a
   thin solid standing on it - its thickness set, its outline grown or shrunk (a frame round an
@@ -217,7 +221,21 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   stored and exported in millimeters.
 - **Model scale** - set 1:87 and a second set of boxes reads real size beside the model's.
 
-## Web interface (beta)
+## AI models (MCP)
+
+`3DFastCraft.exe --mcp` makes the app a tool for an AI model, with no window: ChatGPT (its app and
+Codex), Claude, LM Studio, Cursor and any other client that speaks the
+[Model Context Protocol](https://modelcontextprotocol.io/). Describe the part - a sentence is
+enough, sizes if they matter - and the model builds it from shapes, booleans, textures and Library
+parts, checks that it is closed and on the plate, and saves the STL or 3MF. Sixteen tools reach
+every command and the whole Library. `--mcp-http[=port]` serves the same over HTTP for clients
+that only take an address. How to connect each client is in [tools/mcp](tools/mcp/README.md); an
+example, a castle from one sentence, is on [the website](https://3dfastcraft.com/mcp/).
+
+`tools/qa/mcp_qa.py` drives every command and every Library part through MCP, as a model would,
+and reports what comes out broken, off the plate or with no reason given.
+
+## Web interface
 
 > [!WARNING]
 > **Not for public networks.** The web interface is for a home or office network you trust, or
@@ -258,7 +276,7 @@ Linux users: a port is on its way.
 - **Stop on contact** (**C**) - a dragged part stops where its *shape* meets another, not its
   box. Parts that already overlap move freely.
 - **Number boxes** - every one, in every panel - take `+=5`, `-=5`, `*=1.5`, `/=2`; the wheel and
-  arrows nudge (Shift Ã—10, Ctrl Ã—0.1), and a count stays whole. **Enter** applies, **Esc** takes
+  arrows nudge (Shift ×10, Ctrl ×0.1), and a count stays whole. **Enter** applies, **Esc** takes
   back what was typed, and a box left holding something that is not a number goes back.
 - **Slow jobs say so** - opening or saving a big project, undo, redo and restoring a version put
   "Opening...", "Saving...", "Undoing..." over the window while they run, and a second click or
@@ -354,6 +372,8 @@ reflection, and trimming breaks the app at runtime.
   wall, a minute or two to apply. A coarser pitch or groove is much quicker.
 - Undo keeps about a gigabyte of history; the oldest steps go beyond that, with an offer to
   save a version.
+- A model working through MCP has one scene at a time, shared by every client connected to the
+  same app; with `--mcp-http`, anyone who has the address with its token can use it.
 - SharpDX 4.2 is unmaintained upstream - the renderer-agnostic core is the insurance.
 
 ## Layout
@@ -368,8 +388,12 @@ src/FastCraft3D/
   Render/     the only Direct3D layer, and the on-screen handles
   View/       tool panels, dialogs, keys, object list
   ViewModels/ commands and state
+  Web/        the web interface: the scene and its tool panels for a browser
+  Mcp/        the MCP server, built on the web interface's session
 tests/FastCraft3D.Tests/      geometry, CSG, IO, generators, tool flows, handles
-tools/                        checking exports by measurement; tools/ui drives the running app
+tools/                        checking exports by measurement; tools/ui drives the running app;
+                              mcp/ connecting AI clients, eval/ measuring a model, qa/ the QA run,
+                              turntable.py a turning video of a 3MF
 ```
 
 ## Licence
