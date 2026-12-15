@@ -217,6 +217,23 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   stored and exported in millimeters.
 - **Model scale** - set 1:87 and a second set of boxes reads real size beside the model's.
 
+## Web interface (beta)
+
+> [!WARNING]
+> **Not for public networks.** The web interface is for a home or office network you trust, or
+> reached through your own VPN. It has no encryption and one password for everybody: never open
+> its port to the internet or use it on public Wi-Fi.
+
+Started with `--web`, the app serves itself to browsers on the network: laptops, tablets, Macs and
+Linux work on its scenes, alone or together, with nothing installed. **File > Web link** shows the
+address and the password. Other switches: `--web-port=`, `--web-password=` (8 characters or more),
+`--web-folder=`, `--web-no-browser`. More on [the website](https://3dfastcraft.com/web-ui/).
+
+**The first step towards Linux and macOS.** Today one Windows PC does the work and every other
+computer only needs a browser. Next, the engine behind it learns to run without Windows, so the
+computer in the middle can be a Linux box - and after that, the app itself on Linux and on the Mac.
+Linux users: a port is on its way.
+
 ## Working with it
 
 - **Selection** - *Sticky* (default, as 3D Builder): a click toggles one object. Off: Explorer
