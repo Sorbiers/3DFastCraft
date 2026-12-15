@@ -27,6 +27,14 @@ no packages, no port and no password, and nobody else on the network can reach i
 
    Claude Code: `claude mcp add 3dfastcraft -- C:/Tools/3DFastCraft.exe --mcp`
 
+   ChatGPT's app and Codex, in `%USERPROFILE%\.codex\config.toml`:
+
+   ```toml
+   [mcp_servers.3dfastcraft]
+   command = "C:\\Tools\\3DFastCraft.exe"
+   args = ["--mcp"]
+   ```
+
 2. **Ask for something**: *"Make a 60 x 40 x 20 mm box with 2 mm walls and save it as box.stl."*
 
 **Where the work goes.** Each scene saves itself as a project in the same folder as the web
