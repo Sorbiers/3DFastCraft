@@ -836,6 +836,35 @@ public class WebInterfaceTests
     });
 
     [Fact]
+    public Task AScriptSelectsExactlyAndSetsAnObjectsSizeAndPlaceByItsId() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cone");
+        string cube = one.Id(0), cone = one.Id(1);
+
+        await one.Ask($$"""
+            "c":"select","ids":["{{cone}}","{{cube}}"]
+            """);
+        Assert.Equal([cone, cube], one.Picks);
+
+        await one.Ask($$"""
+            "c":"set","id":"{{cube}}","size":[30,20,10],"position":[0,0,5],"name":"Base","colour":"#336699","plate":2
+            """);
+        var o = one.Objects[0];
+        Assert.Equal([-15f, -10f, 0f, 15f, 10f, 10f], o.GetProperty("box").EnumerateArray().Select(v => MathF.Round(v.GetSingle(), 3)));
+        Assert.Equal("Base", o.GetProperty("name").GetString());
+        Assert.Equal(2, o.GetProperty("plate").GetInt32());
+        Assert.Equal("#336699", o.GetProperty("colour").GetString(), ignoreCase: true);
+        Assert.Equal([cone, cube], one.Picks);
+
+        await one.Run("undo");
+        await one.Ask("\"c\":\"select\",\"ids\":[]");
+        Assert.Empty(one.Picks);
+    });
+
+    [Fact]
     public Task TheBlueprintIsDrawnAsAPictureOfThePage() => WithServer(async host =>
     {
         using var http = Client(host);

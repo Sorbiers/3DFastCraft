@@ -440,11 +440,12 @@ public partial class MainWindow : Window
         var opening = App.Opening;
         void Begin()
         {
-            if (firstRun) AskForMode();
+            // Not asked and not saved with --no-start-page: it is asked on the next start a person makes.
+            if (firstRun && !App.NoStartPage) AskForMode();
             if (OfferRecovery()) return;
 
             if (opening.Count > 0) OpenOnStartup(opening);
-            else if (StartPage.ShowAtStartup) ShowStartPage();
+            else if (StartPage.ShowAtStartup && !App.NoStartPage) ShowStartPage();
         }
 
         if (firstRun)

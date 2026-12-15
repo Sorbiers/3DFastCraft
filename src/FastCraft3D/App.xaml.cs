@@ -20,6 +20,13 @@ public partial class App : Application
     /// </summary>
     public static IReadOnlyList<string> Opening { get; private set; } = [];
 
+    /// <summary>
+    /// --no-start-page: neither the start page nor, on a first run, the question of which mode.
+    /// For a script that starts the app and builds in it: a dialog left open holds up every
+    /// request from the web interface until somebody comes to close it.
+    /// </summary>
+    public static bool NoStartPage { get; private set; }
+
     /// <summary>The web interface, when --web asked for it. See docs/plan-web-ui.md.</summary>
     public static FastCraft3D.Web.WebOptions? Web { get; private set; }
 
@@ -46,6 +53,7 @@ public partial class App : Application
 
         Opening = IncomingFiles.Wanted(e.Args);
         Web = FastCraft3D.Web.WebOptions.From(e.Args);
+        NoStartPage = e.Args.Contains("--no-start-page", StringComparer.OrdinalIgnoreCase);
 
         // Off the UI thread: telling Explorer an association changed can take a moment.
         Task.Run(ShellRegistration.RegisterProjectFile);

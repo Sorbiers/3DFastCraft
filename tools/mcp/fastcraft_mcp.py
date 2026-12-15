@@ -8,7 +8,7 @@ and is refused what a browser would be.
 
     FASTCRAFT_URL=http://127.0.0.1:8420  FASTCRAFT_PASSWORD=...  python fastcraft_mcp.py
 
-A dozen tools rather than one for each command: every tool described to a model costs it
+Twelve tools rather than one for each command: every tool described to a model costs it
 context on every turn, and a model does better choosing a command by name from a list it is
 given than picking among a hundred tools. See README.md beside this.
 """
@@ -19,7 +19,6 @@ import asyncio
 import json
 import logging
 import os
-import struct
 from pathlib import Path
 from typing import Any
 
@@ -47,9 +46,10 @@ How to work:
 - Look before and after: get_scene after every change, picture when the shape matters.
 - Simple changes are one command: run("insert", "Cube"), run("duplicate"), run("delete"),
   run("mirror", "X"), run("boolean", "Union"), run("undo"). Commands work on the selection,
-  so select(...) first.
-- Size and place exactly with place(id, position=..., size=..., rotation=...). Position is the
-  object's middle. Resting it on the plate: run("settle") with it selected.
+  so select([...ids]) first: it selects exactly those, the last being a subtraction's cutter.
+- Size, place, name and color exactly with set_object(id, size=..., position=..., rotation=...,
+  name=..., colour=...): position is where the middle of its box goes. It needs no selection.
+  Resting it on the plate: run("settle") with it selected.
 - Tools with settings (split, subtract, hollow, emboss, text, round, the Library...) open a
   panel: run the command, read get_tool, set_field each setting, then run("apply"), or
   run("cancel") to put it down. One tool is open at a time. Some panels (Hollow, Round, Text, the
@@ -115,7 +115,6 @@ class Link:
         self.notices: list[str] = []
         self.sent = 0
         self.changed = asyncio.Event()
-        self.bounds: dict[str, tuple[list[float], list[float]]] = {}  # mesh name -> its own box
 
     async def sign_in(self) -> None:
         if self.http is not None:
@@ -196,19 +195,11 @@ class Link:
             if not await self.wait(0.5) and self.state and self.state["done"] >= number and not self.state.get("busy"):
                 return
 
-    async def box(self, o: dict) -> tuple[list[float], list[float]]:
-        """The object's box in the world: its own mesh's corners through its matrix."""
-        mesh = o["mesh"]
-        if mesh not in self.bounds:
-            data = (await self.http.get(f"/api/mesh/{self.scene}/{mesh}")).content
-            corners = struct.unpack_from("<i", data)[0]
-            points = struct.unpack_from(f"<{corners * 3}f", data, 8)
-            self.bounds[mesh] = ([min(points[i::3]) for i in range(3)], [max(points[i::3]) for i in range(3)])
-        low, high = self.bounds[mesh]
-        m = o["m"]  # sixteen numbers, translation in 12-14; a point is x*m0 + y*m4 + z*m8 + m12
-        seen = [[x * m[0] + y * m[4] + z * m[8] + m[12], x * m[1] + y * m[5] + z * m[9] + m[13], x * m[2] + y * m[6] + z * m[10] + m[14]]
-                for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]
-        return [round(min(p[i] for p in seen), 3) for i in range(3)], [round(max(p[i] for p in seen), 3) for i in range(3)]
+    @staticmethod
+    def box(o: dict) -> tuple[list[float], list[float]]:
+        """Where the object reaches in the world, as the app sends it."""
+        b = [round(v, 3) for v in o["box"]]
+        return b[:3], b[3:]
 
     def said(self) -> dict:
         """What the app has said since it was last asked: what the status bar and its notices would show."""
@@ -255,7 +246,7 @@ async def get_scene() -> dict:
     s = link.state
     objects = []
     for o in s["objects"]:
-        low, high = await link.box(o)
+        low, high = link.box(o)
         objects.append({
             "id": o["id"], "name": o["name"],
             "size": [round(high[i] - low[i], 3) for i in range(3)], "min": low, "max": high,
@@ -278,29 +269,31 @@ async def run(command: str, argument: str = "") -> dict:
 
 @server.tool()
 async def select(ids: list[str]) -> dict:
-    """Selects exactly these objects, by id; an empty list selects nothing."""
-    await link.ask("pick", id=None)
-    for one in ids:
-        await link.ask("pick", id=one, add=True)
+    """Selects exactly these objects, by id, in this order - the last is the cutter of a
+    subtraction. An empty list selects nothing."""
+    await link.ask("select", ids=ids)
     return await summary()
 
 
 @server.tool()
-async def place(id: str, position: list[float] | None = None, rotation: list[float] | None = None,
-                size: list[float] | None = None) -> dict:
-    """Moves, turns or resizes one object exactly, as one step to undo. position is its middle
-    [x, y, z] in mm, rotation [x, y, z] in degrees, size [width, depth, height] in mm. Leave out
-    what is not to change."""
-    o = next((o for o in link.state["objects"] if o["id"] == id), None)
-    if o is None:
+async def set_object(id: str, position: list[float] | None = None, rotation: list[float] | None = None,
+                     size: list[float] | None = None, name: str | None = None, colour: str | None = None,
+                     plate: int | None = None, filament: int | None = None, hidden: bool | None = None,
+                     locked: bool | None = None) -> dict:
+    """Sets one object's properties by its id, without selecting it; each change is a step to undo.
+    position: where the middle of its box goes, [x, y, z] in mm. rotation: [x, y, z] in degrees.
+    size: [width, depth, height] in mm along its own axes. colour: "#RRGGBB". Leave out what is not to change."""
+    if not any(o["id"] == id for o in link.state["objects"]):
         return {"error": f"No object {id}."}
-    scale = o["s"]
-    if size is not None:
-        low, high = await link.box(o)
-        now = [high[i] - low[i] for i in range(3)]
-        scale = [scale[i] * size[i] / now[i] if now[i] > 1e-6 else scale[i] for i in range(3)]
-    label = "Resize" if size is not None else "Rotate" if rotation is not None else "Move"
-    await link.ask("move", label=label, items=[{"id": id, "p": position or o["p"], "r": rotation or o["r"], "s": scale}])
+    changes = {k: v for k, v in {"rotation": rotation, "size": size, "name": name, "colour": colour, "plate": plate,
+                                 "filament": filament, "hidden": hidden, "locked": locked}.items() if v is not None}
+    if changes:
+        await link.ask("set", id=id, **changes)
+    if position is not None:
+        # The app places an object by its origin, which is not always the middle of its box.
+        o = next(o for o in link.state["objects"] if o["id"] == id)
+        low, high = link.box(o)
+        await link.ask("set", id=id, position=[o["p"][i] + position[i] - (low[i] + high[i]) / 2 for i in range(3)])
     return await summary()
 
 

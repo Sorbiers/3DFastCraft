@@ -72,8 +72,10 @@ The server sends this to the model when it connects; it is here to be read and i
 - **Simple changes are one command**, on the selection: `select([...])`, then
   `run("duplicate")`, `run("mirror", "X")`, `run("boolean", "Union")`, `run("undo")`...
   `run`'s description lists every command.
-- **Exact size and place**: `place(id, position=[x, y, z], size=[w, d, h], rotation=[x, y, z])`.
-  Position is the object's middle. `run("settle")` rests the selection on the plate.
+- **Exact size, place and the rest**, by id and without selecting:
+  `set_object(id, size=[w, d, h], position=[x, y, z], rotation=[x, y, z], name=..., colour="#RRGGBB")`.
+  Position is where the middle of its box goes. `run("settle")` rests the selection on the plate.
+- **`select([ids])` selects exactly those**, in that order: the last is a subtraction's cutter.
 - **Tools with settings** open a panel: `run("split")`, read `get_tool`, `set_field` each setting
   by its label or id, then `run("apply")` - or `run("cancel")`. One tool is open at a time.
   Some panels (Hollow, Round, Text, the Library...) carry their own buttons, listed among the
@@ -90,7 +92,7 @@ The server sends this to the model when it connects; it is here to be read and i
 ```
 open_scene("")
 run("insert", "Cube")                         -> selected: [cube]
-place(cube, size=[60, 40, 20], position=[0, 0, 10])
+set_object(cube, size=[60, 40, 20], position=[0, 0, 10])
 run("split"); get_tool()                       -> fields: Across, At, Keep, ...
 set_field("At", "12"); run("apply")            -> two parts, cut 12 mm up
 picture()                                      -> look at it

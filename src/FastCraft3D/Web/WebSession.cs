@@ -640,6 +640,8 @@ internal sealed class WebSession
                 else Save();
                 break;
             case "pick": Pick(client, m); break;
+            case "select": Select(client, m); break;
+            case "set": SetObject(client, m); break;
             case "run":
                 // Posted, not done here: a command that opens a panel comes back only when the panel
                 // closes, and what closes it is the same client's next message.
@@ -811,6 +813,110 @@ internal sealed class WebSession
         }
         model.RefreshSelection();
         Learn(client);
+    }
+
+    /// <summary>
+    /// The selection set to exactly these, in this order - the last of them is the cutter of a
+    /// subtraction. For a script: picking toggles and takes in a whole assembly, as a click does.
+    /// </summary>
+    private void Select(WebClient client, JsonElement m)
+    {
+        var chosen = m.GetProperty("ids").EnumerateArray()
+            .Select(id => id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var guid) ? Find(guid) : null)
+            .OfType<SceneObject>().Where(o => o.CanBeSelected).Distinct().ToList();
+
+        if (Held(client) is not null)
+        {
+            if (OfWindow) return;
+            client.Picks = chosen.Select(o => o.Id).ToList();
+            client.Assemblies = [];
+            return;
+        }
+
+        Adopt(client);
+        model.Scene.ClearSelection();
+        foreach (var o in chosen) o.IsSelected = true;
+        model.RefreshSelection();
+        Learn(client);
+    }
+
+    /// <summary>
+    /// What a script sets on one object, by its id, without selecting it: where it is, how it is
+    /// turned, its size along its own axes - the Size boxes' - its name, color, plate and filament,
+    /// and whether it is hidden or locked. Each change is a step to undo, as the app's boxes make it.
+    /// </summary>
+    private void SetObject(WebClient client, JsonElement m)
+    {
+        if (!MayStart(client)) return;
+        if (model.IsToolInHand)
+        {
+            client.Tell(new { t = "notice", text = "Put the tool down first." });
+            return;
+        }
+        if (Find(m) is not { } o)
+        {
+            client.Tell(new { t = "notice", text = "There is no such object." });
+            return;
+        }
+
+        bool Has(string name, out JsonElement value) => m.TryGetProperty(name, out value) && value.ValueKind != JsonValueKind.Null;
+        bool moves = Has("position", out var position) | Has("rotation", out var rotation) | Has("size", out var size);
+        if (moves && o.IsLocked)
+        {
+            client.Tell(new { t = "notice", text = $"{o.Name} is locked." });
+            return;
+        }
+        if (moves)
+        {
+            var before = TransformState.Capture(o);
+            var p = position.ValueKind == JsonValueKind.Array ? Vector(m, "position") : o.Position;
+            var r = rotation.ValueKind == JsonValueKind.Array ? Vector(m, "rotation") : o.Rotation;
+            var scale = o.Scale;
+            if (size.ValueKind == JsonValueKind.Array)
+            {
+                var wanted = Vector(m, "size");
+                var own = Own(o.Mesh).Max - Own(o.Mesh).Min;
+                static float To(float now, float mesh, float want) => mesh > 1e-6f && want > 1e-4f ? MathF.CopySign(want / mesh, now) : now;
+                scale = new Vector3(To(scale.X, own.X, wanted.X), To(scale.Y, own.Y, wanted.Y), To(scale.Z, own.Z, wanted.Z));
+            }
+            if (!IsSane(p, 1e5f) || !IsSane(r, 1e6f) || !IsSane(scale, 1e5f)) return;
+            new TransformState(p, r, scale).ApplyTo(o);
+            string label = size.ValueKind == JsonValueKind.Array ? "Resize" : rotation.ValueKind == JsonValueKind.Array ? "Rotate" : "Move";
+            if (TransformCommand.CreateIfChanged(label, [o], [before]) is { } step) model.Undo.Execute(step);
+        }
+
+        if (Text(m, "colour") is { } hex && Palette.TryFromHex(hex, out var colour) && ColourCommand.CreateIfChanged("Color", [o], colour) is { } painted)
+            model.Undo.Execute(painted);
+        if (Number(m, "plate") is int plate && PlateCommand.CreateIfChanged("Plate", [o], Math.Clamp(plate, 1, SceneObject.MostPlates)) is { } placed)
+            model.Undo.Execute(placed);
+        if (Number(m, "filament") is int filament
+            && FilamentCommand.CreateIfChanged("Filament", [o], Math.Clamp(filament, 1, SceneObject.MostFilaments)) is { } spooled)
+            model.Undo.Execute(spooled);
+
+        // Name, hidden and locked as the list's row sets them.
+        if (m.TryGetProperty("name", out _) || m.TryGetProperty("hidden", out _) || m.TryGetProperty("locked", out _)) Edit(client, m);
+        model.RefreshSelection();
+    }
+
+    private readonly ConditionalWeakTable<Mesh, StrongBox<Bounds>> ownBounds = new();
+
+    /// <summary>A mesh's own box, worked out once: a big mesh has a great many corners.</summary>
+    private Bounds Own(Mesh mesh) => ownBounds.GetValue(mesh, m => new StrongBox<Bounds>(m.ComputeBounds())).Value;
+
+    /// <summary>Where the object reaches in the world, as [min x, y, z, max x, y, z]: its own box's corners through its matrix.</summary>
+    private float[] BoxOf(SceneObject o)
+    {
+        var own = Own(o.Mesh);
+        var low = new Vector3(float.MaxValue);
+        var high = new Vector3(float.MinValue);
+        for (int corner = 0; corner < 8; corner++)
+        {
+            var at = Vector3.Transform(new Vector3((corner & 1) == 0 ? own.Min.X : own.Max.X,
+                (corner & 2) == 0 ? own.Min.Y : own.Max.Y, (corner & 4) == 0 ? own.Min.Z : own.Max.Z), o.Transform);
+            low = Vector3.Min(low, at);
+            high = Vector3.Max(high, at);
+        }
+        return [low.X, low.Y, low.Z, high.X, high.Y, high.Z];
     }
 
     private void Run(WebClient client, string name, string? arg)
@@ -1435,7 +1541,8 @@ internal sealed class WebSession
             filament = o.Filament,
             plate = o.Plate,
             // Only one set on purpose: the middle of the box is where everything turns about otherwise.
-            pivot = o.PivotIsOwn ? Numbers(o.WorldCentre) : null
+            pivot = o.PivotIsOwn ? Numbers(o.WorldCentre) : null,
+            box = BoxOf(o)
         }).ToList();
         var assemblies = model.Scene.Assemblies.Select(a => new { id = NameOf(a), name = a.Name, open = a.IsExpanded }).ToList();
         foreach (var client in clients) ForgetBrokenAssemblies(client);
