@@ -1140,7 +1140,22 @@ internal sealed class WebSession
     {
         if (toolOwner != client || model.IsBusy || Find(m) is not { } o) return;
 
-        Vector3 point = Vector(m, "point"), normal = Vector(m, "normal");
+        Vector3 point, normal;
+        if (Text(m, "side") is { } side)
+        {
+            if (!Sides.TryGetValue(side, out var way) || FaceFrom(o.Mesh, o.Transform, way) is not { } found)
+            {
+                client.Tell(new { t = "notice", text = Sides.ContainsKey(side)
+                    ? $"No face of {o.Name} looks {side}." : $"There is no side {side}: top, bottom, front, back, left or right." });
+                return;
+            }
+            (point, normal) = found;
+        }
+        else
+        {
+            point = Vector(m, "point");
+            normal = Vector(m, "normal");
+        }
         if (!IsSane(point, 1e5f) || !IsSane(normal, 10f) || normal.Length() < 0.5f) return;
         normal = Vector3.Normalize(normal);
 
@@ -1160,6 +1175,104 @@ internal sealed class WebSession
         else if (model.IsAlignFaceMode) model.PickAlignFace(o, point, normal);
         else if (model.IsCentreFaceMode) model.PickCentreFace(o, point, normal);
     }
+
+    /// <summary>The sides a face can be named by. Front is towards the viewer of the Front view, as Library windows and doors face.</summary>
+    internal static readonly IReadOnlyDictionary<string, Vector3> Sides = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["top"] = Vector3.UnitZ, ["bottom"] = -Vector3.UnitZ, ["front"] = -Vector3.UnitY,
+        ["back"] = Vector3.UnitY, ["right"] = Vector3.UnitX, ["left"] = -Vector3.UnitX,
+    };
+
+    /// <summary>
+    /// The face of an object that looks one way: rays from outside, across that side of its box,
+    /// each landing as a click from that side would, and of the faces turned that way the one that
+    /// stands out furthest, nearest the middle. The middle alone was not enough - the top of a ring
+    /// has a hole there, and the front of a house its door, set back into the wall.
+    /// </summary>
+    internal static (Vector3 Point, Vector3 Normal)? FaceFrom(Mesh mesh, Matrix4x4 transform, Vector3 side)
+    {
+        var at = mesh.Positions.Select(p => Vector3.Transform(p, transform)).ToArray();
+        if (at.Length == 0 || mesh.TriangleCount == 0) return null;
+        var low = at.Aggregate(Vector3.Min);
+        var high = at.Aggregate(Vector3.Max);
+        var middle = (low + high) / 2;
+        var half = (high - low) / 2;
+
+        Vector3 across = MathF.Abs(side.X) > 0.5f ? Vector3.UnitY : Vector3.UnitX;
+        Vector3 up = Vector3.Cross(side, across);
+        float reachAcross = MathF.Abs(Vector3.Dot(half, across)), reachUp = MathF.Abs(Vector3.Dot(half, up));
+        Vector3 start = middle + side * (MathF.Abs(Vector3.Dot(half, side)) + 1);
+
+        const int Steps = 7;
+        var tries = new List<(float A, float B)>();
+        for (int i = -Steps; i <= Steps; i++)
+            for (int j = -Steps; j <= Steps; j++)
+                tries.Add((i * 0.95f / Steps, j * 0.95f / Steps));
+        (Vector3 Point, Vector3 Normal)? best = null;
+        float furthest = float.MinValue;
+        foreach (var (a, b) in tries.OrderBy(t => t.A * t.A + t.B * t.B))
+        {
+            var from = start + across * (a * reachAcross) + up * (b * reachUp);
+            if (Nearest(at, mesh.Indices, from, -side) is not { } hit || Vector3.Dot(hit.Normal, side) <= 0.5f) continue;
+            // Nearer the middle comes first, so only a face standing out further takes its place.
+            float reach = Vector3.Dot(hit.Point, side);
+            if (reach > furthest + 0.01f)
+            {
+                furthest = reach;
+                best = hit;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Where a ray first meets the mesh, and which way the triangle it meets looks.</summary>
+    private static (Vector3 Point, Vector3 Normal)? Nearest(Vector3[] at, List<int> indices, Vector3 from, Vector3 way)
+    {
+        float best = float.MaxValue;
+        Vector3 normal = default;
+        for (int i = 0; i + 2 < indices.Count; i += 3)
+        {
+            Vector3 a = at[indices[i]], b = at[indices[i + 1]], c = at[indices[i + 2]];
+            Vector3 ab = b - a, ac = c - a;
+            Vector3 p = Vector3.Cross(way, ac);
+            float det = Vector3.Dot(ab, p);
+            if (MathF.Abs(det) < 1e-12f) continue;
+            float inv = 1 / det;
+            Vector3 s = from - a;
+            float u = Vector3.Dot(s, p) * inv;
+            if (u < 0 || u > 1) continue;
+            Vector3 q = Vector3.Cross(s, ab);
+            float v = Vector3.Dot(way, q) * inv;
+            if (v < 0 || u + v > 1) continue;
+            float t = Vector3.Dot(ac, q) * inv;
+            if (t <= 0 || t >= best) continue;
+            var n = Vector3.Cross(ab, ac);
+            if (n.LengthSquared() < 1e-20f) continue;
+            best = t;
+            normal = Vector3.Normalize(n);
+        }
+        return best < float.MaxValue ? (from + way * best, normal) : null;
+    }
+
+    /// <summary>What a slicer would want to know of one object: whether it is closed, how much plastic, how big.</summary>
+    public Task<object?> Check(Guid id) => On<object?>(() =>
+    {
+        if (Find(id) is not { } o) return null;
+        var world = new Mesh(o.Mesh.Positions.Select(p => Vector3.Transform(p, o.Transform)), o.Mesh.Indices);
+        var health = world.CheckHealth();
+        var box = BoxOf(o);
+        return new
+        {
+            id = o.Id,
+            name = o.Name,
+            watertight = health.IsWatertight && !health.IsInsideOut,
+            verdict = health.Describe(),
+            volumeCm3 = Math.Round(health.VolumeCm3, 3),
+            areaMm2 = Math.Round(world.ComputeSurfaceArea(), 1),
+            triangles = health.TriangleCount,
+            size = new[] { box[3] - box[0], box[4] - box[1], box[5] - box[2] }.Select(v => MathF.Round(v, 3)),
+        };
+    });
 
     // --- Versions kept in the project's file, as File > Save version and Versions do in the app ---
 
@@ -1372,7 +1485,22 @@ internal sealed class WebSession
             model.HoverSurfaceInfo(null, Vector3.Zero, Vector3.Zero);
             return;
         }
-        Vector3 point = Vector(m, "point"), normal = Vector(m, "normal");
+        Vector3 point, normal;
+        if (Text(m, "side") is { } side)
+        {
+            if (!Sides.TryGetValue(side, out var way) || FaceFrom(o.Mesh, o.Transform, way) is not { } found)
+            {
+                client.Tell(new { t = "notice", text = Sides.ContainsKey(side)
+                    ? $"No face of {o.Name} looks {side}." : $"There is no side {side}: top, bottom, front, back, left or right." });
+                return;
+            }
+            (point, normal) = found;
+        }
+        else
+        {
+            point = Vector(m, "point");
+            normal = Vector(m, "normal");
+        }
         if (!IsSane(point, 1e5f) || !IsSane(normal, 10f) || normal.Length() < 0.5f) return;
         model.HoverSurfaceInfo(o, point, Vector3.Normalize(normal));
     }

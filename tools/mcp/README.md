@@ -1,74 +1,54 @@
-# 3DFastCraft for an AI model (MCP) - a sketch
+# 3DFastCraft for an AI model (MCP)
 
-`fastcraft_mcp.py` lets a model work in 3DFastCraft through the
+`3DFastCraft.exe --mcp` lets a model work in 3DFastCraft through the
 [Model Context Protocol](https://modelcontextprotocol.io/): insert and size parts, run any tool,
-fill in its settings, click a face, see a drawing of the result and save an STL.
+fill in its settings, click a face, check that a part is closed, see a drawing of the result and
+save an STL.
 
-It speaks to the app's **web interface**, the same way a browser does, so the app itself needs
-nothing new. The model gets what a person in a browser gets, and is refused what they would be.
-
-> [!WARNING]
-> **Not for public networks.** The web interface has no encryption and one password for everybody.
-> Run the app and this server on the same computer, or on a network you trust.
+With `--mcp` the app opens **no window**. The model's client starts it and talks to it over
+standard input and output, and it closes when the client does. Nothing else is needed: no Python,
+no packages, no port and no password, and nobody else on the network can reach it.
 
 ## For the user: setting it up
 
-1. **Python 3.10 or later**, and the three packages it needs:
-
-   ```
-   pip install mcp websockets httpx
-   ```
-
-2. **Start 3DFastCraft with the web interface**, with a password of your own so it stays the same
-   between starts (8 characters or more):
-
-   ```
-   3DFastCraft.exe --web --web-password=choose-a-password --web-no-browser
-   ```
-
-3. **Tell your MCP client about it.** Most clients take the same block - Claude Desktop in
+1. **Tell your MCP client about the app.** Most clients take the same block - Claude Desktop in
    `claude_desktop_config.json`, LM Studio in `mcp.json`, Cursor in `.cursor/mcp.json`:
 
    ```json
    {
      "mcpServers": {
        "3dfastcraft": {
-         "command": "python",
-         "args": ["F:/3DFastCraft/tools/mcp/fastcraft_mcp.py"],
-         "env": {
-           "FASTCRAFT_URL": "http://127.0.0.1:8420",
-           "FASTCRAFT_PASSWORD": "choose-a-password"
-         }
+         "command": "C:/Tools/3DFastCraft.exe",
+         "args": ["--mcp"]
        }
      }
    }
    ```
 
-   Claude Code: `claude mcp add 3dfastcraft -e FASTCRAFT_URL=http://127.0.0.1:8420 -e FASTCRAFT_PASSWORD=choose-a-password -- python F:/3DFastCraft/tools/mcp/fastcraft_mcp.py`
+   Claude Code: `claude mcp add 3dfastcraft -- C:/Tools/3DFastCraft.exe --mcp`
 
-4. **Ask for something**: *"Make a 60 x 40 x 20 mm box with 2 mm walls and save it as box.stl."*
+2. **Ask for something**: *"Make a 60 x 40 x 20 mm box with 2 mm walls and save it as box.stl."*
 
-To **watch** the model work, let it join the scene in the app's window - ask it to
-`open_scene("window")` - or open the scene in a browser: File > Web link in the app lists them.
+**Where the work goes.** Each scene saves itself as a project in the same folder as the web
+interface's projects: `web` beside the exe, or `Documents\3DFastCraft web projects` where that
+folder cannot be written. Open one in the app afterwards to carry on by hand. `--mcp-folder=path`
+puts them somewhere else. A file the model saves with a path that is not whole goes there too.
 
 **Which local model.** It has to call tools well: Qwen 2.5 or 3, Llama 3.1 or later, Mistral Small
 and the like, 14B or larger, 30B and up for anything with several steps. One that can see images
-gets much more from `picture`. No training is needed to start: the server tells the model how to
+gets much more from `picture`. No training is needed to start: the app tells the model how to
 work (below) when it connects.
-
-| Setting | Default |
-|---|---|
-| `FASTCRAFT_URL` | `http://127.0.0.1:8420`; another computer's address works too, on a network you trust |
-| `FASTCRAFT_PASSWORD` | the one given with `--web-password`, or shown in File > Web link |
 
 ## For the model: how to work
 
-The server sends this to the model when it connects; it is here to be read and improved.
+The app sends this to the model when it connects; it is here to be read and improved.
 
 - Units are **millimetres**, **Z is up**, the plate lies at Z = 0 with its middle at X = 0, Y = 0.
-- **`open_scene` first**: `""` for a new scene, `"window"` for the app's window, or a project's name.
+- **A new scene is open from the start.** `open_scene(name)` opens a saved project instead;
+  `list_projects` shows them. `save_project(name)` names the scene; it saves itself anyway.
 - **Look before and after**: `get_scene` after every change - each object's id, size and box -
-  and `picture` when the shape matters.
+  `picture` when the shape matters, and `check(id)` after a boolean or a cut to see that the part
+  is still closed (watertight) and how much plastic it takes.
 - **Simple changes are one command**, on the selection: `select([...])`, then
   `run("duplicate")`, `run("mirror", "X")`, `run("boolean", "Union")`, `run("undo")`...
   `run`'s description lists every command.
@@ -80,32 +60,40 @@ The server sends this to the model when it connects; it is here to be read and i
   by its label or id, then `run("apply")` - or `run("cancel")`. One tool is open at a time.
   Some panels (Hollow, Round, Text, the Library...) carry their own buttons, listed among the
   fields as kind `button`: press one with `set_field(its label, "")`.
-- **A tool that wants a face** gets one from `click(id, point, normal)`: a point on the surface and
-  the way the face looks. The top of a part is (its middle X, middle Y, max Z) with normal (0, 0, 1).
+- **A tool that wants a face** gets one from `click(id, face="top")`: top, bottom, front, back,
+  left or right. Front faces -Y, as Library windows and doors do. It is the face standing out
+  furthest that way: the top of a ring is the ring, not the hole, and the front of a house is its
+  wall, not the back of the door's opening. Any other face:
+  `click(id, point=[x, y, z], normal=[x, y, z])`. `add=true` adds a face, as Ctrl+click does.
 - **The Library**: `library("gear")` finds parts, `run("library", id)` inserts one with its panel.
 - **When something is refused**, the reason is in `notices` or `status`. Change what it says is
-  wrong, or undo - do not repeat the same call.
+  wrong, or undo - do not repeat the same call. Work still running after two minutes answers with
+  `running`: look again with `get_scene`.
 - **`save_file(path)`** writes .stl, .3mf or .obj.
 
 ### A worked example
 
 ```
-open_scene("")
-run("insert", "Cube")                         -> selected: [cube]
+run("insert", "Cube")                          -> selected: [cube]
 set_object(cube, size=[60, 40, 20], position=[0, 0, 10])
-run("split"); get_tool()                       -> fields: Across, At, Keep, ...
+run("split"); click(cube, face="top")          -> the cut lies along the top
+get_tool()                                     -> fields: At, Keep, ...
 set_field("At", "12"); run("apply")            -> two parts, cut 12 mm up
+check(part)                                    -> watertight, volume
 picture()                                      -> look at it
-save_file("C:/Users/me/box.stl")
+save_file("box.stl")
 ```
+
+A whole session written out: [`tools/examples/house_mcp.py`](../examples/house_mcp.py) starts the app
+with `--mcp` and builds a house to your numbers - Library roof, door and windows, brick walls -
+with these tools alone (`pip install mcp`). The test `McpTests` builds the same house.
 
 ## What it is, and what it is not yet
 
-- **Twelve tools**, not one per command: every tool described costs the model context on every
+- **Fourteen tools**, not one per command: every tool described costs the model context on every
   turn, and choosing a command by name from a list works better than choosing among a hundred tools.
-- **Faces are given as coordinates.** A model is poor at that; naming them - "the top face of the
-  Cube" - is the next thing worth adding.
-- **No watertightness or volume** in `get_scene` yet; the app knows them, the web interface does
-  not send them.
+- **It works as the web interface does.** Underneath, each request is one of the web interface's
+  messages, so the model can do what a person in a browser can and is refused what they would be.
+- **No window to watch it in.** Open the project in the app afterwards, or ask for `picture`.
 - **`picture` is the Blueprint**: front, top, right and isometric with dimensions, not a shaded view.
-- If MCP is ever replaced, only this file changes: underneath it is the web interface's own protocol.
+- **A tool that asks for a file** - a picture to emboss, a model to import - cannot be given one.

@@ -1,0 +1,538 @@
+using System.ComponentModel;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FastCraft3D.Web;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace FastCraft3D.Mcp;
+
+/// <summary>
+/// What a model can do, as MCP tools. Fourteen rather than one for each command: every tool
+/// described to a model costs it context on every turn, and a model does better choosing a
+/// command by name from a list it is given than picking among a hundred tools.
+///
+/// Underneath, one scene at a time, joined as a browser would join it: requests go in as the web
+/// interface's messages and the scene's state comes back as it does to a browser.
+/// </summary>
+internal sealed class McpTools(string folder) : IAsyncDisposable
+{
+    public const string Instructions = """
+        You are working in 3DFastCraft, a 3D modelling app for 3D printing.
+
+        Units are millimetres, Z is up, the plate lies at Z = 0 with its middle at X = 0, Y = 0.
+        Every object has an id; get_scene gives each one's size and its box (min, max) in the world.
+
+        How to work:
+        - A new scene is open from the start. open_scene(name) opens a saved project instead;
+          list_projects shows them. Scenes save themselves among the projects; save_project names one.
+        - Look before and after: get_scene after every change, picture when the shape matters,
+          check(id) after a boolean or a cut to see that the part is still closed (watertight).
+        - Simple changes are one command: run("insert", "Cube"), run("duplicate"), run("delete"),
+          run("mirror", "X"), run("boolean", "Union"), run("undo"). Commands work on the selection,
+          so select([...ids]) first: it selects exactly those, the last being a subtraction's cutter.
+        - Size, place, name and color exactly with set_object(id, size=..., position=..., rotation=...,
+          name=..., colour=...): position is where the middle of its box goes. It needs no selection.
+          Resting it on the plate: run("settle") with it selected.
+        - Tools with settings (split, subtract, hollow, emboss, text, round, the Library...) open a
+          panel: run the command, read get_tool, set_field each setting, then run("apply"), or
+          run("cancel") to put it down. One tool is open at a time. Some panels (Hollow, Round, Text,
+          the Library...) carry their own buttons, listed among the fields as kind "button": press one
+          with set_field(its label, "").
+        - A tool that asks for a face (Split along a face, Emboss, Cladding, Keyhole, Studs, Place on
+          face, Measure, Set pivot) is given one with click(id, face="top"): top, bottom, front, back,
+          left or right. Front faces -Y, the way Library windows and doors face. For any other face
+          give a point on the surface and the way it looks: click(id, point=[x,y,z], normal=[x,y,z]).
+          Read get_tool's summary for what it wants next.
+        - Parts from the Library: library("gear") to find one, run("library", its id), then its panel.
+        - When something is refused, the reason is in the result's notices or status. Do not repeat
+          the same call; change what it says is wrong, or undo.
+        - save_file writes STL, 3MF or OBJ.
+        """;
+
+    private const string Commands = """
+        Runs one command; most work on the selection.
+        Insert: insert (Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon, Tetrahedron),
+          custom, text, sketch, hole, library (a part's id from library()).
+        Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
+          colour (#RRGGBB), group, ungroup, selectall, deselect, invert, plate (number), filament (number).
+        Shape: simplify, smooth, round, twist, taper, bend, grow, trim, hollow, fillup, repeat, hull,
+          repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart.
+        Combine: boolean (Union or Intersect, two or more selected), subtract (opens a panel), split,
+          splitconnect, connect, fitcheck.
+        Surface: emboss, texture, cladding, studs, keyhole, surface.
+        Align: settle (drop to plate), dropdown, lay (place on face), bestface, alignto, alignface,
+          centreface, fitbed, distribute, align (X:Minimum, Y:Centre, Z:Maximum, X:Distribute...),
+          mirror (X, Y or Z), toaxes, pivot, pivotcentre.
+        Look: measure, hideselection, showonly, showall, lockselection, unlockall.
+        With a panel open: apply, cancel.
+        """;
+
+    // The commands the app takes; anything else it ignores without a word, which a model would take for success.
+    private static readonly HashSet<string> Known =
+    [
+        "insert", "custom", "text", "sketch", "hole", "library", "copy", "cut", "paste", "duplicate", "delete", "undo", "redo",
+        "colour", "group", "ungroup", "selectall", "deselect", "invert", "plate", "filament", "simplify", "smooth", "round",
+        "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "mould", "voronoi",
+        "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "connect", "fitcheck",
+        "emboss", "texture", "cladding", "studs", "keyhole", "surface", "settle", "dropdown", "lay", "bestface", "alignto",
+        "alignface", "centreface", "fitbed", "distribute", "align", "mirror", "toaxes", "pivot", "pivotcentre", "measure",
+        "hideselection", "showonly", "showall", "hideall", "lockselection", "unlockall", "lockall", "swaphidden", "swaplocked",
+        "assemble", "leaveassembly", "reassemble", "updateassembly", "apply", "cancel",
+    ];
+
+    /// <summary>How long the scene has to stay still before a request counts as done: a command that opens a panel answers more than once.</summary>
+    private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>After this the model is told the work is still running rather than kept waiting: a client gives up on a call before long.</summary>
+    internal static TimeSpan Longest { get; set; } = TimeSpan.FromMinutes(2);
+
+    private readonly WebProjects projects = new(folder);
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly List<string> notices = [];
+    private WebSession? session;
+    private WebClient? client;
+    private volatile JsonObject? state;
+    private TaskCompletionSource changed = Fresh();
+    private int sent;
+
+    private static TaskCompletionSource Fresh() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Every tool, for the server's list.</summary>
+    public IEnumerable<McpServerTool> All() =>
+        GetType().GetMethods().Where(m => m.GetCustomAttribute<McpServerToolAttribute>() is not null)
+            .Select(m => McpServerTool.Create(m, this));
+
+    // --- The tools -------------------------------------------------------------------
+
+    [McpServerTool(Name = "list_projects", ReadOnly = true), Description("The saved projects and folders, the newest first, and models (STL, OBJ) kept beside them.")]
+    public Task<JsonNode?> ListProjects([Description("A folder among them, or \"\" for the top.")] string folder = "") => Do(() =>
+    {
+        if (!projects.HasFolder(folder)) throw new McpException($"There is no folder {folder}.");
+        return Task.FromResult(JsonSerializer.SerializeToNode(projects.List(folder), WebSession.Json));
+    });
+
+    [McpServerTool(Name = "open_scene"), Description("Opens a saved project by its name, or \"\" for a new empty scene. The scene open before is saved and closed.")]
+    public Task<JsonNode?> OpenScene(string name = "") => Do(async () =>
+    {
+        await Open(name.Trim());
+        return Summary(true);
+    });
+
+    [McpServerTool(Name = "get_scene", ReadOnly = true), Description(
+        "Every object with its id, name, size and box in millimetres, where it is and how it is turned, " +
+        "its color, and whether it is selected, hidden or locked. Also what can be undone.")]
+    public Task<JsonNode?> GetScene() => Do(async () =>
+    {
+        await Ensure();
+        var s = state!;
+        var picks = s["picks"]!.AsArray().Select(p => (string?)p).ToHashSet();
+        var objects = new JsonArray();
+        foreach (var o in s["objects"]!.AsArray().OfType<JsonObject>())
+        {
+            var (low, high) = Box(o);
+            var one = new JsonObject
+            {
+                ["id"] = (string?)o["id"],
+                ["name"] = (string?)o["name"],
+                ["size"] = Numbers(low.Zip(high, (a, b) => b - a)),
+                ["min"] = Numbers(low),
+                ["max"] = Numbers(high),
+                ["position"] = Numbers(o["p"]!.AsArray().Select(v => (double)v!)),
+                ["rotation"] = Numbers(o["r"]!.AsArray().Select(v => (double)v!)),
+                ["colour"] = (string?)o["colour"],
+                ["triangles"] = (int)o["tris"]!,
+                ["selected"] = picks.Contains((string?)o["id"]),
+            };
+            if ((bool)o["hidden"]!) one["hidden"] = true;
+            if ((bool)o["locked"]!) one["locked"] = true;
+            if ((string?)o["assembly"] is { } assembly) one["assembly"] = assembly;
+            objects.Add(one);
+        }
+        var answer = Summary(true);
+        answer["objects"] = objects;
+        answer["plate"] = s["plate"]?.DeepClone();
+        answer["redo"] = s["redo"]?.DeepClone();
+        return answer;
+    });
+
+    [McpServerTool(Name = "run"), Description(Commands)]
+    public Task<JsonNode?> Run(string command, string argument = "") => Do(async () =>
+    {
+        command = command.Trim().ToLowerInvariant();
+        if (!Known.Contains(command)) throw new McpException($"There is no command \"{command}\". The tool's description lists them.");
+        await Ensure();
+        var message = new JsonObject { ["cmd"] = command };
+        if (argument.Length > 0) message["arg"] = argument;
+        return Summary(await Ask("run", message));
+    });
+
+    [McpServerTool(Name = "select"), Description("Selects exactly these objects, by id, in this order - the last is the cutter of a subtraction. An empty list selects nothing.")]
+    public Task<JsonNode?> Select(string[] ids) => Do(async () =>
+    {
+        await Ensure();
+        foreach (var id in ids) Object(id);
+        return Summary(await Ask("select", new JsonObject { ["ids"] = new JsonArray(ids.Select(i => (JsonNode?)i).ToArray()) }));
+    });
+
+    [McpServerTool(Name = "set_object"), Description(
+        "Sets one object's properties by its id, without selecting it; each change is a step to undo. " +
+        "Leave out what is not to change.")]
+    public Task<JsonNode?> SetObject(string id,
+        [Description("Where the middle of its box goes, [x, y, z] in mm.")] double[]? position = null,
+        [Description("[x, y, z] in degrees.")] double[]? rotation = null,
+        [Description("[width, depth, height] in mm along its own axes.")] double[]? size = null,
+        string? name = null,
+        [Description("\"#RRGGBB\"")] string? colour = null,
+        int? plate = null, int? filament = null, bool? hidden = null, bool? locked = null) => Do(async () =>
+    {
+        await Ensure();
+        Object(id);
+        foreach (var (what, v) in new[] { ("position", position), ("rotation", rotation), ("size", size) })
+            if (v is not null && (v.Length != 3 || v.Any(n => !double.IsFinite(n))))
+                throw new McpException($"{what} takes three numbers.");
+
+        var changes = new JsonObject { ["id"] = id };
+        if (rotation is not null) changes["rotation"] = Numbers(rotation);
+        if (size is not null) changes["size"] = Numbers(size);
+        if (name is not null) changes["name"] = name;
+        if (colour is not null) changes["colour"] = colour;
+        if (plate is not null) changes["plate"] = plate;
+        if (filament is not null) changes["filament"] = filament;
+        if (hidden is not null) changes["hidden"] = hidden;
+        if (locked is not null) changes["locked"] = locked;
+        bool finished = changes.Count == 1 || await Ask("set", changes);
+
+        if (position is not null && finished)
+        {
+            // The app places an object by its origin, which is not always the middle of its box.
+            var o = Object(id);
+            var (low, high) = Box(o);
+            var at = o["p"]!.AsArray().Select(v => (double)v!).ToArray();
+            finished = await Ask("set", new JsonObject
+            {
+                ["id"] = id,
+                ["position"] = Numbers(Enumerable.Range(0, 3).Select(i => at[i] + position[i] - (low[i] + high[i]) / 2)),
+            });
+        }
+        return Summary(finished);
+    });
+
+    [McpServerTool(Name = "get_tool", ReadOnly = true), Description(
+        "The panel of the tool that is open: what it says it wants, and each setting with its id, label, kind, " +
+        "value, unit and the choices it takes. Null when no tool is open.")]
+    public Task<JsonNode?> GetTool() => Do(async () =>
+    {
+        await Ensure();
+        return Tool();
+    });
+
+    [McpServerTool(Name = "set_field"), Description(
+        "Sets one setting of the open tool, by its id or its label. A tick takes \"true\" or \"false\", " +
+        "a choice the id of one of its choices, a button \"\" to press it.")]
+    public Task<JsonNode?> SetField(string field, string value) => Do(async () =>
+    {
+        await Ensure();
+        if (state!["tool"] is not JsonObject tool) throw new McpException("No tool is open.");
+        var fields = tool["fields"]!.AsArray().OfType<JsonObject>().ToList();
+        var found = fields.FirstOrDefault(f => (string?)f["id"] == field)
+            ?? fields.FirstOrDefault(f => string.Equals((string?)f["label"], field.Trim(), StringComparison.OrdinalIgnoreCase)
+                                          && (string?)f["kind"] != "note")
+            ?? throw new McpException($"The tool has no setting \"{field}\". Read get_tool.");
+        bool finished = await Ask("field", new JsonObject { ["id"] = (string?)found["id"], ["value"] = value });
+        var answer = Tool();
+        if (!finished) answer["running"] = StillRunning;
+        return answer;
+    });
+
+    [McpServerTool(Name = "click"), Description(
+        "Clicks a face of an object, for a tool that asks for one. Name the side it faces - top, bottom, " +
+        "front (-Y), back, left (-X) or right - or give a point on its surface and the way that face looks.")]
+    public Task<JsonNode?> Click(string id,
+        [Description("top, bottom, front, back, left or right; or leave it out and give point and normal.")] string face = "",
+        [Description("[x, y, z] in mm, on the surface.")] double[]? point = null,
+        [Description("[x, y, z], the way the face looks.")] double[]? normal = null,
+        [Description("Adds this face to the ones picked, as Ctrl+click does - cladding round several walls.")] bool add = false) => Do(async () =>
+    {
+        await Ensure();
+        Object(id);
+        var message = new JsonObject { ["id"] = id };
+        if (face.Trim().Length > 0)
+        {
+            if (!WebSession.Sides.ContainsKey(face.Trim())) throw new McpException("face is one of top, bottom, front, back, left or right.");
+            message["side"] = face.Trim();
+        }
+        else if (point is { Length: 3 } && normal is { Length: 3 })
+        {
+            message["point"] = Numbers(point);
+            message["normal"] = Numbers(normal);
+        }
+        else throw new McpException("Name a face, or give a point and a normal of three numbers each.");
+        if (add) message["add"] = true;
+
+        if (state!["tool"] is null) throw new McpException("No tool is open that wants a face. Run one first, e.g. run(\"split\").");
+        bool finished = await Ask("face", message);
+        var answer = Tool();
+        if (!finished) answer["running"] = StillRunning;
+        return answer;
+    });
+
+    [McpServerTool(Name = "check", ReadOnly = true), Description(
+        "Whether one object is closed and ready to print (watertight), its volume in cm3, surface area in mm2, " +
+        "size and triangles. Worth asking after a boolean, a cut or a repair.")]
+    public Task<JsonNode?> Check(string id) => Do(async () =>
+    {
+        await Ensure();
+        Object(id);
+        return JsonSerializer.SerializeToNode(await session!.Check(Guid.Parse(id)), WebSession.Json)
+               ?? throw new McpException($"No object {id}.");
+    });
+
+    [McpServerTool(Name = "library", ReadOnly = true), Description(
+        "Parts the Library makes to your numbers - gears, boxes, hinges, threads, windows, roofs... - by id, title " +
+        "and what each is. Insert one with run(\"library\", id), then set it in its panel.")]
+    public Task<JsonNode?> Library(string search = "") => Do(() =>
+    {
+        var words = search.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var found = WebSession.Library
+            .Where(g => words.All(w => $"{g.Title} {g.Category} {g.Summary}".Contains(w, StringComparison.InvariantCultureIgnoreCase)))
+            .Select(g => (JsonNode?)new JsonObject { ["id"] = g.Id, ["title"] = g.Title, ["category"] = g.Category, ["about"] = g.Summary });
+        return Task.FromResult<JsonNode?>(new JsonArray(found.ToArray()));
+    });
+
+    [McpServerTool(Name = "picture", ReadOnly = true), Description(
+        "A drawing of the parts: front, top and right views and an isometric, with the overall dimensions. " +
+        "The selection when asked, otherwise everything shown.")]
+    public async Task<IEnumerable<ContentBlock>> Picture(bool selected_only = false)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            await Ensure();
+            // Drawn for nobody in particular, nothing is selected, so everything shown is drawn.
+            var drawn = await session!.Blueprint(selected_only ? client!.Id : "",
+                new WebBlueprint(Parts: false, Title: "", Paper: 0, Landscape: true, ThirdAngle: false, Hidden: true, Dimensions: true,
+                    Every: false, Isometric: true, Fill: true, HideSmall: false, HideOverlaps: false, ScaleFormat: "", Page: 0, Dpi: 72))
+                ?? throw new McpException(selected_only ? "Nothing shown is selected." : "There is nothing on the plate to draw.");
+            return [ImageContentBlock.FromBytes(drawn.Png, "image/png"), new TextContentBlock { Text = drawn.Summary }];
+        }
+        catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
+        finally { gate.Release(); }
+    }
+
+    [McpServerTool(Name = "save_file"), Description(
+        "Writes the parts to a file: .stl, .3mf or .obj by the path's ending. A path that is not whole goes " +
+        "among the projects. Everything shown, or only the selection.")]
+    public Task<JsonNode?> SaveFile(string path, bool selected_only = false) => Do(async () =>
+    {
+        await Ensure();
+        string kind = Path.GetExtension(path).ToLowerInvariant();
+        if (kind is not (".stl" or ".3mf" or ".obj")) throw new McpException("The path has to end in .stl, .3mf or .obj.");
+        var bytes = await session!.Export(kind, selected_only ? client!.Id : null)
+                    ?? throw new McpException("There is nothing to save.");
+        string target = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        await File.WriteAllBytesAsync(target, bytes);
+        return new JsonObject { ["written"] = target, ["bytes"] = bytes.Length };
+    });
+
+    [McpServerTool(Name = "save_project"), Description(
+        "Saves the scene among the projects now, under a name of your choosing; it saves itself anyway as you work, " +
+        "under a name made up for it.")]
+    public Task<JsonNode?> SaveProject(string name = "") => Do(async () =>
+    {
+        await Ensure();
+        if (name.Trim().Length > 0) await Ask("project", new JsonObject { ["name"] = name.Trim() });
+        await Ask("save", null);
+        var answer = Summary(true);
+        answer["project"] = state!["project"]?.DeepClone();
+        return answer;
+    });
+
+    // --- The scene underneath ----------------------------------------------------------------
+
+    private const string StillRunning = "It is still running: look again with get_scene in a while.";
+
+    /// <summary>One call at a time: the client may send several at once, and each waits on the scene settling.</summary>
+    private async Task<JsonNode?> Do(Func<Task<JsonNode?>> work)
+    {
+        await gate.WaitAsync();
+        try { return await work(); }
+        catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
+        finally { gate.Release(); }
+    }
+
+    /// <summary>The client is told only that a call failed, unless the failure is an McpException; the model needs the reason to do anything else.</summary>
+    private static McpException Fault(Exception ex) => new($"Something went wrong: {ex.GetBaseException().Message}", ex);
+
+    private async Task Ensure()
+    {
+        if (session is null) await Open("");
+    }
+
+    private async Task Open(string name)
+    {
+        await Leave();
+        WebSession made;
+        try { made = await WebSession.New(projects, name.Length > 0 ? name : null); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
+        {
+            throw new McpException($"The project \"{name}\" could not be opened: {ex.Message} list_projects shows what there is.");
+        }
+
+        var me = new WebClient();
+        state = null;
+        sent = 0;
+        session = made;
+        client = me;
+        _ = Listen(me);
+        await made.Join(me, []);
+        for (int i = 0; i < 100 && state is null; i++) await Task.Delay(50);
+        if (state is null) throw new McpException("The scene did not answer.");
+    }
+
+    private async Task Leave()
+    {
+        if (session is null) return;
+        var (was, me) = (session, client!);
+        session = null;
+        client = null;
+        await was.Leave(me);
+        me.Finish();
+        await was.Close();
+    }
+
+    private async Task Listen(WebClient me)
+    {
+        await foreach (var bytes in me.Heard.ReadAllAsync())
+        {
+            if (JsonNode.Parse(bytes) is not JsonObject message) continue;
+            switch ((string?)message["t"])
+            {
+                case "state":
+                    state = message;
+                    Interlocked.Exchange(ref changed, Fresh()).TrySetResult();
+                    break;
+                case "notice":
+                    lock (notices) notices.Add((string?)message["text"] ?? "");
+                    break;
+                case "files":
+                    lock (notices) notices.Add("The tool wants a file to work from, which cannot be given here.");
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sends a request and waits until it has been dealt with and the scene has stayed still for a
+    /// moment. False when it is still running after <see cref="Longest"/>.
+    /// </summary>
+    private async Task<bool> Ask(string command, JsonObject? more)
+    {
+        var message = more ?? [];
+        message["c"] = command;
+        message["n"] = ++sent;
+        int number = sent;
+        await session!.Handle(client!, JsonSerializer.SerializeToElement(message));
+
+        var until = DateTime.UtcNow + Longest;
+        while (DateTime.UtcNow < until)
+        {
+            var waiting = changed.Task;
+            if (await Task.WhenAny(waiting, Task.Delay(Quiet)) == waiting) continue;
+            if (state is { } s && (int)s["done"]! >= number && s["busy"] is null) return true;
+        }
+        return false;
+    }
+
+    /// <summary>An object of the scene's by its id, or the model is told there is none.</summary>
+    private JsonObject Object(string id) =>
+        state!["objects"]!.AsArray().OfType<JsonObject>().FirstOrDefault(o => (string?)o["id"] == id)
+        ?? throw new McpException($"There is no object {id}. get_scene lists them.");
+
+    private static (double[] Low, double[] High) Box(JsonObject o)
+    {
+        var b = o["box"]!.AsArray().Select(v => Math.Round((double)v!, 3)).ToArray();
+        return (b[..3], b[3..]);
+    }
+
+    private static JsonArray Numbers(IEnumerable<double> values) =>
+        new(values.Select(v => (JsonNode?)Math.Round(v, 3)).ToArray());
+
+    /// <summary>What the app has said since it was last asked: what the status bar and its notices would show.</summary>
+    private JsonObject Said()
+    {
+        var s = state!;
+        var answer = new JsonObject { ["status"] = s["status"]?.DeepClone() };
+        if ((string?)s["notice"] is { Length: > 0 } notice) answer["notice"] = notice;
+        lock (notices)
+        {
+            if (notices.Count > 0) answer["notices"] = new JsonArray(notices.Select(n => (JsonNode?)n).ToArray());
+            notices.Clear();
+        }
+        if (s["held"] is { } held) answer["held"] = held.DeepClone();
+        return answer;
+    }
+
+    private JsonObject Summary(bool finished)
+    {
+        var s = state!;
+        var answer = Said();
+        answer["objects"] = s["objects"]!.AsArray().Count;
+        answer["selected"] = s["picks"]?.DeepClone();
+        answer["tool"] = s["tool"] is JsonObject t
+            ? new JsonObject { ["title"] = t["title"]?.DeepClone(), ["summary"] = t["summary"]?.DeepClone(), ["ready"] = t["ready"]?.DeepClone() }
+            : null;
+        answer["undo"] = s["undo"]?.DeepClone();
+        if (!finished) answer["running"] = StillRunning;
+        return answer;
+    }
+
+    private JsonObject Tool()
+    {
+        if (state!["tool"] is not JsonObject tool)
+        {
+            var none = Said();
+            none["tool"] = null;
+            return none;
+        }
+        var fields = new JsonArray();
+        foreach (var f in tool["fields"]!.AsArray().OfType<JsonObject>())
+        {
+            if ((string?)f["kind"] == "hidden") continue;
+            var kept = new JsonObject();
+            foreach (var (key, value) in f)
+                if (key is "value" or "enabled" || !IsEmpty(value)) kept[key] = value?.DeepClone();
+            fields.Add(kept);
+        }
+        var answer = new JsonObject
+        {
+            ["title"] = tool["title"]?.DeepClone(),
+            ["summary"] = tool["summary"]?.DeepClone(),
+            ["apply"] = tool["apply"]?.DeepClone(),
+            ["ready"] = tool["ready"]?.DeepClone(),
+            ["picks"] = tool["picks"]?.DeepClone(),
+            ["fields"] = fields,
+        };
+        foreach (var (key, value) in Said()) answer[key] = value?.DeepClone();
+        return answer;
+    }
+
+    private static bool IsEmpty(JsonNode? value) => value is null || value.GetValueKind() switch
+    {
+        JsonValueKind.False => true,
+        JsonValueKind.String => ((string?)value)!.Length == 0,
+        JsonValueKind.Number => (double)value == 0,
+        _ => false,
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        await gate.WaitAsync();
+        try { await Leave(); }
+        finally { gate.Release(); }
+    }
+}

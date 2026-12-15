@@ -27,6 +27,9 @@ public partial class App : Application
     /// </summary>
     public static bool NoStartPage { get; private set; }
 
+    /// <summary>--mcp: no window, a model talking to the app over standard input and output. See tools/mcp/README.md.</summary>
+    public static bool Mcp { get; private set; }
+
     /// <summary>The web interface, when --web asked for it. See docs/plan-web-ui.md.</summary>
     public static FastCraft3D.Web.WebOptions? Web { get; private set; }
 
@@ -54,11 +57,17 @@ public partial class App : Application
         Opening = IncomingFiles.Wanted(e.Args);
         Web = FastCraft3D.Web.WebOptions.From(e.Args);
         NoStartPage = e.Args.Contains("--no-start-page", StringComparer.OrdinalIgnoreCase);
+        Mcp = e.Args.Contains("--mcp", StringComparer.OrdinalIgnoreCase);
 
         // Off the UI thread: telling Explorer an association changed can take a moment.
         Task.Run(ShellRegistration.RegisterProjectFile);
 
         base.OnStartup(e);
+
+        // Set here rather than in App.xaml, where it cannot be left out: with --mcp there is no
+        // window at all, and the app lives until the model's client hangs up.
+        if (Mcp) FastCraft3D.Mcp.McpHost.Start(this, e.Args);
+        else StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
     }
 
     /// <summary>
@@ -112,6 +121,14 @@ public partial class App : Application
         // single layout fault into a stack overflow, which kills the process outright with no
         // dialog at all and is exactly the crash it was written to prevent.
         if (Interlocked.Exchange(ref reported, 1) == 1) return;
+
+        // Nobody is at the screen to close a box, and the client reads only what MCP says.
+        if (Mcp)
+        {
+            Console.Error.WriteLine(e.Exception);
+            reported = 0;
+            return;
+        }
 
         // Before the dialog, because the dialog pumps the dispatcher and anything could happen
         // under it. The window is gone on the graphics failure, which has nothing to keep anyway.

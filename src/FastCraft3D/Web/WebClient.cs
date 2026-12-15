@@ -6,8 +6,11 @@ using FastCraft3D.Model;
 
 namespace FastCraft3D.Web;
 
-/// <summary>One browser looking at a scene: who it is, and what it has selected.</summary>
-internal sealed class WebClient(WebSocket socket)
+/// <summary>
+/// One browser looking at a scene: who it is, and what it has selected. Or no browser at all: a
+/// model working through MCP is a client with no socket, and reads what it is told from <see cref="Heard"/>.
+/// </summary>
+internal sealed class WebClient(WebSocket? socket = null)
 {
     private const int MostMessage = 1024 * 1024;
 
@@ -41,10 +44,13 @@ internal sealed class WebClient(WebSocket socket)
 
     public void Finish() => outgoing.Writer.TryComplete();
 
+    /// <summary>What it has been told, for a client in the same process.</summary>
+    public ChannelReader<byte[]> Heard => outgoing.Reader;
+
     public async Task Send(CancellationToken stop)
     {
         await foreach (var message in outgoing.Reader.ReadAllAsync(stop))
-            await socket.SendAsync(message, WebSocketMessageType.Text, true, stop);
+            await socket!.SendAsync(message, WebSocketMessageType.Text, true, stop);
     }
 
     /// <summary>The next message, or null once the browser has gone.</summary>
@@ -54,7 +60,7 @@ internal sealed class WebClient(WebSocket socket)
         var part = new byte[16 * 1024];
         while (true)
         {
-            var got = await socket.ReceiveAsync(part, stop);
+            var got = await socket!.ReceiveAsync(part, stop);
             if (got.MessageType == WebSocketMessageType.Close) return null;
 
             whole.Write(part, 0, got.Count);

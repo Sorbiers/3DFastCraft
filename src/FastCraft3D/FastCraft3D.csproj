@@ -35,7 +35,14 @@
 
   <ItemGroup>
     <PackageReference Include="HelixToolkit.SharpDX.Core.Wpf" Version="2.27.3" />
+    <!-- The mcp switch: a model works in the app over standard input and output. The Core package only,
+         without the hosting one: about 2 MB, and what it builds on comes with ASP.NET already. -->
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FastCraft3D.Tests" />
   </ItemGroup>
 
   <!-- The web interface (the web switch): the server comes with .NET, and the site travels inside

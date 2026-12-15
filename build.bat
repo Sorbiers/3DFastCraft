@@ -27,8 +27,9 @@ echo.
 
 rem Self-contained single file, so the result runs on any 64-bit Windows PC with no .NET install.
 rem PublishTrimmed is deliberately NOT used: WPF resolves XAML types reflectively and trimming
-rem breaks the app at runtime.
-dotnet publish src\FastCraft3D -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "build" --nologo
+rem breaks the app at runtime. Compressed: the .NET runtime inside is most of the file, and
+rem unpacking it in memory costs a moment at start-up.
+dotnet publish src\FastCraft3D -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "build" --nologo
 
 if errorlevel 1 (
     echo.

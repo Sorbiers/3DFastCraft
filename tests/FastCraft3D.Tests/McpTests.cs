@@ -1,0 +1,234 @@
+using System.IO;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using FastCraft3D.Geometry;
+using FastCraft3D.Mcp;
+using FastCraft3D.Web;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using Xunit;
+
+namespace FastCraft3D.Tests;
+
+public class McpTests
+{
+    [Fact]
+    public void AFaceNamedByItsSideIsFoundOnTheSurfaceLookingThatWay()
+    {
+        var box = Primitives.Box(20, 10, 6);
+        var moved = Matrix4x4.CreateTranslation(5, 0, 3);
+
+        var top = WebSession.FaceFrom(box, moved, WebSession.Sides["top"])!.Value;
+        Assert.Equal(6, top.Point.Z, 3);
+        Assert.Equal(1, top.Normal.Z, 3);
+
+        var front = WebSession.FaceFrom(box, moved, WebSession.Sides["front"])!.Value;
+        Assert.Equal(-5, front.Point.Y, 3);
+        Assert.Equal(-1, front.Normal.Y, 3);
+    }
+
+    [Fact]
+    public void TheTopOfARingIsFoundOnTheRingAndNotThroughTheHole()
+    {
+        var ring = Primitives.Torus(20, 4, 48, 24);
+
+        var top = WebSession.FaceFrom(ring, Matrix4x4.Identity, WebSession.Sides["top"])!.Value;
+
+        Assert.True(top.Normal.Z > 0.5f);
+        float across = new Vector2(top.Point.X, top.Point.Y).Length();
+        Assert.InRange(across, 16, 24);
+    }
+
+    [Fact]
+    public async Task AModelBuildsChecksDrawsAndSavesAPartThroughTheTools()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-").FullName;
+        try
+        {
+            await using var tools = new McpTools(folder);
+
+            var inserted = (await tools.Run("insert", "Cube"))!;
+            string id = (string)inserted["selected"]![0]!;
+
+            await tools.SetObject(id, size: [60, 40, 20], position: [0, 0, 10]);
+            var scene = (await tools.GetScene())!;
+            var cube = scene["objects"]![0]!;
+            Assert.Equal([60.0, 40.0, 20.0], cube["size"]!.AsArray().Select(v => (double)v!));
+            Assert.Equal(0, (double)cube["min"]![2]!, 3);
+
+            var check = (await tools.Check(id))!;
+            Assert.True((bool)check["watertight"]!);
+            Assert.Equal(48, (double)check["volumeCm3"]!, 2);
+
+            await tools.Run("split");
+            var clicked = (await tools.Click(id, face: "top"))!;
+            Assert.NotNull(clicked["title"]);
+            Assert.Null(clicked["notices"]);
+            await tools.Run("cancel");
+
+            var picture = (await tools.Picture()).ToList();
+            Assert.IsType<ImageContentBlock>(picture[0]);
+
+            var saved = (await tools.SaveFile("box.stl"))!;
+            Assert.True(File.Exists((string)saved["written"]!));
+
+            await Assert.ThrowsAsync<McpException>(() => tools.Run("explode"));
+            await Assert.ThrowsAsync<McpException>(() => tools.Check(Guid.NewGuid().ToString()));
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// tools/examples/house.py built through the MCP tools rather than the web interface: walls,
+    /// a hip roof, a door and windows from the Library set into openings cut in the walls, brick
+    /// laid round all four walls by naming their faces, a chimney, all of it one assembly.
+    /// </summary>
+    [Fact]
+    public async Task AModelBuildsAHouseFromTheLibraryWithBrickWallsThroughTheTools()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-").FullName;
+        try
+        {
+            await using var tools = new McpTools(folder);
+            var house = new Builder(tools);
+            const double w = 60, d = 40, h = 30, roof = 18, eaves = 3, depth = 1.6;
+
+            string walls = await house.Insert("Cube", [-w / 2, -d / 2, 0], [w / 2, d / 2, h], "Walls");
+
+            double pitch = Math.Min(75, Math.Max(5, Math.Atan2(roof, d / 2) * 180 / Math.PI));
+            var top = await house.FromLibrary("building.roof", new()
+            {
+                ["Shape"] = "1", ["Across"] = $"{d}", ["Along"] = $"{w}", ["Pitch"] = $"{pitch:0.0}", ["Eaves overhang"] = $"{eaves}",
+            });
+            await house.Turn(top, 90);
+            var (lo, hi) = await house.Box(top);
+            await house.Shift(top, [-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, h - lo[2]]);
+            var (_, roofTop) = await house.Box(top);
+
+            double cw = Math.Min(w, d) * 0.1;
+            string chimney = await house.Insert("Cube", [w * 0.2, -cw / 2, h + (roofTop[2] - h) * 0.3],
+                [w * 0.2 + cw, cw / 2, roofTop[2] + cw * 0.6], "Chimney");
+
+            double doorW = Math.Min(w * 0.18, h * 0.45), doorH = h * 0.62, span = w / 2 - doorW / 2;
+            double winW = Math.Min(h * 0.32, span * 0.55), winH = Math.Min(winW * 1.2, doorH * 0.6), sill = doorH - winH;
+            double[] front = [-(doorW / 2 + span / 2), doorW / 2 + span / 2];
+            double[] back = [-w / 4, w / 4];
+
+            List<string> openings = [], fittings = [];
+            async Task Fit(List<string> ids, double x, bool onBack)
+            {
+                if (onBack) await house.Turn(ids, 180);
+                var (l, u) = await house.Box(ids);
+                double y = onBack ? d / 2 - depth - l[1] : -d / 2 + depth - u[1];
+                await house.Shift(ids, [x - (l[0] + u[0]) / 2, y, doorH - u[2]]);
+                fittings.AddRange(ids);
+            }
+
+            var door = await house.FromLibrary("building.door", new() { ["Width"] = $"{doorW:0.00}", ["Height"] = $"{doorH:0.00}", ["Depth"] = $"{depth}" });
+            await Fit(door, 0, false);
+            openings.Add(await house.Insert("Cube", [-doorW / 2, -d / 2 - 1, -1], [doorW / 2, -d / 2 + depth, doorH], "Door opening"));
+
+            foreach (var (x, onBack) in front.Select(x => (x, false)).Concat(back.Select(x => (x, true))))
+            {
+                var window = await house.FromLibrary("building.window", new() { ["Width"] = $"{winW:0.00}", ["Height"] = $"{winH:0.00}", ["Depth"] = $"{depth}" });
+                await Fit(window, x, onBack);
+                var (y0, y1) = onBack ? (d / 2 - depth, d / 2 + 1) : (-d / 2 - 1, -d / 2 + depth);
+                openings.Add(await house.Insert("Cube", [x - winW / 2, y0, sill], [x + winW / 2, y1, doorH], "Window opening"));
+            }
+
+            await tools.Select([.. openings]);
+            string cutter = (string)(await tools.Run("boolean", "Union"))!["selected"]![0]!;
+            await tools.Select([walls, cutter]);
+            await tools.Run("subtract");
+            walls = (string)(await tools.Run("apply"))!["selected"]![0]!;
+
+            await tools.Select([walls]);
+            await tools.Run("cladding");
+            await tools.SetField("texture", "Brick");
+            foreach (var (side, i) in new[] { "front", "right", "back", "left" }.Select((s, i) => (s, i)))
+                Assert.Null((await tools.Click(walls, face: side, add: i > 0))!["notices"]);
+            var clad = (await tools.Run("apply"))!;
+            Assert.Null(clad["notices"]);
+            walls = (string)clad["selected"]![0]!;
+
+            List<string> parts = [walls, .. top, chimney, .. fittings];
+            await tools.Select([.. parts]);
+            await tools.Run("assemble");
+
+            var scene = (await tools.GetScene())!;
+            Assert.Equal(parts.Count, scene["objects"]!.AsArray().Count);
+            Assert.Equal(12, parts.Count);
+            var bricks = (await tools.Check(walls))!;
+            Assert.True((bool)bricks["watertight"]!, (string?)bricks["verdict"]);
+            Assert.True((int)bricks["triangles"]! > 1000, "the walls are clad");
+
+            // The door in the middle of the front, the windows either side of it alike.
+            var (doorLow, doorHigh) = await house.Box(door);
+            Assert.Equal(0, (doorLow[0] + doorHigh[0]) / 2, 1);
+            var (all, allHigh) = await house.Box(parts);
+            Assert.Equal(0, all[2], 1);
+            Assert.True(allHigh[2] > h + roof * 0.9);
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>What house.py does with the web interface's own messages, done with the MCP tools a model has.</summary>
+    private sealed class Builder(McpTools tools)
+    {
+        private async Task<List<JsonObject>> Objects() =>
+            [.. (await tools.GetScene())!["objects"]!.AsArray().OfType<JsonObject>()];
+
+        public async Task<(double[] Low, double[] High)> Box(IEnumerable<string> ids)
+        {
+            var chosen = (await Objects()).Where(o => ids.Contains((string)o["id"]!)).ToList();
+            double[] Corner(string which, Func<IEnumerable<double>, double> pick) =>
+                [.. Enumerable.Range(0, 3).Select(i => pick(chosen.Select(o => (double)o[which]![i]!)))];
+            return (Corner("min", v => v.Min()), Corner("max", v => v.Max()));
+        }
+
+        public async Task<string> Insert(string shape, double[] low, double[] high, string name)
+        {
+            string id = (string)(await tools.Run("insert", shape))!["selected"]![0]!;
+            await tools.SetObject(id, size: [.. low.Zip(high, (a, b) => b - a)], position: [.. low.Zip(high, (a, b) => (a + b) / 2)], name: name);
+            return id;
+        }
+
+        /// <summary>A Library part to these settings, by their labels; the ids of what it put on the plate.</summary>
+        public async Task<List<string>> FromLibrary(string part, Dictionary<string, string> settings)
+        {
+            await tools.Run("library", part);
+            // The panel opens once the part's first preview is made, which can take a moment.
+            for (int i = 0; i < 100 && (await tools.GetTool())!["title"] is null; i++) await Task.Delay(100);
+            foreach (var (label, value) in settings) await tools.SetField(label, value);
+            await tools.SetField("Insert", "");
+            return [.. (await Objects()).Where(o => (bool)o["selected"]!).Select(o => (string)o["id"]!)];
+        }
+
+        public async Task Shift(IEnumerable<string> ids, double[] by)
+        {
+            foreach (var o in (await Objects()).Where(o => ids.Contains((string)o["id"]!)))
+                await tools.SetObject((string)o["id"]!, position: [.. Enumerable.Range(0, 3).Select(i => ((double)o["min"]![i]! + (double)o["max"]![i]!) / 2 + by[i])]);
+        }
+
+        /// <summary>A quarter or half turn together about the upright through the middle of their box.</summary>
+        public async Task Turn(List<string> ids, double degrees)
+        {
+            var (low, high) = await Box(ids);
+            double cx = (low[0] + high[0]) / 2, cy = (low[1] + high[1]) / 2;
+            double c = Math.Round(Math.Cos(degrees * Math.PI / 180)), s = Math.Round(Math.Sin(degrees * Math.PI / 180));
+            foreach (var o in (await Objects()).Where(o => ids.Contains((string)o["id"]!)))
+            {
+                double x = ((double)o["min"]![0]! + (double)o["max"]![0]!) / 2 - cx, y = ((double)o["min"]![1]! + (double)o["max"]![1]!) / 2 - cy;
+                double z = ((double)o["min"]![2]! + (double)o["max"]![2]!) / 2;
+                var r = o["rotation"]!.AsArray().Select(v => (double)v!).ToArray();
+                await tools.SetObject((string)o["id"]!, rotation: [r[0], r[1], r[2] + degrees], position: [cx + x * c - y * s, cy + x * s + y * c, z]);
+            }
+        }
+    }
+}
