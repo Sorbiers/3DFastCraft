@@ -11,7 +11,7 @@ using ModelContextProtocol.Server;
 namespace FastCraft3D.Mcp;
 
 /// <summary>
-/// What a model can do, as MCP tools. Fourteen rather than one for each command: every tool
+/// What a model can do, as MCP tools. Sixteen rather than one for each command: every tool
 /// described to a model costs it context on every turn, and a model does better choosing a
 /// command by name from a list it is given than picking among a hundred tools.
 ///
@@ -47,7 +47,10 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
           left or right. Front faces -Y, the way Library windows and doors face. For any other face
           give a point on the surface and the way it looks: click(id, point=[x,y,z], normal=[x,y,z]).
           Read get_tool's summary for what it wants next.
-        - Parts from the Library: library("gear") to find one, run("library", its id), then its panel.
+        - For anything the Library makes - boxes, gears, hinges, brackets, threads, signs, windows,
+          roofs... - do not build it from cubes: library("box") to find the part, part_settings(id)
+          to read what it takes, then make(id, {label: value, ...}, file) makes it, checks it and
+          saves it in one call. Choices are given by their names. Settings left out keep their values.
         - When something is refused, the reason is in the result's notices or status. Do not repeat
           the same call; change what it says is wrong, or undo.
         - save_file writes STL, 3MF or OBJ.
@@ -329,14 +332,112 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
     public Task<JsonNode?> SaveFile(string path, bool selected_only = false) => Do(async () =>
     {
         await Ensure();
-        string kind = Path.GetExtension(path).ToLowerInvariant();
-        if (kind is not (".stl" or ".3mf" or ".obj")) throw new McpException("The path has to end in .stl, .3mf or .obj.");
-        var bytes = await session!.Export(kind, selected_only ? client!.Id : null)
-                    ?? throw new McpException("There is nothing to save.");
-        string target = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        await File.WriteAllBytesAsync(target, bytes);
-        return new JsonObject { ["written"] = target, ["bytes"] = bytes.Length };
+        return await Write(path, selected_only);
+    });
+
+    [McpServerTool(Name = "part_settings", ReadOnly = true), Description(
+        "What a Library part is made to: each setting's label, kind, value now, unit, range and choices. Read it before make.")]
+    public Task<JsonNode?> PartSettings([Description("The part's id, from library().")] string part) => Do(async () =>
+    {
+        await Ensure();
+        var tool = await OpenPart(part);
+        var settings = new JsonArray();
+        foreach (var f in tool["fields"]!.AsArray().OfType<JsonObject>().Where(IsSetting))
+        {
+            var one = new JsonObject { ["label"] = (string?)f["label"], ["kind"] = (string?)f["kind"], ["value"] = Shown(f) };
+            if (f["choices"] is JsonArray choices) one["choices"] = new JsonArray(choices.Select(c => (JsonNode?)(string?)c!["label"]).ToArray());
+            foreach (var key in new[] { "unit", "min", "max", "tip" })
+                if (!IsEmpty(f[key])) one[key] = f[key]!.DeepClone();
+            settings.Add(one);
+        }
+        var answer = new JsonObject { ["part"] = part, ["title"] = tool["title"]?.DeepClone(), ["about"] = tool["summary"]?.DeepClone(), ["settings"] = settings };
+        await Ask("run", new JsonObject { ["cmd"] = "cancel" });
+        return answer;
+    });
+
+    [McpServerTool(Name = "make"), Description(
+        "Makes a Library part to your settings in one call and puts it on the plate: settings by their labels as part_settings " +
+        "lists them, choices by name, ticks true or false; what is left out keeps its value. Says how big it came out and " +
+        "whether it is closed, and saves it when given a file (.stl, .3mf or .obj).")]
+    public Task<JsonNode?> Make(
+        [Description("The part's id, from library().")] string part,
+        [Description("{label: value}, e.g. {\"Width\": \"60\", \"Lid\": \"true\"}.")] Dictionary<string, string>? settings = null,
+        [Description("Where to save it; a path that is not whole goes among the projects. Empty: not saved.")] string file = "") => Do(async () =>
+    {
+        await Ensure();
+        var tool = await OpenPart(part);
+        var fields = tool["fields"]!.AsArray().OfType<JsonObject>().ToList();
+        foreach (var (label, wanted) in settings ?? [])
+        {
+            var field = fields.Where(IsSetting).FirstOrDefault(f => string.Equals((string?)f["label"], label.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (field is null)
+            {
+                await Ask("run", new JsonObject { ["cmd"] = "cancel" });
+                throw new McpException($"{part} has no setting \"{label}\". It takes: " +
+                    string.Join(", ", fields.Where(IsSetting).Select(f => (string?)f["label"])) + ".");
+            }
+            string value = wanted.Trim();
+            if (field["choices"] is JsonArray choices)
+            {
+                // Without the spaces too: some lists spell a name out a letter at a time, "P e t g".
+                static string Bare(string? text) => (text ?? "").Replace(" ", "");
+                var choice = choices.FirstOrDefault(c => string.Equals((string?)c!["label"], value, StringComparison.OrdinalIgnoreCase))
+                             ?? choices.FirstOrDefault(c => string.Equals(Bare((string?)c!["label"]), Bare(value), StringComparison.OrdinalIgnoreCase))
+                             ?? choices.FirstOrDefault(c => (string?)c!["id"] == value);
+                if (choice is null)
+                {
+                    await Ask("run", new JsonObject { ["cmd"] = "cancel" });
+                    throw new McpException($"{label} is one of: " + string.Join(", ", choices.Select(c => (string?)c!["label"])) + ".");
+                }
+                value = (string)choice["id"]!;
+            }
+            else if ((string?)field["kind"] is "check" or "radio")
+                value = value.ToLowerInvariant() is "true" or "yes" or "on" or "1" ? "true" : "false";
+            await Ask("field", new JsonObject { ["id"] = (string?)field["id"], ["value"] = value });
+        }
+
+        var insert = (state!["tool"] as JsonObject)?["fields"]?.AsArray().OfType<JsonObject>()
+            .FirstOrDefault(f => (string?)f["kind"] == "button" && (string?)f["label"] is "Insert")
+            ?? throw new McpException("The part's panel has no Insert button.");
+        if (insert["enabled"] is JsonValue enabled && !(bool)enabled)
+        {
+            var why = Tool();
+            await Ask("run", new JsonObject { ["cmd"] = "cancel" });
+            throw new McpException($"The part cannot be made like that: {(string?)why["summary"]} {(string?)why["status"]}".Trim());
+        }
+        bool finished = await Ask("field", new JsonObject { ["id"] = (string?)insert["id"], ["value"] = "" });
+        if (state!["tool"] is not null)
+        {
+            await Ask("run", new JsonObject { ["cmd"] = "cancel" });
+            throw new McpException("The part was not made: " + (Said().ToJsonString()));
+        }
+
+        var made = state!["picks"]!.AsArray().Select(p => (string)p!).ToList();
+        var answer = Said();
+        answer["made"] = new JsonArray(made.Select(m => (JsonNode?)m).ToArray());
+        var objects = state["objects"]!.AsArray().OfType<JsonObject>().Where(o => made.Contains((string)o["id"]!)).ToList();
+        if (objects.Count > 0)
+        {
+            var low = Enumerable.Range(0, 3).Select(i => objects.Min(o => Box(o).Low[i])).ToArray();
+            var high = Enumerable.Range(0, 3).Select(i => objects.Max(o => Box(o).High[i])).ToArray();
+            answer["size"] = Numbers(low.Zip(high, (a, b) => b - a));
+            answer["min"] = Numbers(low);
+            answer["max"] = Numbers(high);
+        }
+        bool closed = true;
+        double volume = 0;
+        foreach (var id in made)
+            if (JsonSerializer.SerializeToNode(await session!.Check(Guid.Parse(id)), WebSession.Json) is { } check)
+            {
+                closed &= (bool)check["watertight"]!;
+                volume += (double)check["volumeCm3"]!;
+            }
+        answer["watertight"] = closed;
+        answer["volumeCm3"] = Math.Round(volume, 3);
+        if (!finished) answer["running"] = StillRunning;
+        if (file.Trim().Length > 0)
+            foreach (var (key, value) in await Write(file.Trim(), selectedOnly: true)) answer[key] = value?.DeepClone();
+        return answer;
     });
 
     [McpServerTool(Name = "save_project"), Description(
@@ -447,6 +548,42 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
         }
         return false;
     }
+
+    private async Task<JsonObject> Write(string path, bool selectedOnly)
+    {
+        string kind = Path.GetExtension(path).ToLowerInvariant();
+        if (kind is not (".stl" or ".3mf" or ".obj")) throw new McpException("The path has to end in .stl, .3mf or .obj.");
+        var bytes = await session!.Export(kind, selectedOnly ? client!.Id : null)
+                    ?? throw new McpException("There is nothing to save.");
+        string target = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        await File.WriteAllBytesAsync(target, bytes);
+        return new JsonObject { ["written"] = target, ["bytes"] = bytes.Length };
+    }
+
+    /// <summary>A Library part's panel, open: whatever tool was open is put down first.</summary>
+    private async Task<JsonObject> OpenPart(string part)
+    {
+        if (!WebSession.Library.Any(g => g.Id == part))
+        {
+            var like = WebSession.Library.Where(g => part.Split('.', ' ').Any(w => w.Length > 2 &&
+                $"{g.Id} {g.Title}".Contains(w, StringComparison.OrdinalIgnoreCase))).Select(g => g.Id).Take(8).ToList();
+            throw new McpException($"There is no part \"{part}\"." + (like.Count > 0 ? " Perhaps: " + string.Join(", ", like) + "." : " library() lists them."));
+        }
+        if (state!["tool"] is not null) await Ask("run", new JsonObject { ["cmd"] = "cancel" });
+        await Ask("run", new JsonObject { ["cmd"] = "library", ["arg"] = part });
+        // The panel opens once the part's first preview is made, which can take a moment.
+        for (int i = 0; i < 100 && state!["tool"] is null; i++) await Task.Delay(100);
+        return state!["tool"] as JsonObject ?? throw new McpException($"The {part} panel did not open. " + Said().ToJsonString());
+    }
+
+    /// <summary>A setting a model may give, not a note, a button or one kept out of sight.</summary>
+    private static bool IsSetting(JsonObject f) => (string?)f["kind"] is not ("note" or "button" or "hidden") && (string?)f["label"] is { Length: > 0 };
+
+    /// <summary>A field's value as a person would read it: a choice by its name.</summary>
+    private static JsonNode? Shown(JsonObject f) =>
+        f["choices"] is JsonArray choices && choices.FirstOrDefault(c => (string?)c!["id"] == f["value"]?.ToString()) is { } chosen
+            ? (string?)chosen["label"] : f["value"]?.DeepClone();
 
     /// <summary>An object of the scene's by its id, or the model is told there is none.</summary>
     private JsonObject Object(string id) =>

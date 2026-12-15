@@ -65,7 +65,10 @@ The app sends this to the model when it connects; it is here to be read and impr
   furthest that way: the top of a ring is the ring, not the hole, and the front of a house is its
   wall, not the back of the door's opening. Any other face:
   `click(id, point=[x, y, z], normal=[x, y, z])`. `add=true` adds a face, as Ctrl+click does.
-- **The Library**: `library("gear")` finds parts, `run("library", id)` inserts one with its panel.
+- **Anything the Library makes** - boxes, gears, hinges, threads, clips, windows, roofs... - is not
+  built from cubes: `library("box")` finds the part, `part_settings(id)` says what it takes, and
+  `make(id, {"Width": "100", "Lid": "Sliding"}, "box.stl")` makes it, checks it and saves it in one
+  call. Choices by name; what is left out keeps its value.
 - **When something is refused**, the reason is in `notices` or `status`. Change what it says is
   wrong, or undo - do not repeat the same call. Work still running after two minutes answers with
   `running`: look again with `get_scene`.
@@ -88,9 +91,25 @@ A whole session written out: [`tools/examples/house_mcp.py`](../examples/house_m
 with `--mcp` and builds a house to your numbers - Library roof, door and windows, brick walls -
 with these tools alone (`pip install mcp`). The test `McpTests` builds the same house.
 
+## How well a model does: tools/eval
+
+[`tools/eval/cases.json`](../eval/cases.json) holds requests in plain words - *"a pen pot 70 x 50 x
+90 mm with 2 mm walls, save it as pen-pot.stl"* - each with what the result has to be: its size,
+parts, volume, the file. [`run_eval.py`](../eval/run_eval.py) puts them to a model on any server with
+the OpenAI chat interface (LM Studio, Ollama, llama.cpp, vLLM) and has the app check each result:
+
+```
+python tools/eval/run_eval.py --reference                 # the cases' own answers: all should pass
+python tools/eval/run_eval.py --model qwen3-14b           # LM Studio at its usual address
+python tools/eval/run_eval.py --model qwen3:14b --base-url http://localhost:11434/v1
+```
+
+Every run is written out with its whole conversation: what passes is an example to train on, what
+fails says what to teach - or which tool to make simpler. Try a model on it before training one.
+
 ## What it is, and what it is not yet
 
-- **Fourteen tools**, not one per command: every tool described costs the model context on every
+- **Sixteen tools**, not one per command: every tool described costs the model context on every
   turn, and choosing a command by name from a list works better than choosing among a hundred tools.
 - **It works as the web interface does.** Underneath, each request is one of the web interface's
   messages, so the model can do what a person in a browser can and is refused what they would be.

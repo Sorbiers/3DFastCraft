@@ -81,6 +81,35 @@ public class McpTests
         }
     }
 
+    [Fact]
+    public async Task MakeBuildsALibraryPartToSettingsByLabelChecksItAndSavesIt()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-").FullName;
+        try
+        {
+            await using var tools = new McpTools(folder);
+
+            var box = (await tools.Make("box.lidded", new() { ["Width"] = "100", ["Depth"] = "60", ["Height"] = "30", ["Lid"] = "sliding" }, "box.stl"))!;
+            Assert.True((bool)box["watertight"]!);
+            Assert.Equal(2, box["made"]!.AsArray().Count);
+            Assert.True(File.Exists((string)box["written"]!));
+            Assert.Null((await tools.GetTool())!["title"]);
+
+            var settings = (await tools.PartSettings("clip.snap-fit"))!["settings"]!.AsArray();
+            Assert.Contains(settings, s => (string?)s!["label"] == "Material");
+            var clip = (await tools.Make("clip.snap-fit", new() { ["Material"] = "PETG" }))!;
+            Assert.True((bool)clip["watertight"]!);
+
+            var wrong = await Assert.ThrowsAsync<McpException>(() => tools.Make("box.open", new() { ["Colour"] = "red" }));
+            Assert.Contains("Width", wrong.Message);
+            await Assert.ThrowsAsync<McpException>(() => tools.Make("box.nonesuch"));
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+    }
+
     /// <summary>
     /// tools/examples/house.py built through the MCP tools rather than the web interface: walls,
     /// a hip roof, a door and windows from the Library set into openings cut in the walls, brick

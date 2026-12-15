@@ -1,0 +1,222 @@
+[
+  {
+    "id": "pen-pot",
+    "prompt": "I need a pen pot: an open box 70 mm wide, 50 mm deep and 90 mm tall with 2 mm walls. Save it as pen-pot.stl.",
+    "file": "pen-pot.stl",
+    "expect": { "size": [70, 50, 90] },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.open", "settings": { "Width": "70", "Depth": "50", "Height": "90", "Wall": "2" }, "file": "pen-pot.stl" } }
+    ]
+  },
+  {
+    "id": "sliding-lid-box",
+    "prompt": "Make a box with a sliding lid, 100 x 60 mm, 30 mm high, and save it to slide-box.stl.",
+    "file": "slide-box.stl",
+    "expect": { "size": [100, 60, null], "parts": 2 },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.lidded", "settings": { "Width": "100", "Depth": "60", "Height": "30", "Lid": "Sliding" }, "file": "slide-box.stl" } }
+    ]
+  },
+  {
+    "id": "screw-tray",
+    "prompt": "A tray for sorting screws, 150 by 100 mm and 30 mm deep, five compartments across and three from front to back. File: screw-tray.stl",
+    "file": "screw-tray.stl",
+    "expect": { "size": [150, 100, 30] },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.divided-tray", "settings": { "Width": "150", "Depth": "100", "Height": "30", "Across": "5", "Back to front": "3" }, "file": "screw-tray.stl" } }
+    ]
+  },
+  {
+    "id": "gridfinity-bin",
+    "prompt": "Gridfinity bin, 3 cells by 2 cells, 6 units tall. Save as bin-3x2.stl.",
+    "file": "bin-3x2.stl",
+    "expect": { "size": [125.5, 83.5, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.gridfinity-bin", "settings": { "Cells across": "3", "Cells deep": "2", "Height": "6" }, "file": "bin-3x2.stl" } }
+    ]
+  },
+  {
+    "id": "gridfinity-baseplate",
+    "prompt": "A Gridfinity baseplate 5 cells wide and 4 deep, as baseplate.stl.",
+    "file": "baseplate.stl",
+    "expect": { "size": [210, 168, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.gridfinity-baseplate", "settings": { "Cells across": "5", "Cells deep": "4" }, "file": "baseplate.stl" } }
+    ]
+  },
+  {
+    "id": "jar",
+    "prompt": "Screw-top jar, 80 mm across and 70 mm tall. Save it as jar.stl.",
+    "file": "jar.stl",
+    "expect": { "size": [80, 80, null], "parts": 2 },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.jar", "settings": { "Diameter": "80", "Height": "70" }, "file": "jar.stl" } }
+    ]
+  },
+  {
+    "id": "arduino-case",
+    "prompt": "An enclosure for an Arduino Uno with 25 mm of room inside above the board, lid screwed down. enclosure.stl please.",
+    "file": "enclosure.stl",
+    "expect": { "parts": 2 },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.enclosure", "settings": { "Board": "Arduino Uno", "Inside height": "25", "Lid": "Screwed down" }, "file": "enclosure.stl" } }
+    ]
+  },
+  {
+    "id": "m10-bolt",
+    "prompt": "Print me an M10 bolt, 40 mm long. Save it as m10-bolt.stl.",
+    "file": "m10-bolt.stl",
+    "expect": { "size": [null, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "fastener.thread", "settings": { "Part": "Bolt", "Size": "M10", "Length": "40" }, "file": "m10-bolt.stl" } }
+    ]
+  },
+  {
+    "id": "m8-nut",
+    "prompt": "I lost the nut for an M8 bolt - make one and save it as m8-nut.stl.",
+    "file": "m8-nut.stl",
+    "expect": { "size": [null, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "fastener.thread", "settings": { "Part": "Nut", "Size": "M8" }, "file": "m8-nut.stl" } }
+    ]
+  },
+  {
+    "id": "washer",
+    "prompt": "A washer for M5 with a 12 mm outside diameter and 1 mm thick, washer.stl.",
+    "file": "washer.stl",
+    "expect": { "size": [12, 12, 1] },
+    "reference": [
+      { "tool": "make", "args": { "part": "fastener.washer", "settings": { "Size": "M5", "Outside": "12", "Thickness": "1" }, "file": "washer.stl" } }
+    ]
+  },
+  {
+    "id": "hex-spacer",
+    "prompt": "Hexagonal spacer 15 mm long for M3 screws, 8 mm across the outside. Save to spacer.stl.",
+    "file": "spacer.stl",
+    "expect": { "size": [null, null, 15] },
+    "reference": [
+      { "tool": "make", "args": { "part": "fastener.spacer", "settings": { "Inside": "3.4", "Outside": "8", "Length": "15", "Hexagonal": "true" }, "file": "spacer.stl" } }
+    ]
+  },
+  {
+    "id": "thumb-knob",
+    "prompt": "A knob for an M4 screw, 25 mm across with 6 lobes. knob.stl",
+    "file": "knob.stl",
+    "expect": { "size": [25, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "fastener.knob", "settings": { "Size": "M4", "Diameter": "25", "Lobes": "6" }, "file": "knob.stl" } }
+    ]
+  },
+  {
+    "id": "spur-gear",
+    "prompt": "A spur gear with 30 teeth, module 2, 6 mm thick, with a 5 mm round bore. Save it as gear30.stl.",
+    "file": "gear30.stl",
+    "expect": { "size": [64, 64, 6] },
+    "reference": [
+      { "tool": "make", "args": { "part": "mechanism.gear", "settings": { "Kind": "Gear", "Teeth": "30", "Module": "2", "Thickness": "6", "Bore": "Round", "Bore size": "5" }, "file": "gear30.stl" } }
+    ]
+  },
+  {
+    "id": "bearing",
+    "prompt": "A print-in-place bearing like a 608: 8 mm bore, 22 mm outside, 7 mm wide. bearing.stl",
+    "file": "bearing.stl",
+    "expect": { "size": [22, 22, 7] },
+    "reference": [
+      { "tool": "make", "args": { "part": "mechanism.bearing", "settings": { "Bore": "8", "Outside": "22", "Width": "7" }, "file": "bearing.stl" } }
+    ]
+  },
+  {
+    "id": "hinge",
+    "prompt": "A print-in-place knuckle hinge 60 mm wide. Save it as hinge.stl.",
+    "file": "hinge.stl",
+    "expect": { "size": [60, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "hinge.knuckle", "settings": { "Width": "60", "Pin": "Print in place" }, "file": "hinge.stl" } }
+    ]
+  },
+  {
+    "id": "cable-clip",
+    "prompt": "A clip to screw an 8 mm cable to the wall with an M3 screw. clip.stl",
+    "file": "clip.stl",
+    "expect": { "size": [null, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "clip.cable", "settings": { "Cable": "8", "Screw": "M3" }, "file": "clip.stl" } }
+    ]
+  },
+  {
+    "id": "calibration-cube",
+    "prompt": "A 20 mm calibration cube, saved as cube.stl.",
+    "file": "cube.stl",
+    "expect": { "size": [20, 20, 20] },
+    "reference": [
+      { "tool": "make", "args": { "part": "calibration.cube", "settings": { "Size": "20" }, "file": "cube.stl" } }
+    ]
+  },
+  {
+    "id": "aa-holder",
+    "prompt": "A holder for six AA batteries, three across and two rows. Save as aa-holder.stl.",
+    "file": "aa-holder.stl",
+    "expect": { "size": [null, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "organiser.battery", "settings": { "Cells": "AA", "Across": "3", "Rows": "2" }, "file": "aa-holder.stl" } }
+    ]
+  },
+  {
+    "id": "pegboard-hook",
+    "prompt": "Pegboard hook that reaches out 80 mm, saved as hook.stl.",
+    "file": "hook.stl",
+    "expect": { "size": [null, null, null] },
+    "reference": [
+      { "tool": "make", "args": { "part": "organiser.pegboard-hook", "settings": { "Reach": "80" }, "file": "hook.stl" } }
+    ]
+  },
+  {
+    "id": "cube-with-hole",
+    "prompt": "A 40 mm cube with a 10 mm hole straight through it from top to bottom, in the middle. Save it as drilled-cube.stl.",
+    "file": "drilled-cube.stl",
+    "expect": { "size": [40, 40, 40], "volume": 60.858 },
+    "reference": [
+      { "tool": "run", "args": { "command": "insert", "argument": "Cube" }, "keep": "cube" },
+      { "tool": "set_object", "args": { "id": "$cube", "size": [40, 40, 40], "position": [0, 0, 20] } },
+      { "tool": "run", "args": { "command": "insert", "argument": "Cylinder" }, "keep": "drill" },
+      { "tool": "set_object", "args": { "id": "$drill", "size": [10, 10, 50], "position": [0, 0, 20] } },
+      { "tool": "select", "args": { "ids": ["$cube", "$drill"] } },
+      { "tool": "run", "args": { "command": "subtract" } },
+      { "tool": "run", "args": { "command": "apply" } },
+      { "tool": "save_file", "args": { "path": "drilled-cube.stl" } }
+    ]
+  },
+  {
+    "id": "mounting-plate",
+    "prompt": "A flat plate 100 x 30 mm and 3 mm thick with a 4 mm hole 6 mm in from each of its four corners. Save it as plate.stl.",
+    "file": "plate.stl",
+    "expect": { "size": [100, 30, 3], "volume": 8.849 },
+    "reference": [
+      { "tool": "run", "args": { "command": "insert", "argument": "Cube" }, "keep": "plate" },
+      { "tool": "set_object", "args": { "id": "$plate", "size": [100, 30, 3], "position": [0, 0, 1.5] } },
+      { "tool": "run", "args": { "command": "insert", "argument": "Cylinder" }, "keep": "a" },
+      { "tool": "set_object", "args": { "id": "$a", "size": [4, 4, 5], "position": [-44, -9, 1.5] } },
+      { "tool": "run", "args": { "command": "insert", "argument": "Cylinder" }, "keep": "b" },
+      { "tool": "set_object", "args": { "id": "$b", "size": [4, 4, 5], "position": [44, -9, 1.5] } },
+      { "tool": "run", "args": { "command": "insert", "argument": "Cylinder" }, "keep": "c" },
+      { "tool": "set_object", "args": { "id": "$c", "size": [4, 4, 5], "position": [-44, 9, 1.5] } },
+      { "tool": "run", "args": { "command": "insert", "argument": "Cylinder" }, "keep": "d" },
+      { "tool": "set_object", "args": { "id": "$d", "size": [4, 4, 5], "position": [44, 9, 1.5] } },
+      { "tool": "select", "args": { "ids": ["$a", "$b", "$c", "$d"] } },
+      { "tool": "run", "args": { "command": "boolean", "argument": "Union" }, "keep": "holes" },
+      { "tool": "select", "args": { "ids": ["$plate", "$holes"] } },
+      { "tool": "run", "args": { "command": "subtract" } },
+      { "tool": "run", "args": { "command": "apply" } },
+      { "tool": "save_file", "args": { "path": "plate.stl" } }
+    ]
+  },
+  {
+    "id": "spice-jar",
+    "prompt": "A spice jar, the Library's usual one. spice-jar.stl",
+    "file": "spice-jar.stl",
+    "expect": { "parts": 2 },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.jar", "settings": { "Preset": "Spice jar" }, "file": "spice-jar.stl" } }
+    ]
+  }
+]
