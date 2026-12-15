@@ -79,6 +79,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private FacePatch? embossFace;
     private Mesh? embossMesh;
     private SurfaceProfile? embossProfile;
+    private Barrel? embossBarrel;
+    private bool embossBarrelTried;
     private WallLoop? embossWalls;
     private WallRun? embossRun;
     private bool embossWallsTried;
@@ -3175,6 +3177,27 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 : $"{run.Count} of {run.Loop.Count} walls - Ctrl+click the next to carry it round the corner, "
                   + $"or one at either end to let it go. {EmbossSummary}";
 
+    /// <summary>Whether the walls picked stop short of the whole way round, so there is more to take in.</summary>
+    public bool CanTakeEveryWall => isEmbossMode && embossProjection == TextProjection.Walls && Run() is { Closed: false };
+
+    /// <summary>
+    /// Every wall at once. A model driving the web panel has no Ctrl key: going round a castle
+    /// of thirty-two walls was thirty-one clicks, each a round trip, before this.
+    /// </summary>
+    public void TakeEveryWall()
+    {
+        if (!CanTakeEveryWall || embossMesh is not { } world || Run() is not { } run) return;
+        if (WallRun.Round(run.Loop, world, out var why) is not { } all)
+        {
+            Status = why ?? "The walls cannot all be taken in.";
+            return;
+        }
+
+        embossRun = all;
+        RefreshLettering();
+        Status = WallsStatus();
+    }
+
     /// <summary>
     /// Ctrl+click while a texture goes round the walls: carries it on round the corner to take in
     /// the wall clicked, and any between - or lets go of one at either end. False when the click is
@@ -3228,14 +3251,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             case TextProjection.Cylindrical:
             {
-                var axis = new Vector2(embossBounds.Center.X, embossBounds.Center.Y);
+                var (axis, low, high) = Wrapping();
                 var outward = new Vector2(embossPick.X, embossPick.Y) - axis;
 
                 float radius = outward.Length();
                 if (radius < 0.05f) return new PlanarSurface(face);
 
                 // Measured once per face picked: every drag of the handles asks for the surface.
-                embossProfile ??= embossMesh is { } mesh ? SurfaceProfile.Build(mesh, axis) : null;
+                embossProfile ??= embossMesh is { } mesh ? SurfaceProfile.Build(embossBarrel?.Around(mesh) ?? mesh, axis) : null;
 
                 // A single stamp centres on where it was clicked - that is the point of clicking.
                 // Filling the face is asking for the whole barrel regardless of where the click
@@ -3245,7 +3268,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 // A texture is the whole barrel by definition, so it centres on the part like a
                 // filled field does. Anchored to the click it hung off whichever end was nearer
                 // and left the other bare.
-                float originZ = embossFill || embossTexture.IsOn ? embossBounds.Center.Z : embossPick.Z;
+                float originZ = embossFill || embossTexture.IsOn ? (low + high) / 2f : embossPick.Z;
 
                 return new CylinderSurface(
                     new Vector3(axis.X, axis.Y, originZ), radius,
@@ -3299,7 +3322,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             if (Profile(coarse: false) is { } relief)
             {
                 var (wide, tall, round) = FieldExtent();
-                var cost = ReliefField.Cost(relief, MathF.Max(wide, 0.01f), MathF.Max(tall, 0.01f), round);
+                var cost = ReliefField.Cost(AsBuilt(relief), MathF.Max(wide, 0.01f), MathF.Max(tall, 0.01f), round);
 
                 if (cost.Refusal is { } why) return why;
 
@@ -3835,7 +3858,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 // place somebody looks after pressing a button that appeared to do nothing.
                 var (wide, tall, round) = FieldExtent();
                 var cost = !embossTexture.IsLaid && Profile(coarse: false) is { } relief
-                    ? ReliefField.Cost(relief, MathF.Max(wide, 0.01f), MathF.Max(tall, 0.01f), round)
+                    ? ReliefField.Cost(AsBuilt(relief), MathF.Max(wide, 0.01f), MathF.Max(tall, 0.01f), round)
                     : default;
 
                 Status = cost.Refusal
@@ -3991,6 +4014,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         embossMesh = world;
         embossProfile = null;
+        embossBarrel = null;
+        embossBarrelTried = false;
         embossWalls = null;
         embossRun = null;
         embossWallsTried = false;
@@ -4297,7 +4322,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         if (embossProjection == TextProjection.Walls) return Run() is { Closed: true } run ? run.Length : 0f;
         if (embossProjection != TextProjection.Cylindrical) return 0f;
 
-        var axis = new Vector2(embossBounds.Center.X, embossBounds.Center.Y);
+        var (axis, _, _) = Wrapping();
         float radius = (new Vector2(embossPick.X, embossPick.Y) - axis).Length();
 
         // The same test EmbossSurface makes before it gives up on the barrel for the face.
@@ -4344,6 +4369,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// object. The preview asks for the raised one whichever way it is going, since a preview sunk
     /// into the object would be hidden by the very face it is being placed on.
     /// </param>
+    /// <summary>
+    /// The relief as the field is built from it: round the walls, with a sample line at every
+    /// corner. Costed without them, the panel passed a field that Build then turned down.
+    /// </summary>
+    private IRelief AsBuilt(IRelief relief) =>
+        embossProjection == TextProjection.Walls && EmbossSurface() is WallsSurface walls
+            ? new LinedRelief(relief, walls)
+            : relief;
+
     private Mesh? ProfiledSolid(IPlacementSurface surface, bool coarse, bool sunk = false)
     {
         if (isMasonryMode && embossTexture.Kind == TextureKind.Brick) return Brickwork(surface, out _);
@@ -4795,12 +4829,38 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 ? (run.Length, run.High - run.Low)
                 : (face.Max.X - face.Min.X, face.Max.Y - face.Min.Y);
 
-        var axis = new Vector2(embossBounds.Center.X, embossBounds.Center.Y);
+        var (axis, low, high) = Wrapping();
         float radius = (new Vector2(embossPick.X, embossPick.Y) - axis).Length();
 
         return radius < 0.05f
             ? (face.Max.X - face.Min.X, face.Max.Y - face.Min.Y)
-            : (2f * MathF.PI * radius, embossBounds.Size.Z);
+            : (2f * MathF.PI * radius, high - low);
+    }
+
+    /// <summary>
+    /// The upright axis a wrap goes round, and how high the round wall it goes over runs: the
+    /// middle and the height of the object - or, when the click is on a round part of something
+    /// larger, a tower joined to a castle's walls, that part's own. Found once per face picked.
+    /// </summary>
+    private (Vector2 Axis, float Low, float High) Wrapping()
+    {
+        var middle = new Vector2(embossBounds.Center.X, embossBounds.Center.Y);
+        if (!embossBarrelTried && embossMesh is { } mesh)
+        {
+            embossBarrelTried = true;
+            var found = Barrel.Find(mesh, embossPick);
+
+            // A barrel on its own is wrapped round its middle as it always was - its profile is
+            // read round that, which is what lets an oval or a vase be followed. Only a round part
+            // standing off the middle is taken on its own.
+            embossBarrel = found is not null && Vector2.Distance(found.Axis, middle) > MathF.Max(0.5f, found.Radius * 0.05f)
+                ? found
+                : null;
+        }
+
+        return embossBarrel is { } barrel
+            ? (barrel.Axis, barrel.Low, barrel.High)
+            : (middle, embossBounds.Min.Z, embossBounds.Max.Z);
     }
 
     /// <summary>
@@ -7576,6 +7636,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }.Centred()).ToList();
 
             AssembleNew($"{source.Name} mold", made);
+            // Together: the halves are an assembly, closed round the part, and settled one by one
+            // they would come apart.
+            BedPlacement.HoldToBed(made, [.. made.Select(_ => source.WorldBounds)], together: true, settle: true);
             Undo.Execute(Added("Mold", made));
             RefreshSelection();
 
@@ -9846,6 +9909,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 return;
             }
 
+            StandAsBefore(consumed, produced);
             Undo.Execute(new ReplaceObjectsCommand("Voronoi", consumed, produced));
             RefreshSelection();
 
@@ -9882,6 +9946,19 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// The natural partner to Rebuild, which produces a great many triangles by design: nearly
     /// all of them describe flat faces that a handful would describe just as well.
     /// </summary>
+    /// <summary>
+    /// Stands what a shape tool made where its source stood: on the plate if that was on the plate,
+    /// and never below it. Smoothing rounds a cube's bottom face up and its corners down, growing
+    /// pushes every face out, Voronoi's struts and a mold's blocks reach past the part - and each
+    /// left its result a fraction of a millimetre to eight below the plate, which the slicer cuts
+    /// off. <paramref name="sources"/> pairs with <paramref name="made"/>, one for one.
+    /// </summary>
+    private static void StandAsBefore(IReadOnlyList<SceneObject> sources, IReadOnlyList<SceneObject> made)
+    {
+        if (sources.Count != made.Count) return;
+        BedPlacement.HoldToBed(made, [.. sources.Select(s => s.WorldBounds)], together: false, settle: true);
+    }
+
     private async Task SimplifySelection()
     {
         var selection = Scene.Selection.ToList();
@@ -9896,8 +9973,22 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         try
         {
             var meshes = selection.Select(o => o.Mesh).ToList();
-            var reduced = await Task.Run(
-                () => meshes.Select(m => MeshSimplify.ByFraction(m, keep, token, Progress)).ToList());
+
+            // A closed part that would come out open keeps what it had. A 20 mm cube asked for half
+            // its triangles came out as four, with an edge shared by three of them - simplified,
+            // and no longer printable, without a word.
+            var reduced = await Task.Run(() => meshes.Select(m =>
+            {
+                var less = MeshSimplify.ByFraction(m, keep, token, Progress);
+                return less.CheckHealth().IsWatertight || !m.CheckHealth().IsWatertight ? less : m;
+            }).ToList());
+
+            int spared = reduced.Where((m, i) => ReferenceEquals(m, meshes[i])).Count();
+            if (spared == selection.Count)
+            {
+                Status = "Simplifying that far would leave it open, not printable - nothing was changed. Keep more of the triangles.";
+                return;
+            }
 
             var produced = new List<SceneObject>();
             for (int i = 0; i < selection.Count; i++)
@@ -9916,7 +10007,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             int before = meshes.Sum(m => m.TriangleCount);
             int after = reduced.Sum(m => m.TriangleCount);
-            Status = $"Simplified {before:N0} triangles to {after:N0}";
+            Status = $"Simplified {before:N0} triangles to {after:N0}"
+                     + (spared > 0 ? $" - {spared} left as they were: that far would have left them open" : "");
         }
         catch (Exception abort) when (WasAborted(abort))
         {
@@ -10135,6 +10227,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }.Centred());
         }
 
+        StandAsBefore(selection, produced);
         Undo.Execute(new ReplaceObjectsCommand("Smooth", selection, produced));
         RefreshSelection();
 

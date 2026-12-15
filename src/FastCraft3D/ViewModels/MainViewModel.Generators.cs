@@ -336,6 +336,17 @@ public sealed partial class MainViewModel
             // clear of what is there already.
             BedPlacement.Fit(parts, 1f);
             var reach = BedPlacement.Reach(parts);
+
+            // A set laid out in one row can be wider than the plate when it would fit in two: a
+            // cabinet and its drawers, a four-bar's links and pins all ran off a 200 mm plate,
+            // empty as it was. Packed into rows instead, as Distribute packs them, when the row
+            // does not fit; heights kept, since each already stands as it prints.
+            if (parts.Count > 1 && (reach.Size.X > PlateWidth || reach.Size.Y > PlateDepth))
+            {
+                BedPlacement.Distribute(parts, 5f, PlateWidth, drop: false);
+                reach = BedPlacement.Reach(parts);
+            }
+
             var clear = ClearOf(reach);
             foreach (var o in parts) o.Position += new Vector3(clear.X - reach.Center.X, clear.Y - reach.Center.Y, 0);
         }

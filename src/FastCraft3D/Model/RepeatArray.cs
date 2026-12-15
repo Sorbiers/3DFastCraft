@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+using System.Numerics;
+using FastCraft3D.Geometry;
 using FastCraft3D.Model.Commands;
 
 namespace FastCraft3D.Model;
@@ -42,7 +43,15 @@ public readonly record struct RingSettings(
     float StepDegrees,
     float Rise,
     bool FaceTheCentre,
-    Vector3 Grow);
+    Vector3 Grow,
+    RingAxis Axis = RingAxis.Z);
+
+/// <summary>
+/// What a ring turns about. Upright (Z) is a ring on the plate; X or Y stands the ring up, as the
+/// hour marks of a clock face do. A ring's centre is then where the axis crosses the plane the ring
+/// lies in: Y and Z for X, X and Z for Y.
+/// </summary>
+public enum RingAxis { Z, X, Y }
 
 /// <param name="Columns">How many along X, the original among them.</param>
 /// <param name="Rows">How many along Y.</param>
@@ -170,13 +179,13 @@ public static class RepeatArray
         (long)Math.Max(1, settings.Columns) * Math.Max(1, settings.Rows) * Math.Max(1, settings.Layers);
 
     /// <summary>
-    /// Repeats the selection round a circle on the build plate.
+    /// Repeats the selection round a circle, about an upright axis or one lying along X or Y.
     ///
-    /// Only about the vertical axis, and that is not a shortcut being taken. Transforms compose as
-    /// scale, then X, then Y, then Z, then translate, so turning something about the world Z axis
-    /// is exactly an addition to its Z angle - no decomposing a matrix back into three Euler
-    /// angles, which is the step that misbehaves near the poles. A ring about X or Y would need
-    /// that decomposition, and on a Z-up plate it is not the ring anyone is asking for.
+    /// About Z a copy is turned by adding to its Z angle, which is exact: transforms compose as
+    /// scale, then X, then Y, then Z, then translate. About X or Y the turn is composed as a matrix
+    /// and taken back to angles, as the rotate handles do. That was once kept out as not the ring
+    /// anyone asks for on a Z-up plate, until a model making a clock face had to lay its hour marks
+    /// flat in a ring and stand the whole ring up after.
     /// </summary>
     public static Ring MakeRing(
         IReadOnlyList<SceneObject> sources, RingSettings settings, Func<string, string> name)
@@ -185,23 +194,22 @@ public static class RepeatArray
 
         int copies = Math.Clamp(settings.Copies, 0, MaximumCopies);
         float radius = MathF.Max(settings.Radius, 0f);
-        var centre = new Vector3(settings.Centre.X, settings.Centre.Y, 0f);
 
         // The selection goes round as one rigid group. Three parts that make up a bracket have to
         // keep their arrangement while the bracket travels; snapping each of them onto the circle
         // separately would take the bracket apart.
         var middle = Middle(sources);
-        var outward = new Vector2(middle.X - centre.X, middle.Y - centre.Y);
+        var (along, centre) = AxisLine(settings.Axis, settings.Centre, middle);
+        var outward = middle - centre;
         float distance = outward.Length();
 
-        // Sitting on the centre there is no direction to go out along, so +X is as good as any.
-        var direction = distance > 1e-4f ? outward / distance : new Vector2(1f, 0f);
+        // Sitting on the centre there is no direction to go out along, so the first one across the
+        // axis is as good as any.
+        var direction = distance > 1e-4f ? outward / distance
+            : settings.Axis == RingAxis.X ? Vector3.UnitY : Vector3.UnitX;
 
         // Moving in or out along the radius does not turn anything, so the seats keep their angles.
-        var shift = new Vector3(
-            centre.X + direction.X * radius - middle.X,
-            centre.Y + direction.Y * radius - middle.Y,
-            0f);
+        var shift = centre + direction * radius - middle;
 
         var seats = sources
             .Select(o => new TransformState(o.Position + shift, o.Rotation, o.Scale))
@@ -215,19 +223,21 @@ public static class RepeatArray
         for (int n = 1; n <= copies; n++)
         {
             float degrees = settings.StepDegrees * n;
-            var turn = Matrix4x4.CreateRotationZ(degrees * MathF.PI / 180f);
+            var turn = Matrix4x4.CreateFromAxisAngle(along, degrees * MathF.PI / 180f);
 
             for (int i = 0; i < sources.Count; i++)
             {
                 var copy = sources[i].Clone();
                 copy.Name = name(sources[i].Name);
 
-                // Turning about a vertical axis leaves Z alone, so the rise can simply be added.
+                // Turning about the axis leaves the distance along it alone, so the rise can simply be added.
                 var spun = centre + Vector3.Transform(seats[i].Position - centre, turn);
-                copy.Position = spun + new Vector3(0f, 0f, settings.Rise * n);
+                copy.Position = spun + along * (settings.Rise * n);
 
                 if (settings.FaceTheCentre)
-                    copy.Rotation = seats[i].Rotation + new Vector3(0f, 0f, degrees);
+                    copy.Rotation = settings.Axis == RingAxis.Z
+                        ? seats[i].Rotation + new Vector3(0f, 0f, degrees)
+                        : MeshTransform.EulerFrom(MeshTransform.Rotation(seats[i].Rotation) * turn);
 
                 if (settings.Grow != Vector3.Zero)
                 {
@@ -251,13 +261,24 @@ public static class RepeatArray
     /// How far the selection sits from a centre now. This is what the radius box is seeded with,
     /// so that opening the dialog and pressing Repeat leaves the selection where it stands.
     /// </summary>
-    public static float DistanceFromCentre(IReadOnlyList<SceneObject> sources, Vector2 centre)
+    public static float DistanceFromCentre(IReadOnlyList<SceneObject> sources, Vector2 centre, RingAxis axis = RingAxis.Z)
     {
         if (sources.Count == 0) return 0f;
 
         var middle = Middle(sources);
-        return new Vector2(middle.X - centre.X, middle.Y - centre.Y).Length();
+        return Vector3.Distance(middle, AxisLine(axis, centre, middle).Point);
     }
+
+    /// <summary>
+    /// The way the axis runs, and the point on it level with <paramref name="middle"/>: the centre
+    /// gives the two coordinates across the axis, the selection the one along it.
+    /// </summary>
+    private static (Vector3 Along, Vector3 Point) AxisLine(RingAxis axis, Vector2 centre, Vector3 middle) => axis switch
+    {
+        RingAxis.X => (Vector3.UnitX, new Vector3(middle.X, centre.X, centre.Y)),
+        RingAxis.Y => (Vector3.UnitY, new Vector3(centre.X, middle.Y, centre.Y)),
+        _ => (Vector3.UnitZ, new Vector3(centre.X, centre.Y, middle.Z)),
+    };
 
     /// <summary>Where the selection sits, taken as one thing.</summary>
     private static Vector3 Middle(IReadOnlyList<SceneObject> sources) =>

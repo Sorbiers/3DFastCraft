@@ -317,6 +317,27 @@ public static class ReliefField
     /// Sample lines every <paramref name="stepMm"/> across an extent, for a profile with no lines
     /// of its own - a grain, which changes everywhere and nowhere in particular.
     /// </summary>
+    /// <summary>
+    /// Sample lines left for the corners of walls a field goes round, which add a line each to
+    /// those the profile asks for - see <see cref="LinedRelief"/>.
+    /// </summary>
+    public const int CornerRoom = 100;
+
+    /// <summary>
+    /// Evenly, at <paramref name="stepMm"/> or as much coarser as keeps the face inside
+    /// <see cref="MostSamples"/> with room for its corners.
+    ///
+    /// Stone, bark and grain sample at a step set by the joint and the nozzle, not by the size of
+    /// the stones, so a longer face only ever asked for more lines. Rubble round the walls of a
+    /// cottage 110 by 70 came to exactly the limit, the eight corners took it over, and the field
+    /// came back empty - while the panel, counting without the corners, quoted half a million
+    /// triangles and Apply blamed a face too small. A pitch did not help: the step ignores it.
+    /// A coarser step on a long face rounds the stones' shoulders a little more; refusing a whole
+    /// house was worse.
+    /// </summary>
+    public static float[] Within(float extentMm, float stepMm) =>
+        Evenly(extentMm, MathF.Max(stepMm, extentMm / (MostSamples - CornerRoom)));
+
     public static float[] Evenly(float extentMm, float stepMm)
     {
         int count = Math.Max(1, (int)MathF.Ceiling(extentMm / MathF.Max(stepMm, 1e-3f)));

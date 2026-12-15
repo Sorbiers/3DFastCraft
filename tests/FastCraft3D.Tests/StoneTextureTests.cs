@@ -677,4 +677,29 @@ public class StoneTextureTests(ITestOutputHelper log)
 
         return runs;
     }
+    /// <summary>
+    /// Round every wall of a cottage 110 by 70, 32 high - 360 mm of wall. Rubble asked for exactly
+    /// the most sample lines a field takes, the four corners took it over, and the field came back
+    /// empty while the panel quoted half a million triangles for it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EachKind))]
+    public void EachGoesRoundEveryWallOfACottage(TextureKind kind)
+    {
+        var box = MeshTransform.Transformed(Primitives.Box(110, 70, 32), Matrix4x4.CreateTranslation(0, 0, 16));
+        var pick = new Vector3(0, -35, 16);
+        var loop = WallLoop.Around(box, FacePatch.Find(box, pick, -Vector3.UnitY)!, pick, out var why)!;
+        var run = WallRun.Round(loop, box, out why);
+        Assert.True(run is { Closed: true }, why);
+
+        var surface = new WallsSurface(run!);
+        var relief = SurfaceTexture.ProfileOf(TextureOptions.Default with { Kind = kind }, 0.8f, 0.4f, run!.Length)!;
+        var lined = new LinedRelief(relief, surface);
+        float wide = run.Length - 1f, tall = run.High - run.Low - 1f;
+
+        Assert.True(ReliefField.Cost(lined, wide, tall, true).CanBuild);
+        var field = ReliefField.Build(surface, lined, wide, tall, false, true);
+        Assert.True(field.TriangleCount > 0, $"{kind} came back empty");
+        Assert.True(field.CheckHealth().IsWatertight);
+    }
 }

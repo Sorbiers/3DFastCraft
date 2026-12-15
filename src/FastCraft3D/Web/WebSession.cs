@@ -940,7 +940,10 @@ internal sealed class WebSession
         ICommand? command;
         if (name == "apply")
         {
-            model.ApplyActiveTool();
+            // A panel of the other kind - Repeat, Simplify, Hollow and the rest - has no Apply of
+            // the app's to go through, only its own button, and apply did nothing at all there.
+            if (!model.ApplyActiveTool() && model.OpenPanel is { } panel && !WebPanel.Accept(panel))
+                client.Tell(new { t = "notice", text = "The panel has nothing to apply yet - its button is greyed out. Its own words say what it is waiting for." });
             if (model.IsBusy) worker = client;
             return;
         }
@@ -964,7 +967,7 @@ internal sealed class WebSession
         if (!command.CanExecute(parameter))
         {
             if (name is not ("undo" or "redo" or "paste"))
-                client.Tell(new { t = "notice", text = "That does not work on what is selected." });
+                client.Tell(new { t = "notice", text = Needs(name, model.Scene.Selection.Count) });
             return;
         }
 
@@ -1254,11 +1257,48 @@ internal sealed class WebSession
         return best < float.MaxValue ? (from + way * best, normal) : null;
     }
 
+    /// <summary>
+    /// Why a command would not run, as far as the selection goes. "That does not work on what is
+    /// selected" left a model that had selected eight parts for a fit check to guess it wanted two.
+    /// </summary>
+    private static string Needs(string command, int selected)
+    {
+        string wants = command switch
+        {
+            "fitcheck" => "exactly two objects - the two whose fit to check",
+            "connect" => "exactly two objects",
+            "subtract" => "two or more objects, the last being the one taken away",
+            "group" or "boolean" => "two or more objects",
+            _ => "",
+        };
+        string now = selected == 0 ? "nothing is selected" : $"{selected} {(selected == 1 ? "is" : "are")} selected";
+        return wants.Length > 0
+            ? $"That takes {wants}; {now}."
+            : $"That does not work on what is selected - {now}.";
+    }
+
+    /// <summary>
+    /// Where the object stands, when that is not on the plate. A clock whose pendulum hung 3 mm
+    /// below the plate was "Watertight - ready to print" until the slicer cut its bottom off.
+    /// </summary>
+    private string Placed(float[] box)
+    {
+        var said = new List<string>();
+        if (box[2] < -0.01f) said.Add($"{-box[2]:0.##} mm of it is below the plate - run settle to stand it on the plate");
+        else if (box[2] > 0.01f) said.Add($"it stands {box[2]:0.##} mm above the plate, in the air - run settle unless it rests on another part");
+        if (Math.Max(-box[0], box[3]) > model.PlateWidth / 2f + 0.01f || Math.Max(-box[1], box[4]) > model.PlateDepth / 2f + 0.01f)
+            said.Add($"it runs off the {model.PlateWidth:0.#} x {model.PlateDepth:0.#} mm plate");
+        return said.Count == 0 ? "" : "; but " + string.Join(", and ", said) + ".";
+    }
+
     /// <summary>What a slicer would want to know of one object: whether it is closed, how much plastic, how big.</summary>
     public Task<object?> Check(Guid id) => On<object?>(() =>
     {
         if (Find(id) is not { } o) return null;
-        var world = new Mesh(o.Mesh.Positions.Select(p => Vector3.Transform(p, o.Transform)), o.Mesh.Indices);
+        // As the object is placed, winding and all: built here by hand it was not turned back for a
+        // mirrored part, whose negative scale turns its triangles inside out, and every mirrored
+        // part was reported inside-out.
+        var world = o.ToWorldMesh();
         var health = world.CheckHealth();
         var box = BoxOf(o);
         return new
@@ -1266,7 +1306,7 @@ internal sealed class WebSession
             id = o.Id,
             name = o.Name,
             watertight = health.IsWatertight && !health.IsInsideOut,
-            verdict = health.Describe(),
+            verdict = health.Describe() + Placed(box),
             volumeCm3 = Math.Round(health.VolumeCm3, 3),
             areaMm2 = Math.Round(world.ComputeSurfaceArea(), 1),
             triangles = health.TriangleCount,

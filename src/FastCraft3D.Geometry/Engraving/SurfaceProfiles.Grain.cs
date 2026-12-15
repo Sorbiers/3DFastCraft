@@ -64,9 +64,9 @@ public static partial class SurfaceProfiles
         /// changes. Twice as far was tried and left a cliff down each side of every knot, where
         /// the lines turn to run across the grain for a moment and fell between the samples.
         /// </summary>
-        public float[] Across(float acrossMm) => ReliefField.Evenly(acrossMm, turned ? step : step * 1.5f);
+        public float[] Across(float acrossMm) => ReliefField.Within(acrossMm, turned ? step : step * 1.5f);
 
-        public float[] Up(float upMm) => ReliefField.Evenly(upMm, turned ? step * 1.5f : step);
+        public float[] Up(float upMm) => ReliefField.Within(upMm, turned ? step * 1.5f : step);
 
         /// <summary>
         /// The field the grain lines are contours of: how far across the board, bent. Its slope

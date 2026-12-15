@@ -58,6 +58,25 @@ public partial class RepeatDialog : ToolPanel
 
     private bool RoundACircle => RingMode?.IsChecked == true;
 
+    private RingAxis Axis => AxisX?.IsChecked == true ? RingAxis.X : AxisY?.IsChecked == true ? RingAxis.Y : RingAxis.Z;
+
+    private void OnAxisChanged(object sender, RoutedEventArgs e)
+    {
+        // Checked fires while the window is still being built, before the rest of the panel exists.
+        if (AxisNote is null || CentreXLabel is null || CentreYLabel is null || RadiusBox is null) return;
+
+        (AxisNote.Text, CentreXLabel.Text, CentreYLabel.Text) = Axis switch
+        {
+            RingAxis.X => ("Copies go round an axis along X, standing up across the plate.", "Y", "Z"),
+            RingAxis.Y => ("Copies go round an axis along Y, standing up across the plate.", "X", "Z"),
+            _ => ("Copies go round the vertical axis, anticlockwise seen from above.", "X", "Y"),
+        };
+
+        // As when the window opens: leaving the radius alone repeats the selection where it stands.
+        RadiusBox.Put(RepeatArray.DistanceFromCentre(subjects, new Vector2(Number(CentreXBox), Number(CentreYBox)), Axis));
+        Describe();
+    }
+
     private bool InAGrid => GridMode?.IsChecked == true;
 
     private void OnChanged(object sender, RoutedEventArgs e)
@@ -182,7 +201,7 @@ public partial class RepeatDialog : ToolPanel
                 ? $"one every {s.StepDegrees:0.##} degrees - a full turn"
                 : $"one every {s.StepDegrees:0.##} degrees, spanning {s.StepDegrees * s.Copies:0.##}";
 
-        float now = RepeatArray.DistanceFromCentre(subjects, s.Centre);
+        float now = RepeatArray.DistanceFromCentre(subjects, s.Centre, s.Axis);
         string moved = MathF.Abs(now - s.Radius) < 5e-3f
             ? ""
             : $" Moves the selection from {now:0.##} to {s.Radius:0.##} mm from the center.";
@@ -246,7 +265,8 @@ public partial class RepeatDialog : ToolPanel
             Number(AngleBox),
             Number(RiseBox),
             FaceBox?.IsChecked == true,
-            Grow());
+            Grow(),
+            Axis);
     }
 
     private Vector3 Grow() =>

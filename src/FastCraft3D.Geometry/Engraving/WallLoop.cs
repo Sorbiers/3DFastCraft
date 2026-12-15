@@ -245,7 +245,7 @@ public sealed class WallLoop
     }
 
     /// <summary>The height nudged off any vertex of the mesh: a plane through a corner of the mesh cuts that corner twice.</summary>
-    private static float ClearOfVertices(Mesh mesh, float z)
+    internal static float ClearOfVertices(Mesh mesh, float z)
     {
         foreach (var p in mesh.Positions)
             if (MathF.Abs(p.Z - z) < 1e-3f) return z + 0.0137f;
@@ -258,7 +258,7 @@ public sealed class WallLoop
     /// the plane, each cut a short step along the wall with the material on its left, joined end
     /// to end. Null when the nearest does not close, which a window or a door in the wall leaves it.
     /// </summary>
-    private static List<Vector2>? Cross(Mesh mesh, float z, Vector2 near)
+    internal static List<Vector2>? Cross(Mesh mesh, float z, Vector2 near)
     {
         var steps = new List<(Vector2 From, Vector2 To)>();
         for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)

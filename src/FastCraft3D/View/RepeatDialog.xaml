@@ -88,16 +88,26 @@
         </StackPanel>
 
         <StackPanel x:Name="RingPanel" Visibility="Collapsed">
-            <TextBlock Text="Copies go round the vertical axis, anticlockwise seen from above."
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="Axis" Style="{DynamicResource FieldLabel}" Width="48"
+                           ToolTip="What the ring turns about: Z lays it on the plate, X or Y stands it up, as the hour marks of a clock face" />
+                <RadioButton x:Name="AxisZ" GroupName="RingAxis" Content="Upright (Z)" IsChecked="True"
+                             AutomationProperties.AutomationId="RingAxisZ" Checked="OnAxisChanged" Margin="0,0,12,0" />
+                <RadioButton x:Name="AxisX" GroupName="RingAxis" Content="Along X"
+                             AutomationProperties.AutomationId="RingAxisX" Checked="OnAxisChanged" Margin="0,0,12,0" />
+                <RadioButton x:Name="AxisY" GroupName="RingAxis" Content="Along Y"
+                             AutomationProperties.AutomationId="RingAxisY" Checked="OnAxisChanged" />
+            </StackPanel>
+            <TextBlock x:Name="AxisNote" Text="Copies go round the vertical axis, anticlockwise seen from above."
                        Foreground="#FF9AA0A8" TextWrapping="Wrap" Margin="0,0,0,6" />
 
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Center" Style="{DynamicResource FieldLabel}" Width="48"
                            ToolTip="The point on the plate the ring turns about." />
-                <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
+                <TextBlock x:Name="CentreXLabel" Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
                 <TextBox x:Name="CentreXBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RingCentreX" TextChanged="OnChanged" />
-                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock x:Name="CentreYLabel" Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="CentreYBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RingCentreY" TextChanged="OnChanged" />
             </StackPanel>

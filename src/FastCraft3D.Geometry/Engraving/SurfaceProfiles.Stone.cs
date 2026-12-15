@@ -107,9 +107,9 @@ public static partial class SurfaceProfiles
             rough = new Repeat.Pattern(smallest * 0.45f, smallest * 0.45f, aroundMm, 0f, Salt + 3);
         }
 
-        public float[] Across(float acrossMm) => ReliefField.Evenly(acrossMm, step);
+        public float[] Across(float acrossMm) => ReliefField.Within(acrossMm, step);
 
-        public float[] Up(float upMm) => ReliefField.Evenly(upMm, step);
+        public float[] Up(float upMm) => ReliefField.Within(upMm, step);
 
         private Vector2 Site(int column, int row, out int key)
         {
@@ -237,9 +237,9 @@ public static partial class SurfaceProfiles
             rough = new Repeat.Pattern(course * 0.35f, course * 0.35f, aroundMm, 0f, Salt + 4);
         }
 
-        public float[] Across(float acrossMm) => ReliefField.Evenly(acrossMm, step);
+        public float[] Across(float acrossMm) => ReliefField.Within(acrossMm, step);
 
-        public float[] Up(float upMm) => ReliefField.Evenly(upMm, step);
+        public float[] Up(float upMm) => ReliefField.Within(upMm, step);
 
         private float CourseLine(int row) => (row + courseJitter * Repeat.Signed(row, 0, Salt)) * course;
 

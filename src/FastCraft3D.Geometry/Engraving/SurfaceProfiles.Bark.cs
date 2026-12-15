@@ -59,9 +59,9 @@ public static partial class SurfaceProfiles
         /// happens: half again as far apart costs a third fewer triangles and loses nothing a
         /// fissure needs.
         /// </summary>
-        public float[] Across(float acrossMm) => ReliefField.Evenly(acrossMm, turned ? step * 1.5f : step);
+        public float[] Across(float acrossMm) => ReliefField.Within(acrossMm, turned ? step * 1.5f : step);
 
-        public float[] Up(float upMm) => ReliefField.Evenly(upMm, turned ? step : step * 1.5f);
+        public float[] Up(float upMm) => ReliefField.Within(upMm, turned ? step : step * 1.5f);
 
         private Vector2 Site(int column, int row, out int keyU, out int keyV)
         {

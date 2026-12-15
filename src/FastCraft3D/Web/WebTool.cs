@@ -350,6 +350,9 @@ internal static class WebTools
             fields.Add(Length("shift", "Across", model.EmbossAcross, v => model.EmbossAcross = v));
             fields.Add(Length("up", "Up", model.EmbossUp, v => model.EmbossUp = v));
         }
+        if (model.CanTakeEveryWall)
+            fields.Add(new WebField("allwalls", "All the way round", "button", null,
+                Tip: "Every wall round the part, rather than adding them one click at a time") { Take = _ => model.TakeEveryWall() });
         if (model.EmbossTurns) fields.Add(Angle("turn", "Turn", model.EmbossAngle, v => model.EmbossAngle = (float)v));
         if (model.UsesStamp)
         {

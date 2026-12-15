@@ -69,6 +69,7 @@ public partial class MainViewModel
                 return;
             }
 
+            StandAsBefore(removed, added);
             Undo.Execute(new ReplaceObjectsCommand(label, removed, added, successors));
             RefreshSelection();
 

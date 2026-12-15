@@ -20,6 +20,21 @@ namespace FastCraft3D.Web;
 internal static class WebPanel
 {
     /// <summary>
+    /// Presses a panel's own button for what it is there to do: Repeat, Simplify, Add. Every one
+    /// of them stands just before the panel's Cancel, so that is the one taken. False when the
+    /// panel has none - a list to pick from, or a tool that waits for clicks.
+    /// </summary>
+    public static bool Accept(DependencyObject panel)
+    {
+        var buttons = Reader.Buttons(panel).Where(b => b.IsVisible).ToList();
+        int cancel = buttons.FindIndex(b => b is Button { IsCancel: true });
+        if (cancel <= 0 || buttons[cancel - 1] is not Button { IsEnabled: true, IsCancel: false } accept) return false;
+
+        accept.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, accept));
+        return true;
+    }
+
+    /// <summary>
     /// A window that is never shown, for panels to stand in: some wait until they are loaded before
     /// they listen to their own boxes, and a list has no rows until it is laid out.
     /// </summary>
@@ -55,6 +70,9 @@ internal static class WebPanel
 
         /// <summary>A label waiting for what it is the label of.</summary>
         private (string Text, string? Tip, int Row)? label;
+
+        /// <summary>The name a line of axis boxes shares, "Center" of "Center X Y".</summary>
+        private (string Text, int Row)? named;
 
         /// <param name="id">Where it stands, so a box keeps its name when a row above it comes or goes.</param>
         public void Read(DependencyObject? at, string id, int row, bool enabled)
@@ -138,6 +156,26 @@ internal static class WebPanel
             {
                 Fields[^1] = before with { Unit = text };
                 return;
+            }
+
+            // "Center" then "X" before a box is the box's name, "Center X". Taken for what a slider
+            // stands at, it left the box with no name at all and a model could only set it by its id.
+            if (row != 0 && text.Length == 1 && char.IsLetter(text[0]))
+            {
+                if (label is { } axisOf && axisOf.Row == row)
+                {
+                    label = ($"{axisOf.Text} {text}", axisOf.Tip, row);
+                    named = (axisOf.Text, row);
+                    return;
+                }
+
+                // And the boxes after it on that line: "Center X ... Z" is "Center Z", not a "Z" as
+                // the growth's Z is.
+                if (label is null && named is { } line && line.Row == row)
+                {
+                    label = ($"{line.Text} {text}", null, row);
+                    return;
+                }
             }
 
             // What a slider stands at, beside the slider's name.
@@ -260,6 +298,8 @@ internal static class WebPanel
             // Drawn from a template, or put together of several: every word on it, in order.
             _ => string.Join(" - ", Below<TextBlock>(control).Select(Said).Where(t => t.Length > 0))
         };
+
+        public static IEnumerable<ButtonBase> Buttons(DependencyObject at) => Below<ButtonBase>(at);
 
         private static IEnumerable<T> Below<T>(DependencyObject at) where T : DependencyObject
         {

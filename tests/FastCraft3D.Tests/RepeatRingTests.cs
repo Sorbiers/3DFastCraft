@@ -349,4 +349,36 @@ public class RepeatRingTests
         Assert.Equal(6, scene.Objects.Count);
         Assert.Equal(45f, pin.PositionX, 3);
     }
+    [Fact]
+    public void ARingAboutYStandsUpLikeTheMarksOfAClockFaceLookingForward()
+    {
+        // A mark at twelve o'clock on a face standing at Y = -20, its middle 90 up.
+        var mark = Box("mark", 3, 2, 8);
+        mark.Position = new Vector3(0, -20, 119);
+
+        var ring = Made([mark], new RingSettings(11, new Vector2(0, 90), 29f, 30f, 0f, true, Vector3.Zero, RingAxis.Y));
+
+        Assert.Equal(11, ring.Copies.Count);
+        foreach (var copy in ring.Copies)
+        {
+            // In the face's plane, on the circle round its middle.
+            Assert.Equal(-20f, copy.Position.Y, 3);
+            Assert.Equal(29f, new Vector2(copy.Position.X, copy.Position.Z - 90f).Length(), 3);
+        }
+
+        // A quarter of the way round, three copies on, the mark lies along the face rather than up it.
+        var quarter = ring.Copies[2];
+        Assert.Equal(90f, quarter.Position.Z, 3);
+        var turned = Vector3.TransformNormal(Vector3.UnitZ, MeshTransform.Rotation(quarter.Rotation));
+        Assert.Equal(1f, MathF.Abs(turned.X), 3);
+    }
+
+    [Fact]
+    public void TheDistanceFromAnAxisAlongYIsMeasuredAcrossIt()
+    {
+        var mark = Box("mark", 3, 2, 8);
+        mark.Position = new Vector3(15, -20, 119);
+
+        Assert.Equal(MathF.Sqrt(15f * 15f + 29f * 29f), RepeatArray.DistanceFromCentre([mark], new Vector2(0, 90), RingAxis.Y), 3);
+    }
 }

@@ -85,6 +85,7 @@ internal static class McpHost
             ServerInstructions = McpTools.Instructions,
             ToolCollection = [.. tools.All()],
         };
+        options.Filters.Request.CallToolFilters.Add(tools.Arguments());
         await using var server = McpServer.Create(new StdioServerTransport("3dfastcraft"), options);
         await server.RunAsync();
     }
@@ -106,6 +107,7 @@ internal static class McpHost
             {
                 o.ServerInfo = Info;
                 o.ServerInstructions = McpTools.Instructions;
+                o.Filters.Request.CallToolFilters.Add(tools.Arguments());
             })
             // Stateless: nothing here asks the client anything back, and a tunnel that drops a
             // session then costs nothing.
