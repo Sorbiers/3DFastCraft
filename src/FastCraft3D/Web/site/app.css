@@ -361,3 +361,12 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #blueprint-page { max-width: 100%; max-height: calc(100vh - 48px); background: #fff; box-shadow: 0 3px 16px rgba(0, 0, 0, .18); }
 #blueprint-working { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 4px; background: #fff; border: 1px solid var(--line); }
 #blueprint > div { max-width: none; margin: 0; }
+/* Only the Blueprint's pages go to the printer. */
+#print-pages { display: none; }
+@media print {
+  body > :not(#print-pages) { display: none !important; }
+  #print-pages { display: block; }
+  #print-pages img { display: block; break-after: page; }
+  #print-pages img:last-child { break-after: auto; }
+  html, body { margin: 0; background: #fff; }
+}

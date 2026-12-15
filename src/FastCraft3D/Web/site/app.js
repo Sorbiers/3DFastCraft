@@ -1174,25 +1174,33 @@ const blueprint = {
     this.say(all.length === 1 ? 'Saved.' : `Saved ${all.length} pages, numbered -1 to -${all.length}.`);
   },
 
-  /** Each page a picture the size of the paper, in a frame of its own that the browser prints. */
+  /**
+   * Each page a picture the size of the paper, printed from this page with everything else hidden.
+   * Not from a frame written for it: the page's own rules forbid the styles such a frame is written
+   * with, so the paper size is put into the stylesheet the page already has.
+   */
   async print() {
     this.say('Getting the pages ready to print…');
     const all = await this.pictures(200);
     if (!all) return;
     const [, long, short] = PAPERS[this.settings.paper], [w, h] = this.settings.landscape ? [long, short] : [short, long];
-    const frame = element('iframe', { title: 'Print' });
-    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
-    document.body.append(frame);
-    const doc = frame.contentDocument, urls = all.map(blob => URL.createObjectURL(blob));
-    doc.open();
-    doc.write(`<!doctype html><title>${(this.title || 'Blueprint').replace(/</g, '&lt;')}</title><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0}`
-      + `img{display:block;width:${w}mm;height:${h}mm;break-after:page}img:last-child{break-after:auto}</style>${urls.map(u => `<img src="${u}">`).join('')}`);
-    doc.close();
-    await Promise.all([...doc.images].map(img => img.complete ? null : new Promise(done => { img.onload = img.onerror = done; })));
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
+    const sheet = [...document.styleSheets].find(s => s.href?.endsWith('/app.css'));
+    const rule = sheet?.insertRule(`@page { size: ${w}mm ${h}mm; margin: 0; }`, sheet.cssRules.length);
+    const urls = all.map(blob => URL.createObjectURL(blob)), pages = $('print-pages');
+    pages.replaceChildren(...urls.map(src => {
+      const img = element('img', { src, alt: '' });
+      Object.assign(img.style, { width: `${w}mm`, height: `${h}mm` });
+      return img;
+    }));
+    await Promise.all([...pages.querySelectorAll('img')].map(img => img.complete ? null : new Promise(done => { img.onload = img.onerror = done; })));
+    const title = document.title;
+    document.title = this.title || 'Blueprint';
+    print();
+    document.title = title;
+    if (rule !== undefined) sheet.deleteRule(rule);
+    pages.replaceChildren();
+    urls.forEach(u => URL.revokeObjectURL(u));
     this.say('');
-    setTimeout(() => { frame.remove(); urls.forEach(u => URL.revokeObjectURL(u)); }, 60000);
   }
 };
 $('blueprint-options').onsubmit = e => e.preventDefault();

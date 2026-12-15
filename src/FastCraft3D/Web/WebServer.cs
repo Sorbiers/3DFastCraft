@@ -209,7 +209,8 @@ public sealed class WebServer : IAsyncDisposable
         headers["X-Content-Type-Options"] = "nosniff";
         headers["Referrer-Policy"] = "no-referrer";
         headers["Content-Security-Policy"] =
-            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'";
+            // blob: for the Blueprint's pages, which are fetched and then shown and printed.
+            "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'";
 
         // Another site's page can reach this address from a browser that has the cookie. SameSite
         // keeps the cookie from going with it; this is for the live connection and older browsers.
