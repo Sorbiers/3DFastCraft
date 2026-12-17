@@ -69,6 +69,11 @@ public class McpTests
             var picture = (await tools.Picture()).ToList();
             Assert.IsType<ImageContentBlock>(picture[0]);
 
+            // From behind and below, small: still a picture, and it says what it shows.
+            var view = (await tools.View(azimuth: 180, elevation: -20, size: 300)).ToList();
+            Assert.IsType<ImageContentBlock>(view[0]);
+            Assert.Contains("1 part(s)", Assert.IsType<TextContentBlock>(view[1]).Text);
+
             var saved = (await tools.SaveFile("box.stl"))!;
             Assert.True(File.Exists((string)saved["written"]!));
 

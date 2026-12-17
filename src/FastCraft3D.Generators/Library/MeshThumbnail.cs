@@ -35,7 +35,27 @@ public static class MeshThumbnail
     /// The parts as a PNG, or null when there is nothing to draw or the machine will not encode one
     /// - the file is then written without a picture rather than not written at all.
     /// </summary>
-    public static byte[]? Png(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size = 256)
+    public static byte[]? Png(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size = 256) =>
+        Png(parts, size, From, Light, null);
+
+    /// <summary>
+    /// The parts seen from <paramref name="from"/> - a direction from the model towards the camera -
+    /// lit from a little above and to the left of the camera, so whichever side is shown is lit
+    /// as the front is in the icon. On <paramref name="background"/> when given, else transparent.
+    /// For a model asking to see what it made: the shading is flat on purpose, so facets, steps and
+    /// rings show as they are rather than being smoothed over as the app's view would.
+    /// </summary>
+    public static byte[]? Render(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size, Vector3 from, Vector3? background)
+    {
+        from = Vector3.Normalize(from);
+        var side = Vector3.Cross(from, Vector3.UnitZ);
+        side = side.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(side);
+        var above = Vector3.Normalize(Vector3.Cross(side, from));
+        var light = Vector3.Normalize(from + 0.6f * above + 0.35f * side);
+        return Png(parts, size, from, light, background);
+    }
+
+    private static byte[]? Png(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size, Vector3 From, Vector3 Light, Vector3? background)
     {
         if (parts.Count == 0 || size < 8) return null;
 
@@ -85,6 +105,14 @@ public static class MeshThumbnail
             float middle = size / 2f;
 
             var pixels = new byte[size * size * 4];
+            if (background is { } paper)
+                for (int at = 0; at < size * size; at++)
+                {
+                    pixels[at * 4 + 0] = (byte)Math.Clamp((int)(paper.Z * 255f + 0.5f), 0, 255);
+                    pixels[at * 4 + 1] = (byte)Math.Clamp((int)(paper.Y * 255f + 0.5f), 0, 255);
+                    pixels[at * 4 + 2] = (byte)Math.Clamp((int)(paper.X * 255f + 0.5f), 0, 255);
+                    pixels[at * 4 + 3] = 255;
+                }
             var depth = new float[size * size];
             Array.Fill(depth, float.MaxValue);
 

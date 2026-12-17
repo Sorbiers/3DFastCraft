@@ -55,4 +55,28 @@ public class WindingMergeTests
         Assert.True(Math.Abs(rebuilt.Mesh.ComputeSignedVolume() - volume) > volume * 0.05
                     || !rebuilt.Mesh.CheckHealth().IsWatertight);
     }
+
+    [Fact]
+    public void ACurvedSurfaceComesOutSmoothRatherThanInTerracesAVoxelApart()
+    {
+        // Left on the grid, the vertices sat half way along its edges and a sphere showed rings.
+        var made = WindingMerge.Union([Primitives.Sphere(20, 96, 48)], 100);
+
+        Assert.NotNull(made);
+        Assert.True(made.Mesh.CheckHealth().IsWatertight);
+        var radii = made.Mesh.Positions.Select(p => p.Length()).ToList();
+        Assert.InRange(radii.Max(r => Math.Abs(r - 20f)), 0f, made.VoxelMm * 0.15f);
+    }
+
+    [Fact]
+    public void AFlatBaseStaysFlatWhenTheSurfaceIsFittedToTheParts()
+    {
+        var made = WindingMerge.Union([Primitives.Sphere(20, 96, 48)], 100, floorZ: -15f);
+
+        Assert.NotNull(made);
+        float lowest = made.Mesh.ComputeBounds().Min.Z;
+        var onBase = made.Mesh.Positions.Where(p => p.Z < lowest + made.VoxelMm * 0.5f).ToList();
+        Assert.All(onBase, p => Assert.Equal(lowest, p.Z, 0.01f));
+        Assert.True(onBase.Count > 50);
+    }
 }

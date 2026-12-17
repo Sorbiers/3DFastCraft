@@ -22,8 +22,14 @@ public class RibbonDividerTests(ITestOutputHelper log)
     private static readonly Regex Tabs =
         new(@"<TabItem Header=""(?<name>[^""]+)"">(?<body>.*?)</TabItem>", RegexOptions.Singleline);
 
+    // A button with a menu of its own - More tools - opens with ">" rather than closing with "/>",
+    // and the dividers inside its menu are the menu's, not the ribbon's. Read as they were, the
+    // button went unseen and its menu's dividers were taken for three stray ones on the tab.
     private static readonly Regex Items =
-        new(@"<(?<kind>Separator|Button|ToggleButton)\b(?<attrs>.*?)/>", RegexOptions.Singleline);
+        new(@"<(?<kind>Separator|Button|ToggleButton)\b(?<attrs>[^>]*?)/?>", RegexOptions.Singleline);
+
+    private static readonly Regex Menus =
+        new(@"<(?<owner>Button|ToggleButton)\.ContextMenu>.*?</\k<owner>\.ContextMenu>", RegexOptions.Singleline);
 
     private static string Markup()
     {
@@ -54,7 +60,7 @@ public class RibbonDividerTests(ITestOutputHelper log)
         {
             string name = tab.Groups["name"].Value;
 
-            var shown = Items.Matches(tab.Groups["body"].Value)
+            var shown = Items.Matches(Menus.Replace(tab.Groups["body"].Value, ""))
                 .Select(m => (Kind: m.Groups["kind"].Value, Level: LevelOf(m.Groups["attrs"].Value)))
                 .Where(item => item.Level <= level)
                 .Select(item => item.Kind)

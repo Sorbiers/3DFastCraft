@@ -29,7 +29,7 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
         How to work:
         - A new scene is open from the start. open_scene(name) opens a saved project instead;
           list_projects shows them. Scenes save themselves among the projects; save_project names one.
-        - Look before and after: get_scene after every change, picture when the shape matters,
+        - Look before and after: get_scene after every change, view to see a shape, picture for its sizes,
           check(id) after a boolean or a cut to see that the part is still closed (watertight).
         - Simple changes are one command: run("insert", "Cube"), run("duplicate"), run("delete"),
           run("mirror", "X"), run("boolean", "Union"), run("undo"). Commands work on the selection,
@@ -372,6 +372,40 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
                     Every: false, Isometric: true, Fill: true, HideSmall: false, HideOverlaps: false, ScaleFormat: "", Page: 0, Dpi: 72))
                 ?? throw new McpException(selected_only ? "Nothing shown is selected." : "There is nothing on the plate to draw.");
             return [ImageContentBlock.FromBytes(drawn.Png, "image/png"), new TextContentBlock { Text = drawn.Summary }];
+        }
+        catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
+        finally { gate.Release(); }
+    }
+
+    [McpServerTool(Name = "view", ReadOnly = true), Description(
+        "A rendered picture of the parts in their colors, from any direction - to see what a shape looks like, " +
+        "where picture gives a dimensioned drawing. Flat shading, so facets, steps, rings and holes show as they are. " +
+        "azimuth 0 looks from the front, 90 from the right, 180 from the back; elevation 90 from straight above, " +
+        "negative from below. The selection when asked, otherwise everything shown.")]
+    public async Task<IEnumerable<ContentBlock>> View(
+        [Description("Degrees round from the front toward the right. 38 is the app's own view.")] double azimuth = 38,
+        [Description("Degrees up from level, -90 to 90.")] double elevation = 31,
+        [Description("Pixels across and down, 256 to 1280.")] int size = 768,
+        bool selected_only = false)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            await Ensure();
+            var parts = await session!.ShownParts(selected_only ? client!.Id : null);
+            if (parts.Count == 0) throw new McpException(selected_only ? "Nothing shown is selected." : "There is nothing on the plate to show.");
+
+            double a = azimuth * Math.PI / 180, e = Math.Clamp(elevation, -89.5, 89.5) * Math.PI / 180;
+            // From the model towards the camera: the front is -Y, the right +X, up +Z.
+            var from = new System.Numerics.Vector3((float)(Math.Sin(a) * Math.Cos(e)), (float)(-Math.Cos(a) * Math.Cos(e)), (float)Math.Sin(e));
+            int pixels = Math.Clamp(size, 256, 1280);
+            var png = await Task.Run(() => FastCraft3D.Io.MeshThumbnail.Render(parts, pixels, from, new System.Numerics.Vector3(0.88f, 0.89f, 0.91f)))
+                      ?? throw new McpException("The parts could not be drawn.");
+
+            int triangles = parts.Sum(p => p.Mesh.TriangleCount);
+            string text = $"{parts.Count} part(s), {triangles:N0} triangles, seen from azimuth {azimuth:0.#} and elevation {elevation:0.#} degrees, {pixels} pixels square. "
+                          + "Faces that look away from the camera are not drawn, so a part turned inside out shows as missing.";
+            return [ImageContentBlock.FromBytes(png, "image/png"), new TextContentBlock { Text = text }];
         }
         catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
         finally { gate.Release(); }

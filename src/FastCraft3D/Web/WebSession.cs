@@ -1598,6 +1598,14 @@ internal sealed class WebSession
         return true;
     });
 
+    /// <summary>Everything shown, or one client's selection, as world meshes with their colours: for a picture.</summary>
+    public Task<List<(Mesh Mesh, System.Numerics.Vector3 Colour)>> ShownParts(string? who) => On(() =>
+    {
+        var picks = who is null ? null : clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
+        var shown = picks is null ? model.Scene.Shown : model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
+        return shown.Select(o => (o.ToWorldMesh(), o.Colour)).ToList();
+    });
+
     /// <param name="who">Whose selection to write and nothing else, or null for everything shown.</param>
     public async Task<byte[]?> Export(string extension, string? who = null)
     {

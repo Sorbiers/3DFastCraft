@@ -133,20 +133,88 @@ public static class WindingMerge
             stack.Push(m);
         }
 
+        float? cut = null;
         if (floorZ is { } floor)
         {
             int below = Math.Clamp((int)MathF.Ceiling((floor - origin.Z) / voxel), 0, nz);
             System.Array.Clear(inside, 0, below * nx * ny);
+            // Where the base's vertices land: half way between the last cleared level and the first kept.
+            cut = origin.Z + (below - 0.5f) * voxel;
         }
 
         progress?.Report(WorkProgress.Doing("Building the surface"));
-        var surface = MeshSmoothing.Smooth(VoxelRebuild.SurfaceNets(inside, origin, voxel, nx, ny, nz), passes: 2);
+        var rough = MeshSmoothing.Smooth(VoxelRebuild.SurfaceNets(inside, origin, voxel, nx, ny, nz), passes: 1);
         token.ThrowIfCancellationRequested();
+
+        progress?.Report(WorkProgress.Doing("Fitting the surface to the parts"));
+        var surface = Settle(rough, tree, voxel, cut, token);
 
         if (surface.TriangleCount == 0 || !surface.CheckHealth().IsWatertight) return null;
 
         var (furthest, typical) = Stray(soup, tree, surface, token);
         return new WindingMergeResult(surface, voxel, furthest, typical);
+    }
+
+    /// <summary>
+    /// Each vertex moved along its normal onto the parts' own surface: where the winding number
+    /// crosses one half, found by halving the step, no further than a voxel either way.
+    ///
+    /// The grid only says inside or outside, so surface nets puts every vertex half way along a
+    /// grid edge and a curved surface comes out in terraces. Two passes of smoothing were all that
+    /// stood against it, and on a sphere or a torus the terraces still showed as rings a voxel
+    /// apart. Smoothing harder rounds everything else away with them. Fitted here, the vertices
+    /// sit on the surface the parts actually have; only their connections come from the grid, so
+    /// the result is as closed as it was.
+    ///
+    /// A vertex with no crossing within reach - in a gap thinner than the grid - stays where it
+    /// was. The flat base cut from below is not the parts' surface, so its vertices are not fitted
+    /// but put back on its plane, rim and all: the smoothing pass had rounded its edge over.
+    /// </summary>
+    private static Mesh Settle(Mesh mesh, DMeshAABBTree3 tree, float voxel, float? cut, CancellationToken token)
+    {
+        var normals = new Vector3[mesh.Positions.Count];
+        for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
+        {
+            int a = mesh.Indices[t], b = mesh.Indices[t + 1], c = mesh.Indices[t + 2];
+            var n = Vector3.Cross(mesh.Positions[b] - mesh.Positions[a], mesh.Positions[c] - mesh.Positions[a]);
+            normals[a] += n; normals[b] += n; normals[c] += n;
+        }
+
+        var moved = mesh.Positions.ToArray();
+        Parallel.For(0, moved.Length, new ParallelOptions { CancellationToken = token }, v =>
+        {
+            var p = moved[v];
+            var n = normals[v];
+            if (n.LengthSquared() < 1e-20f) return;
+            n = Vector3.Normalize(n);
+            // The base, and its rim, which the smoothing pass lifted a little: back on the plane.
+            if (cut is { } z && p.Z < z + voxel * 0.5f)
+            {
+                moved[v] = p with { Z = z };
+                return;
+            }
+
+            double Off(float s)
+            {
+                var q = p + n * s;
+                return tree.FastWindingNumber(new Vector3d(q.X, q.Y, q.Z)) - 0.5;
+            }
+
+            // Inside lies behind the normal: wound behind, unwound in front.
+            float behind = -voxel, ahead = voxel;
+            if (Off(behind) <= 0 || Off(ahead) >= 0) return;
+            for (int step = 0; step < 10; step++)
+            {
+                float middle = (behind + ahead) / 2;
+                if (Off(middle) > 0) behind = middle; else ahead = middle;
+            }
+
+            var settled = p + n * ((behind + ahead) / 2);
+            if (cut is { } floor && settled.Z < floor + voxel * 0.5f) settled.Z = floor;
+            moved[v] = settled;
+        });
+
+        return new Mesh(moved, mesh.Indices);
     }
 
     private static void Decide(int[] points, bool[] inside, Func<int, bool> wrapped, CancellationToken token) =>
