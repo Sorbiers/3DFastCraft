@@ -37,9 +37,13 @@ public static class WindingMerge
     /// The parts as one solid, or null when nothing closed came of them. The parts are taken as
     /// one soup: the winding number of several overlapping solids is at least one wherever any
     /// of them is, so its half-way surface is the outside of them all.
+    /// <paramref name="floorZ"/>, when given, cuts everything below it away, leaving a flat base to
+    /// stand on the plate. Done on the grid rather than by a boolean afterwards: the grid cannot
+    /// tear, and the base comes out closed with the rest.
     /// </summary>
     public static WindingMergeResult? Union(IReadOnlyList<Mesh> parts, int resolution = DefaultResolution,
-                                            CancellationToken token = default, IProgress<WorkProgress>? progress = null)
+                                            CancellationToken token = default, IProgress<WorkProgress>? progress = null,
+                                            float? floorZ = null)
     {
         resolution = Math.Clamp(resolution, MinimumResolution, MaximumResolution);
 
@@ -127,6 +131,12 @@ public static class WindingMerge
             if (label[m] != 0) return;
             label[m] = pockets;
             stack.Push(m);
+        }
+
+        if (floorZ is { } floor)
+        {
+            int below = Math.Clamp((int)MathF.Ceiling((floor - origin.Z) / voxel), 0, nz);
+            System.Array.Clear(inside, 0, below * nx * ny);
         }
 
         progress?.Report(WorkProgress.Doing("Building the surface"));

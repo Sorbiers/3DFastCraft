@@ -105,6 +105,8 @@ internal sealed class WebSession
         ["keyhole"] = m => m.BeginWallMountCommand,
         ["repair"] = m => m.RepairCommand,
         ["rebuild"] = m => m.RebuildCommand,
+        ["fuse"] = m => m.FuseCommand,
+        ["printable"] = m => m.PrintableCommand,
         ["repeat"] = m => m.RepeatCommand,
         ["hull"] = m => m.HullCommand,
         ["mould"] = m => m.MouldCommand,

@@ -957,6 +957,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Repair" Tag="{StaticResource IconRepair}"
                             Command="{Binding RepairCommand}"
                             ToolTip="Mend objects that would not print: fill holes, drop slivers, turn faces the right way round" />
+                    <Button Style="{StaticResource ToolButton}" Content="Make printable" Tag="{StaticResource IconRebuild}"
+                            Command="{Binding PrintableCommand}" MinWidth="96"
+                            ToolTip="For a model made by an AI or a scan: scale it to a height, make it one closed solid, cut a flat base and stand it on the plate." />
                     <Button Style="{StaticResource ToolButton}" Content="Rebuild" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRebuild}"
                             Command="{Binding RebuildCommand}" MinWidth="82"
                             ToolTip="Rebuild the surface. Keep the shape and drop the points that add nothing, or rebuild from scratch to mend anything, including a model that passes through itself - at the cost of fine detail." />

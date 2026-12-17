@@ -70,9 +70,11 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
         Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
           colour (#RRGGBB), group, ungroup, selectall, deselect, invert, plate (number), filament (number).
         Shape: simplify, smooth, round, twist, taper, bend, grow, trim, hollow, fillup, repeat, hull,
-          repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart.
+          repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart,
+          printable (opens a panel: height, flat base, detail - for a model from import_model).
         Combine: boolean (Union or Intersect, two or more selected), subtract (opens a panel), split,
-          splitconnect, connect, fitcheck.
+          splitconnect, connect, fitcheck, fuse (opens a panel: one closed solid from what is inside the
+          selection, for parts that boolean refuses - holes, faces through each other; costs fine detail).
         Surface: emboss, texture, cladding, studs, keyhole, surface.
         Align: settle (drop to plate), dropdown, lay (place on face), bestface, alignto, alignface,
           centreface, fitbed, distribute, align (X:Minimum, Y:Centre, Z:Maximum, X:Distribute...),
@@ -86,7 +88,7 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
     [
         "insert", "custom", "text", "sketch", "hole", "library", "copy", "cut", "paste", "duplicate", "delete", "undo", "redo",
         "colour", "group", "ungroup", "selectall", "deselect", "invert", "plate", "filament", "simplify", "smooth", "round",
-        "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "mould", "voronoi",
+        "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "fuse", "printable", "mould", "voronoi",
         "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "connect", "fitcheck",
         "emboss", "texture", "cladding", "studs", "keyhole", "surface", "settle", "dropdown", "lay", "bestface", "alignto",
         "alignface", "centreface", "fitbed", "distribute", "align", "mirror", "toaxes", "pivot", "pivotcentre", "measure",
@@ -383,6 +385,94 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
         await Ensure();
         return await Write(path, selected_only);
     });
+
+    [McpServerTool(Name = "import_model"), Description(
+        "Puts a model on the plate from an https address or a file on this computer: .glb, .obj, .stl or .3mf. " +
+        "This is how a figure, an animal or anything organic gets in - make it with a text-to-3D service " +
+        "(Meshy, Tripo, Rodin, Hunyuan3D, TRELLIS), import what it gives, then run printable on it to scale it, " +
+        "close it and cut a flat base.")]
+    public Task<JsonNode?> ImportModel([Description("An https:// address, or a whole path on this computer.")] string source) => Do(async () =>
+    {
+        await Ensure();
+        if (state!["tool"] is not null) await PutDown();
+
+        source = source.Trim();
+        string folder = Path.Combine(Path.GetTempPath(), "3DFastCraft-mcp", Guid.NewGuid().ToString("N"));
+        try
+        {
+            string path;
+            if (Uri.TryCreate(source, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+            {
+                if (uri.Scheme != "https") throw new McpException("Only https:// addresses are fetched.");
+                Directory.CreateDirectory(folder);
+                path = await Fetch(uri, folder);
+            }
+            else if (Path.IsPathFullyQualified(source) && File.Exists(source)) path = source;
+            else throw new McpException($"{source} is neither an https:// address nor a file on this computer.");
+
+            string kind = Path.GetExtension(path).ToLowerInvariant();
+            if (kind is not (".glb" or ".gltf" or ".obj" or ".stl" or ".3mf"))
+                throw new McpException("Only .glb, .gltf, .obj, .stl and .3mf models are imported.");
+
+            int before = state!["objects"]!.AsArray().Count;
+            var waiting = changed.Task;
+            await session!.Import(client!.Id, path);
+            await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30)));
+            await Task.Delay(Quiet);
+            if (state!["objects"]!.AsArray().Count <= before)
+                throw new McpException("Nothing came in. " + Said().ToJsonString());
+            return Summary(true);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    /// <summary>The most a download may be: a dense generated figure is tens of megabytes, not hundreds.</summary>
+    private const long LargestDownload = 300L * 1024 * 1024;
+
+    private static readonly System.Net.Http.HttpClient web = new() { Timeout = TimeSpan.FromMinutes(3) };
+
+    /// <summary>
+    /// Downloads a model, named by its address's ending, or as a .glb when the address has none
+    /// but the file starts as one - the services hand out signed links like .../download?id=...
+    /// </summary>
+    private static async Task<string> Fetch(Uri uri, string folder)
+    {
+        using var response = await web.GetAsync(uri, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+        if (!response.IsSuccessStatusCode) throw new McpException($"The address answered {(int)response.StatusCode} {response.ReasonPhrase}.");
+        if (response.Content.Headers.ContentLength > LargestDownload) throw new McpException("The file is over 300 MB.");
+
+        string name = Path.GetFileName(uri.AbsolutePath);
+        foreach (char bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
+        if (name.Length == 0) name = "model";
+        string path = Path.Combine(folder, name);
+
+        await using (var from = await response.Content.ReadAsStreamAsync())
+        await using (var to = File.Create(path))
+        {
+            var block = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await from.ReadAsync(block)) > 0)
+            {
+                total += read;
+                if (total > LargestDownload) throw new McpException("The file is over 300 MB.");
+                await to.WriteAsync(block.AsMemory(0, read));
+            }
+        }
+
+        if (Path.GetExtension(name).ToLowerInvariant() is ".glb" or ".gltf" or ".obj" or ".stl" or ".3mf") return path;
+
+        var start = new byte[4];
+        await using (var file = File.OpenRead(path)) _ = await file.ReadAsync(start);
+        if (!FastCraft3D.Io.GltfReader.LooksLikeGlb(start))
+            throw new McpException("The address does not end in .glb, .obj, .stl or .3mf, and the file is not a .glb.");
+        string glb = path + ".glb";
+        File.Move(path, glb);
+        return glb;
+    }
 
     [McpServerTool(Name = "part_settings", ReadOnly = true), Description(
         "What a Library part is made to: each setting's label, kind, value now, unit, range and choices. Read it before make.")]

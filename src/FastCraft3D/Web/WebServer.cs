@@ -466,7 +466,7 @@ public sealed class WebServer : IAsyncDisposable
         foreach (char bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
         if (!IncomingFiles.Understood(name) || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
         {
-            await Refuse(http, StatusCodes.Status415UnsupportedMediaType, "Only STL, OBJ and 3MF files can be added here.");
+            await Refuse(http, StatusCodes.Status415UnsupportedMediaType, "Only STL, OBJ, 3MF and GLB files can be added here.");
             return;
         }
 

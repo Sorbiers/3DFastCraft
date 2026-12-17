@@ -11416,8 +11416,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.svg;*.las;*.3dfc)|*.stl;*.obj;*.3mf;*.svg;*.las;*.laz;*.3dfc"
-                   + "|STL (*.stl)|*.stl|Wavefront OBJ (*.obj)|*.obj|3MF, a project too (*.3mf)|*.3mf|SVG drawing (*.svg)|*.svg"
+            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.glb;*.svg;*.las;*.3dfc)|*.stl;*.obj;*.3mf;*.glb;*.gltf;*.svg;*.las;*.laz;*.3dfc"
+                   + "|STL (*.stl)|*.stl|Wavefront OBJ (*.obj)|*.obj|3MF, a project too (*.3mf)|*.3mf"
+                   + "|glTF, as AI model makers give (*.glb;*.gltf)|*.glb;*.gltf|SVG drawing (*.svg)|*.svg"
                    + "|LiDAR point cloud, made into terrain (*.las)|*.las;*.laz"
                    + $"|3DFastCraft project, before 4.3 (*{SceneSerializer.LegacyExtension})|*{SceneSerializer.LegacyExtension}",
             Title = "Import model",
@@ -11481,6 +11482,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                          || extension.Equals(".laz", StringComparison.OrdinalIgnoreCase))
                 {
                     imported.AddRange(ImportTerrain(path, naming));
+                }
+                else if (extension.Equals(".glb", StringComparison.OrdinalIgnoreCase)
+                         || extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var (name, mesh) in GltfReader.Read(path))
+                        imported.Add(new SceneObject(naming(name), mesh)
+                        {
+                            Colour = NextAutomaticColour()
+                        }.Centred());
                 }
                 else if (extension.Equals(".obj", StringComparison.OrdinalIgnoreCase))
                 {

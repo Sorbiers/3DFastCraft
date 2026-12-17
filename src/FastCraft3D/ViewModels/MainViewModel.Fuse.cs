@@ -23,7 +23,7 @@ public partial class MainViewModel
         var targets = Scene.Selection.Where(o => !o.IsLocked).ToList();
         if (targets.Count == 0 || IsBusy) return;
 
-        var dialog = new FuseDialog(targets) { Owner = Application.Current?.MainWindow };
+        var dialog = new FuseDialog(targets);
         if (dialog.ShowDialog() != true || dialog.Result is not { } resolution) return;
 
         var token = StartWork(targets.Count == 1 ? $"Fusing {targets[0].Name}" : $"Fusing {targets.Count} objects");
