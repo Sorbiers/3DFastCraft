@@ -244,11 +244,13 @@ Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Kit 
 Codex), Claude, LM Studio, Cursor and any other client that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io/). Describe the part - a sentence is
 enough, sizes if they matter - and the model builds it from shapes, booleans, textures and Library
-parts, checks that it is closed and on the plate, and saves the STL or 3MF. Eighteen tools reach
-every command and the whole Library. **view** renders the parts in colour from any side, so a model
-that reads pictures can see what it made; **import_model** brings in a model from an https address
+parts, checks that it is closed and on the plate, and saves the STL or 3MF. Nineteen tools reach
+every command and the whole Library. **add_shapes** puts many shapes in at once, sized and placed,
+in one step to undo. **view** renders the parts in colour from any side, so a model that reads
+pictures can see what it made, and keeps a copy in the projects folder for the person to open; **import_model** brings in a model from an https address
 or a file - a figure from a text-to-3D service - for `printable` to finish. `--mcp-http[=port]` serves the same over HTTP for clients
-that only take an address. How to connect each client is in [tools/mcp](tools/mcp/README.md); an
+that only take an address. **File > AI link** lets a model work in the scene open in the app's
+window instead, so each step shows there as it is taken. How to connect each client is in [tools/mcp](tools/mcp/README.md); an
 example, a castle from one sentence, is on [the website](https://3dfastcraft.com/mcp/).
 
 `tools/qa/mcp_qa.py` drives every command and every Library part through MCP, as a model would,
