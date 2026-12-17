@@ -23,8 +23,9 @@ tool's settings in a bar across the top, and an endless table with the distances
 **Beginner** has the tools 3D Builder had, on this app's own tabs. **Advanced** (the default) has
 every tool. Only buttons differ - every key works in all three, and a project opens the same.
 The **Custom** tab at the end of the Beginner and Advanced ribbon holds the buttons you use most:
-right-click any button, even a greyed one, and choose *Add to Custom tab*; right-click one there to
-move or remove it.
+right-click any button, even a greyed one, and choose *Add to Custom tab*, or press **Add** there -
+the tools in **More tools** and parts from the Library too (right-click a part in the Library).
+Right-click one there to move or remove it.
 
 Almost all of it is written by [Claude Code](https://claude.com/claude-code) from prompts.
 
@@ -40,7 +41,11 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   pointer's X and Y are read off the axes, and the line, rectangle or circle being drawn - or the
   sides of a corner being dragged - carries its length. Right-click finishes the line; **Esc**
   drops what is half drawn, then leaves the sketch and puts the camera back.
-- **Import** - STL, OBJ, 3MF, SVG as a solid; another project *joins* the plate.
+- **Import** - STL, OBJ, 3MF, SVG as a solid; another project *joins* the plate. **GLB / glTF**
+  from a text-to-3D service (Meshy, Tripo, Hunyuan3D, TRELLIS) comes in in millimetres, Z up - then
+  **Make printable**. A **LiDAR point cloud** (`.las`) comes in as a solid tile of ground: its width,
+  detail, height scale and base chosen first, and the trees, or the buildings too, left out when
+  the survey has its points classified. Also in the Library under *Maps and terrain*.
 - **Library** (Ctrl+L) - parts made to your numbers, previewed as you type, remade later with
   **Edit settings**: boxes and Gridfinity, organizers, hinges, clips, threads, washers, knobs,
   gears and mechanisms, stairs, windows, doors, roofs with dormers, lithophanes and lamps,
@@ -83,7 +88,10 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 - **Trim** - cuts a part back round its outer edge only, along the axes you pick: the outline seen
   from above is drawn in by the amount (Z takes it off the top and bottom), and partitions and
   floors inside the edge keep their thickness. For an insert that has to fit inside other walls.
-- **Fill up** - fills what the part would hold if liquid were poured in from above, to a level:
+- **Repeat** - along a line, round a circle (with a rise, for spiral stairs) or in a grid. The
+  circle turns about Z, or about X or Y for a ring standing up - the hour marks of a clock face.
+- **Extrude down** - a flat base under a scan, a relief or a tilted part.
+- **Fill up** (in **More tools**) - fills what the part would hold if liquid were poured in from above, to a level:
   the inside of a cup or a box, a recess, a sealed hollow; a pocket open to the side fills only up
   to its opening, and with *The plate is a floor* a tube or walls standing on the plate fill too.
   Solid, or as a part of its own that fits the inside exactly (a second filament, or a cavity's volume).
@@ -121,6 +129,9 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 
 ### Tools
 
+Tools for one job each sit in **More tools** at the end of the tab, so the tab reads at a glance:
+Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Kit sprue and Corner tabs.
+
 - **Subtract / Intersect / Merge** (Ctrl+- / Ctrl+=) - with **Subtract**, the cutter is the last
   one picked; a **tolerance** takes it out that much wider, so printed parts fit.
 - **Split** - with a plane you drag or type; keep either half or both.
@@ -133,7 +144,13 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   corners, at any angle, each held by a thin gate low at its foot to snip off after printing - two
   off the sides of a corner or one out of its point, run out to a frame round the part or ended in
   pads. Corners are found, or picked by clicking them in the view.
-- **Repair** - mend an open mesh.
+- **Repair** - mend an open mesh. What it cannot close it offers to **Fuse**, each part on its own.
+- **Fuse** - one closed solid from what is *inside* the parts, by their winding number rather than
+  by cutting triangles: holes, overlaps and faces through each other do not stop it, where Merge
+  tears. The surface is fitted back onto the parts' own, so a curve stays a curve; detail finer
+  than the setting is lost. The status bar says how far the result strays from the parts.
+- **Make printable** - for a model from an AI or a scan: scaled to a height, made one closed solid
+  as Fuse makes it, a flat base cut and stood on the plate.
 - **Rebuild** - **Keep the shape**: only the corners stay - points in the middle of flat faces
   and along straight edges go - and every flat face is filled again from its outline, so the web
   of slivers a boolean leaves is gone and nothing moves. **Merge faces** within 0.01 mm takes walls
@@ -141,8 +158,10 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   Deform or a texture. **From scratch** remakes the surface on a voxel grid and mends anything.
 - **Convex hull** - wrap parts in one skin (two cylinders into a slot).
 - **Voronoi** - cut a part into a web of struts; watertight by construction.
-- **Extrude down** - a flat base under a scan, a relief or a tilted part.
-- **Split with connectors** - halves that go back together one way: pins, pegs or brick studs.
+- **Split with connectors** - halves that go back together one way: pins, pegs, a **screw** or
+  brick studs. The screw is one threaded stud in the middle of the cut and its threaded hole in the
+  other half, made from the same helix, so the halves screw home standing as they were cut; a cut
+  with nothing solid in its middle gets none.
 - **Connect objects** - pins or pegs through the face two resting parts share; **Manual placement**
   draws that face and snaps each connector where it fits, up to 24.
 - **Hole** - plain, countersunk or counterbored, nut pocket, heat-set insert; one, a row or a bolt
@@ -166,8 +185,6 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
   Texture and Cladding show each pattern flat and in 3D - for log walls, a corner of the wall. Siding,
   rubble, coursed stone and bark can have no groove at all.
 - **Engrave** - brick, tile, plank, grain and more, cut or raised, laid *around* openings.
-- **Repeat** - along a line, round a circle (with a rise, for spiral stairs) or in a grid. The
-  circle turns about Z, or about X or Y for a ring standing up - the hour marks of a clock face.
 - **Surface** - point at a face to light it, click to read its middle, direction, size, area and
   triangles. **Rebuild face** lays that one face again from its outline. **Clone** adds it as a
   thin solid standing on it - its thickness set, its outline grown or shrunk (a frame round an
@@ -227,8 +244,10 @@ Almost all of it is written by [Claude Code](https://claude.com/claude-code) fro
 Codex), Claude, LM Studio, Cursor and any other client that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io/). Describe the part - a sentence is
 enough, sizes if they matter - and the model builds it from shapes, booleans, textures and Library
-parts, checks that it is closed and on the plate, and saves the STL or 3MF. Sixteen tools reach
-every command and the whole Library. `--mcp-http[=port]` serves the same over HTTP for clients
+parts, checks that it is closed and on the plate, and saves the STL or 3MF. Eighteen tools reach
+every command and the whole Library. **view** renders the parts in colour from any side, so a model
+that reads pictures can see what it made; **import_model** brings in a model from an https address
+or a file - a figure from a text-to-3D service - for `printable` to finish. `--mcp-http[=port]` serves the same over HTTP for clients
 that only take an address. How to connect each client is in [tools/mcp](tools/mcp/README.md); an
 example, a castle from one sentence, is on [the website](https://3dfastcraft.com/mcp/).
 
@@ -296,6 +315,8 @@ Linux users: a port is on its way.
 | `.3mf` | The project: parts, names, colors, units and filaments with a thumbnail, as any slicer reads them, and the editable project with its versions in `3DFastCraft/project.json`. Any 3MF imports. |
 | `.3dfp` | The project file beside the `.3mf`: project, versions, view and History. A 3MF package itself, so Explorer draws its picture. |
 | `.3dfc` | The project before 4.3. Import only: its parts come in as they were, its versions do not. |
+| `.glb` `.gltf` | Import only: the shape, in metres with Y up turned to millimetres with Z up. Draco- or meshopt-compressed files are refused with a way out. |
+| `.las` | Import only: a LiDAR point cloud made into a solid tile of ground. `.laz` is refused - unpack it with `las2las` or CloudCompare. |
 
 ## Requirements
 
@@ -374,6 +395,8 @@ reflection, and trimming breaks the app at runtime.
   save a version.
 - A model working through MCP has one scene at a time, shared by every client connected to the
   same app; with `--mcp-http`, anyone who has the address with its token can use it.
+- Fuse and Make printable cost detail finer than their setting, and a sharp edge rounds off a little.
+- A LiDAR file is read whole; a survey of a few hundred megabytes takes a while and the memory to match.
 - SharpDX 4.2 is unmaintained upstream - the renderer-agnostic core is the insurance.
 
 ## Layout
@@ -384,7 +407,7 @@ src/FastCraft3D.Geometry/     meshes, primitives, transforms, repair, CSG, plane
 src/FastCraft3D.Generators/   the Library: contract, generators, their panel, motion
 src/FastCraft3D/
   Model/      scene, objects, bed placement, Commands/ (undo)
-  Io/         STL, OBJ, 3MF (projects too), SVG, pictures, recovery, settings
+  Io/         STL, OBJ, 3MF (projects too), SVG, GLB, LiDAR, pictures, recovery, settings
   Render/     the only Direct3D layer, and the on-screen handles
   View/       tool panels, dialogs, keys, object list
   ViewModels/ commands and state
