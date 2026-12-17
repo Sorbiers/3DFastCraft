@@ -265,4 +265,63 @@ public class McpTests
             }
         }
     }
+    /// <summary>
+    /// File > AI link: the tools work in the window's own scene, so what a model does is there to
+    /// see, and the scene is the person's - not closed when the model goes, not swapped for another.
+    /// </summary>
+    [Fact]
+    public async Task ThroughAnAiLinkAModelWorksInTheWindowsOwnSceneAndLeavesItOpen()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-window-").FullName;
+        var made = new TaskCompletionSource<(ViewModels.MainViewModel, WebSession, System.Windows.Threading.Dispatcher)>();
+        var thread = new Thread(() =>
+        {
+            System.Threading.SynchronizationContext.SetSynchronizationContext(
+                new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+            var window = new ViewModels.MainViewModel { LeavesTheComputerAlone = true };
+            made.SetResult((window, WebSession.OfTheWindow(window, new WebProjects(folder)), System.Windows.Threading.Dispatcher.CurrentDispatcher));
+            System.Windows.Threading.Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+        var (model, scene, dispatcher) = await made.Task;
+
+        try
+        {
+            var tools = new McpTools(folder, scene);
+            await tools.Run("insert", "Cube");
+            Assert.Equal(1, await dispatcher.InvokeAsync(() => model.Scene.Objects.Count));
+
+            var refused = await Assert.ThrowsAsync<McpException>(() => tools.OpenScene("another"));
+            Assert.Contains("window", refused.Message);
+
+            await tools.DisposeAsync();
+            Assert.Equal(1, await dispatcher.InvokeAsync(() => model.Scene.Objects.Count));
+
+            // And over the wire, as a client reaches it: the address answers with the tools.
+            var link = await await dispatcher.InvokeAsync(() => WindowMcp.Start(model));
+            try
+            {
+                using var http = new System.Net.Http.HttpClient();
+                using var ask = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, link.Address)
+                {
+                    Content = new System.Net.Http.StringContent(
+                        """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""", System.Text.Encoding.UTF8, "application/json")
+                };
+                ask.Headers.Accept.ParseAdd("application/json");
+                ask.Headers.Accept.ParseAdd("text/event-stream");
+                using var answer = await http.SendAsync(ask);
+                string body = await answer.Content.ReadAsStringAsync();
+                Assert.True(answer.IsSuccessStatusCode, body);
+                Assert.Contains("\"view\"", body);
+            }
+            finally { await link.DisposeAsync(); }
+        }
+        finally
+        {
+            dispatcher.InvokeShutdown();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

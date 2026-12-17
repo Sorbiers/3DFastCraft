@@ -1,0 +1,47 @@
+<Window x:Class="FastCraft3D.View.AiLinkDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI link" SizeToContent="Height" Width="560"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False" Background="#FFF7F7F8">
+    <StackPanel Margin="20,16,20,14">
+
+        <TextBlock TextWrapping="Wrap" Foreground="#FF33383F"
+                   Text="An AI model connected here works in the scene open in this window: you see each step as it is taken, and can step in at any time. It cannot open other projects. Only programs on this computer can reach it." />
+
+        <TextBlock Text="Address" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
+        <TextBlock Text="For a client that takes a server's address: LM Studio, Cursor, Claude Code, VS Code." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=AddressText}" Click="OnCopy"
+                    MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the address" />
+            <TextBox x:Name="AddressText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center" FontFamily="Consolas"
+                     GotKeyboardFocus="OnFocus" AutomationProperties.Name="Address" />
+        </DockPanel>
+
+        <TextBlock Text="mcp.json" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
+        <TextBlock Text="LM Studio: Program tab, Install, Edit mcp.json. Cursor: Settings, MCP." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=JsonText}" Click="OnCopy" VerticalAlignment="Top"
+                    MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the mcp.json entry" />
+            <TextBox x:Name="JsonText" IsReadOnly="True" Padding="4,5" FontFamily="Consolas" TextWrapping="NoWrap"
+                     GotKeyboardFocus="OnFocus" AutomationProperties.Name="mcp.json entry" />
+        </DockPanel>
+
+        <TextBlock Text="Claude Code" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=CommandText}" Click="OnCopy"
+                    MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the Claude Code command" />
+            <TextBox x:Name="CommandText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center" FontFamily="Consolas"
+                     GotKeyboardFocus="OnFocus" AutomationProperties.Name="Claude Code command" />
+        </DockPanel>
+
+        <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,16,0,0"
+                   Text="Claude Desktop and the ChatGPT app start a program instead of taking an address, and work with no window: give them 3DFastCraft.exe --mcp, as the website shows. The address stays the same from one start to the next. It works while sharing is on and the app is open." />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Stop sharing" Click="OnStop" MinWidth="100" Padding="10,6" Margin="0,0,8,0"
+                    AutomationProperties.Name="Stop sharing this window with AI models" />
+            <Button Content="Close" IsDefault="True" IsCancel="True" MinWidth="80" Padding="10,6" />
+        </StackPanel>
+    </StackPanel>
+</Window>

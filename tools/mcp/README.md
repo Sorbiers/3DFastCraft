@@ -73,6 +73,30 @@ Then, in ChatGPT, turn on developer mode (Settings, Apps & Connectors, Advanced)
 connector with the tunnel's address plus the path - `https://<name>.trycloudflare.com/<token>/mcp`
 - and no authentication. The files it saves land on this computer, in the projects folder.
 
+### Watching it work: File > AI link
+
+With `--mcp` the model works with no window, and what it made is seen only when the project is
+opened afterwards. To watch it instead, open 3DFastCraft as usual and click **AI link** on the File
+tab: the app lets AI models into the scene open in **its window**, and every step shows there as it
+is taken - you can turn the view, look closer, and step in.
+
+The dialog gives the address, `http://localhost:8766/<token>/mcp` (the next port up if that one is
+taken), an `mcp.json` entry with it and the Claude Code command. It reaches this computer only, and
+the token is the one `--mcp-http` keeps. In LM Studio and Cursor the entry takes `"url"` instead of
+`"command"`:
+
+```json
+{
+  "mcpServers": {
+    "3dfastcraft-window": { "url": "http://localhost:8766/<token>/mcp" }
+  }
+}
+```
+
+The model works in that scene as it is: `open_scene` is refused, since what is open is yours to
+choose. A dialog the app puts up - Repair offering Fuse, say - waits for you to answer it in the
+window. **Stop sharing** in the same dialog, or closing the app, ends it.
+
 ## For the model: how to work
 
 The app sends this to the model when it connects; it is here to be read and improved.

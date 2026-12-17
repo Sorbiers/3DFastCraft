@@ -100,6 +100,21 @@ internal static class McpHost
         AttachConsole(-1);
 
         await using var tools = new McpTools(folder);
+        await using var web = Http(tools, port, token);
+        await web.StartAsync();
+        Console.WriteLine($"3DFastCraft MCP at http://localhost:{port}/{token}/mcp");
+        Console.WriteLine("Give a tunnel's https address with that path to the client. Ctrl+C stops it.");
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            _ = web.StopAsync();
+        };
+        await web.WaitForShutdownAsync();
+    }
+
+    /// <summary>The tools served over HTTP on this computer only, at a path with the secret in it.</summary>
+    internal static WebApplication Http(McpTools tools, int port, string token)
+    {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(port));
@@ -113,25 +128,16 @@ internal static class McpHost
             // session then costs nothing.
             .WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools(tools.All());
-        await using var web = builder.Build();
+        var web = builder.Build();
         web.MapMcp("/" + token + "/mcp");
-
-        await web.StartAsync();
-        Console.WriteLine($"3DFastCraft MCP at http://localhost:{port}/{token}/mcp");
-        Console.WriteLine("Give a tunnel's https address with that path to the client. Ctrl+C stops it.");
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            _ = web.StopAsync();
-        };
-        await web.WaitForShutdownAsync();
+        return web;
     }
 
     /// <summary>
     /// Kept in the projects folder, so the address given to a client stays the same from one run
     /// to the next - a connector has to be set up again when it changes.
     /// </summary>
-    private static string SavedToken(string folder)
+    internal static string SavedToken(string folder)
     {
         string file = Path.Combine(folder, "mcp-token.txt");
         if (File.Exists(file) && File.ReadAllText(file).Trim() is { Length: >= 16 } kept) return kept;

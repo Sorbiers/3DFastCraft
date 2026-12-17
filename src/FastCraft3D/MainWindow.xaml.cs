@@ -3416,6 +3416,45 @@ public partial class MainWindow : Window
     private void OnAbout(object sender, RoutedEventArgs e) =>
         new AboutDialog { Owner = this }.ShowDialog();
 
+    /// <summary>The scene in this window shared with AI models over MCP, while it is.</summary>
+    private Mcp.WindowMcp? aiLink;
+
+    /// <summary>Shares the scene with AI models if it is not yet, then says where; the dialog can stop it.</summary>
+    private async void OnAiLink(object sender, RoutedEventArgs e)
+    {
+        if (aiLink is null)
+        {
+            try
+            {
+                aiLink = await Mcp.WindowMcp.Start(viewModel);
+                Closed += StopAiLink;
+            }
+            catch (Exception ex)
+            {
+                Prompt.Show("AI models could not be let in: " + ex.GetBaseException().Message, "AI link",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            viewModel.Status = "AI link on - an AI model connected to it works in this scene";
+        }
+
+        var dialog = new AiLinkDialog(aiLink.Address) { Owner = this };
+        dialog.ShowDialog();
+        if (!dialog.StopAsked || aiLink is null) return;
+
+        var stopping = aiLink;
+        aiLink = null;
+        Closed -= StopAiLink;
+        await stopping.DisposeAsync();
+        viewModel.Status = "AI link off";
+    }
+
+    private void StopAiLink(object? sender, EventArgs e)
+    {
+        if (aiLink is { } link) _ = link.DisposeAsync().AsTask();
+        aiLink = null;
+    }
+
     private void OnWebLink(object sender, RoutedEventArgs e)
     {
         // The button is hidden without a server, but a copy of it on the Custom tab is not.

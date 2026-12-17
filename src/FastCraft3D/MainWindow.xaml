@@ -1116,6 +1116,9 @@
                     <Button x:Name="WebLinkButton" Style="{StaticResource ToolButton}" Content="Web link" Tag="{StaticResource IconWebLink}"
                             Click="OnWebLink" MinWidth="70" Visibility="Collapsed"
                             ToolTip="The links that open this scene and the web projects in a browser on another computer" />
+                    <Button Style="{StaticResource ToolButton}" Content="AI link" Tag="{StaticResource IconAiLink}"
+                            Click="OnAiLink" MinWidth="64" AutomationProperties.AutomationId="AiLink"
+                            ToolTip="Let an AI model work in this window's scene over MCP: you see each step as it is taken. The address to give its client, and the way to stop." />
                     <Button Style="{StaticResource ToolButton}" Content="Printer profile" Tag="{StaticResource IconPrinter}"
                             Command="{Binding OpenSettingsCommand}" MinWidth="90" AutomationProperties.AutomationId="Settings"
                             ToolTip="Printer profiles: nozzle, layer and the fits the tools start from, with a test print for them" />

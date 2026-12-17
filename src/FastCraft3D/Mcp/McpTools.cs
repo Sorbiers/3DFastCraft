@@ -18,8 +18,18 @@ namespace FastCraft3D.Mcp;
 /// Underneath, one scene at a time, joined as a browser would join it: requests go in as the web
 /// interface's messages and the scene's state comes back as it does to a browser.
 /// </summary>
-internal sealed class McpTools(string folder) : IAsyncDisposable
+/// <param name="window">
+/// The scene in the app's window, when the tools work there rather than in scenes of their own:
+/// File > AI link. Every step then shows in the window as it is taken, and the scene is the
+/// person's - it is never closed, and no other project is opened over it.
+/// </param>
+internal sealed class McpTools(string folder, WebSession? window = null) : IAsyncDisposable
 {
+    /// <summary>Said instead of opening a project, while the tools work in the app's window.</summary>
+    private const string WindowOnly =
+        "This is the scene open in the 3DFastCraft window, which the person there chose to share. " +
+        "Work in it as it is; projects are opened in the app, not from here.";
+
     public const string Instructions = """
         You are working in 3DFastCraft, a 3D modelling app for 3D printing.
 
@@ -665,11 +675,14 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
 
     private async Task Ensure()
     {
-        if (session is null) await Open("");
+        if (session is not null) return;
+        if (window is not null) await Attach(window);
+        else await Open("");
     }
 
     private async Task Open(string name)
     {
+        if (window is not null) throw new McpException(WindowOnly);
         await Leave();
         WebSession made;
         try { made = await WebSession.New(projects, name.Length > 0 ? name : null); }
@@ -678,6 +691,11 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
             throw new McpException($"The project \"{name}\" could not be opened: {ex.Message} list_projects shows what there is.");
         }
 
+        await Attach(made);
+    }
+
+    private async Task Attach(WebSession made)
+    {
         var me = new WebClient();
         state = null;
         sent = 0;
@@ -697,7 +715,8 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
         client = null;
         await was.Leave(me);
         me.Finish();
-        await was.Close();
+        // The window's scene is the person's own: only left, never closed.
+        if (!ReferenceEquals(was, window)) await was.Close();
     }
 
     private async Task Listen(WebClient me)
