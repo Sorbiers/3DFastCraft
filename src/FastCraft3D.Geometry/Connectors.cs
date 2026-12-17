@@ -31,7 +31,7 @@ public enum ConnectorStyle
     Bricks,
 
     /// <summary>
-    /// One threaded stud on the lower half, at the point of the cut face furthest from any edge,
+    /// One threaded stud on the lower half, in the middle of the cut face - or none, when the middle is not solid -
     /// and the threaded hole for it in the other. The halves screw together and hold without glue;
     /// screwed home they stand as they were cut, since the hole is made from the stud in place.
     /// </summary>
@@ -114,6 +114,19 @@ public static class Connectors
     /// margin now; this is only the floor under it.
     /// </summary>
     public const float MinimumWall = 0.4f;
+
+    /// <summary>
+    /// The wall left round a screw's hole: five lines of a 0.4 mm nozzle. A thread pushes outwards
+    /// as it is screwed home, which a pin in its hole does not.
+    /// </summary>
+    public const float ScrewWall = 2f;
+
+    /// <summary>
+    /// The wall to leave beside a hole. A screw takes no From edge: it goes in the thickest place
+    /// there is, so the only question is whether a threaded hole fits there with a wall that holds.
+    /// </summary>
+    private static float Wall(ConnectorOptions options) =>
+        options.Style == ConnectorStyle.Screw ? ScrewWall : MathF.Max(options.EdgeDistance, MinimumWall);
 
     /// <summary>
     /// How steeply a connector has to cross the cut, as the cosine of its angle from square on.
@@ -560,7 +573,7 @@ public static class Connectors
         // the cosine. Taken as a circle of the longer reach, which is the safe side of it.
         float cosine = axis is { } way ? Vector3.Dot(way, normal) : 1f;
         float hole = (options.Radius + MathF.Max(0f, options.Clearance)) * options.Footprint / cosine;
-        float wall = MathF.Max(options.EdgeDistance, MinimumWall);
+        float wall = Wall(options);
         float needed = hole + wall;
 
         if (axis is null) return new([], false, 0f, 2f * needed);
@@ -619,7 +632,6 @@ public static class Connectors
         var area = new List<Vector2>();
         var room = new List<Vector2>();
         float deepest = 0f;
-        var deepestAt = Vector2.Zero;
 
         for (int column = 0; column < columns; column++)
         {
@@ -630,7 +642,7 @@ public static class Connectors
                 if (clear < 0f) continue;
 
                 area.Add(p);
-                if (clear > deepest) (deepest, deepestAt) = (clear, p);
+                deepest = MathF.Max(deepest, clear);
                 if (clear >= needed) room.Add(p);
             }
         }
@@ -654,18 +666,26 @@ public static class Connectors
 
         // Picked by hand: each where it was put, if there is room for it there and it is clear of
         // the ones before it. Not pushed out towards the edge - where it was put is the point.
-        if (chosen is not null)
+        // A screw is never placed by hand: see below.
+        if (chosen is not null && options.Style != ConnectorStyle.Screw)
         {
             foreach (var w in chosen)
             {
                 var p = new Vector2(Vector3.Dot(w - origin, u), Vector3.Dot(w - origin, v));
                 if (Clear(p) >= needed && placed.All(q => Vector2.Distance(q, p) >= apart)) placed.Add(p);
-                if (options.Style == ConnectorStyle.Screw && placed.Count > 0) break;
             }
         }
         // One screw, where the face is thickest: the middle of its box or its centroid can fall in a
         // hole or near a thin edge on a shape that is not round.
-        else if (options.Style == ConnectorStyle.Screw) placed.Add(deepestAt);
+        // A screw in the middle of the face or not at all: the half turns about it as it is screwed
+        // home, and about anywhere else it swings out wide - round the rim of a frame it was a
+        // stud in one corner and a lid that had to be walked round the whole part. Put where the
+        // face was thickest it also wandered: the thickest place of a long block is a whole line,
+        // and the grid took one end of it.
+        else if (options.Style == ConnectorStyle.Screw)
+        {
+            if (Clear(middle) >= needed) placed.Add(middle);
+        }
         else foreach (var centre in Spread(area, room, middle, options.Count))
         {
             var start = Clear(centre) >= needed ? centre : room.MinBy(r => Vector2.DistanceSquared(r, centre));
@@ -1187,7 +1207,7 @@ public static class Connectors
             var axis = Axis(normal, options.Direction);
             float cosine = axis is { } way ? Vector3.Dot(way, normal) : 1f;
             float hole = (options.Radius + MathF.Max(0f, options.Clearance)) * options.Footprint / cosine;
-            float wall = MathF.Max(options.EdgeDistance, MinimumWall);
+            float wall = Wall(options);
             needed = axis is null ? float.MaxValue : hole + wall;
             apart = 2f * hole + wall;
             WallNeeded = 2f * (hole + wall);

@@ -74,7 +74,15 @@ public sealed partial class MainViewModel
     {
         if (openPanel is { HoldsScene: false }) return;
 
-        var view = new LibraryView(GeneratorRegistry.All.Where(g => g.Listed).ToList(), LibraryMemory.Shared, LibraryPictures.Shared);
+        var view = new LibraryView(GeneratorRegistry.All.Where(g => g.Listed).ToList(), LibraryMemory.Shared, LibraryPictures.Shared)
+        {
+            IsOnCustomTab = g => HasCustomButton(LibraryButton(g))
+        };
+        view.CustomTabWanted += (g, wanted) =>
+        {
+            if (wanted) AddCustomButton(LibraryButton(g));
+            else RemoveCustomButton(LibraryButton(g));
+        };
         var panel = new ToolPanel { Title = "Library", IsBeta = true, HoldsScene = false, Content = view };
 
         panel.Closed += (_, _) => { if (openPanel == panel) ShowPanel(null); };

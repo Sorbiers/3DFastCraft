@@ -102,6 +102,27 @@ public sealed class LibraryView : UserControl
     /// <summary>Closed without picking one.</summary>
     public event Action? Closed;
 
+    /// <summary>
+    /// Whether a part is on the app's Custom tab. Set by the app, which owns the tab; when it is
+    /// set, each part offers Add to (or Remove from) Custom tab on a right-click.
+    /// </summary>
+    public Func<Generator, bool>? IsOnCustomTab
+    {
+        get => isOnCustomTab;
+        // The tiles are built in the constructor, before an initialiser can set this, so they are
+        // built again: set afterwards and never read, it left no tile with a right-click at all.
+        set
+        {
+            isOnCustomTab = value;
+            Refresh();
+        }
+    }
+
+    private Func<Generator, bool>? isOnCustomTab;
+
+    /// <summary>A part asked onto the Custom tab (true) or off it (false).</summary>
+    public event Action<Generator, bool>? CustomTabWanted;
+
     /// <summary>The generators listed as things stand, in order, each once - for the tests and for Enter.</summary>
     internal IReadOnlyList<Generator> Shown() =>
         Sections().SelectMany(s => s.Generators).Distinct().ToList();
@@ -228,6 +249,16 @@ public sealed class LibraryView : UserControl
         AutomationProperties.SetAutomationId(tile, "Library." + g.Id);
         AutomationProperties.SetName(tile, g.Title);
         tile.Click += (_, _) => Chosen?.Invoke(g);
+
+        if (IsOnCustomTab is { } onTab)
+        {
+            var pin = new MenuItem();
+            pin.Click += (_, _) => CustomTabWanted?.Invoke(g, !onTab(g));
+            var menu = new ContextMenu();
+            menu.Items.Add(pin);
+            menu.Opened += (_, _) => pin.Header = onTab(g) ? "Remove from Custom tab" : "Add to Custom tab";
+            tile.ContextMenu = menu;
+        }
 
         // Beside the tile's button rather than inside it, so starring one is not also choosing it.
         var star = new ToggleButton

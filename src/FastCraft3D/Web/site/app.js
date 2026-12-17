@@ -24,14 +24,14 @@ const LOOKS = { classic: {
     tool('Merge', 'Merge', 'boolean', 2, { arg: 'Union' }),
     tool('Fuse', 'Merge', 'fuse', 1, { tip: 'One closed solid by what is inside the parts: holes and faces through each other do not stop it' }), tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
     tool('Subtract', 'Subtract', 'subtract', 2), tool('Hollow', 'Hollow', 'hollow')],
-  Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 0), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
+  Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 1), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
     tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Trim', 'Trim', 'trim', 1, one),
     tool('Fill up', 'FillUp', 'fillup', 1, one), tool('Repeat', 'Repeat', 'repeat'), tool('Convex hull', 'Hull', 'hull'), tool('Voronoi', 'Voronoi', 'voronoi'),
     tool('Mold', 'Mould', 'mould', 1, one), tool('Kit sprue', 'KitSprue', 'sprue'), tool('Corner tabs', 'CornerTabs', 'cornertabs'),
     tool('Rebuild', 'Rebuild', 'rebuild', 0), tool('Make printable', 'Rebuild', 'printable', 1, { tip: 'For a model made by an AI or a scan: scaled to a height, closed, with a flat base, on the plate' }), tool('Repair', 'Repair', 'repair', 0), tool('Surface', 'SurfaceInfo', 'surface', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
   Align: [tool('Place on face', 'LayOnFace', 'lay', 1, one), tool('Best face down', 'BestFace', 'bestface', 1, one), tool('Drop down', 'DropDown', 'dropdown'),
     { label: 'Line up', icon: 'AlignMin', act: button => toggle('lineup', button), needs: 1 },
-    tool('Align to', 'AlignCentre', 'alignto', 2, one), tool('Align to face', 'AlignToFace', 'alignface'),
+    tool('Align to face', 'AlignToFace', 'alignface'),
     tool('Center face to face', 'CentreFaceToFace', 'centreface'), tool('Fit', 'FitBed', 'fitbed'), tool('Distribute', 'ArrangeBed', 'distribute', 2),
     tool('Set pivot', 'Pivot', 'pivot', 1, one), tool('Pivot to center', 'PivotCentre', 'pivotcentre', 1, one)],
   Paint: [{ label: 'Color', icon: 'Colour', act: () => pickColour(), needs: 1 }, tool('Texture', 'Texture', 'texture', 1, one), tool('Cladding', 'Masonry', 'cladding', 1, one)],
@@ -86,9 +86,9 @@ always.push(...also.filter(item => item.page), named.get('Zoom to fit'), named.g
 
 LOOKS.advanced = Object.fromEntries(Object.entries({
   Insert: 'Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron,|,Custom,Text,Sketch,|,Import,Library',
-  Edit: 'Undo,Redo,|,Copy,Cut,Paste,Duplicate,In place,Delete,|,Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Fill up,|,Color,Edit part',
-  Align: 'Drop to plate,Drop down,Place on face,Best face down,|,Align to,Align to face,Center face to face,Line up,|,Fit,Distribute,|,Mirror X,Mirror Y,Mirror Z',
-  Tools: 'Subtract,Intersect,Merge,Fuse,|,Split,Split with connectors,Connect objects,|,Hole,Keyhole,Studs,|,Repair,Rebuild,Make printable,Repeat,Extrude down,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
+  Edit: 'Undo,Redo,|,Copy,Cut,Paste,Duplicate,In place,Repeat,Delete,|,Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Extrude down,Fill up,|,Color,Edit part',
+  Align: 'Drop to plate,Drop down,Place on face,Best face down,|,Align to face,Center face to face,Line up,|,Fit,Distribute,|,Mirror X,Mirror Y,Mirror Z',
+  Tools: 'Subtract,Intersect,Merge,Fuse,|,Split,Split with connectors,Connect objects,|,Hole,Keyhole,Studs,|,Repair,Rebuild,Make printable,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
   File: 'New,Projects,Save,Save version,Versions,|,Download STL,Download 3MF,Download OBJ,Download selection,|,Blueprint,|,Shortcuts,User guide,About',
   View: 'Zoom to fit,Top,Front,Right,Isometric,|,Orthographic,Wireframe,X-ray,Outline,Plate,Axes,Distances,Overhangs,|,Shadows,Reflections,Filament,|,Scene,Scale'
 }).map(([name, items]) => [name, items.split(',').map(label => {

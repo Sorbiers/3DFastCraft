@@ -250,7 +250,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         InsertCommand = Track(new RelayCommand(p => Insert(p)));
         InsertCustomCommand = Track(RelayCommand.Simple(InsertCustom));
         InsertTextCommand = Track(RelayCommand.Simple(InsertText));
-        InsertHoleCommand = Track(AsyncRelayCommand.Simple(InsertHole));
+        InsertHoleCommand = Track(AsyncRelayCommand.Simple(InsertHole, () => Scene.Selection.Any(o => !o.IsLocked)));
         InsertLithophaneCommand = Track(AsyncRelayCommand.Simple(InsertLithophane));
         HullCommand = Track(RelayCommand.Simple(HullSelection, () => Scene.Selection.Count > 0));
         BeginSketchCommand = new RelayCommand(p => BeginSketch(Enum.TryParse<SketchTool>(p as string, out var tool) ? tool : SketchTool.Line));
@@ -340,8 +340,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Undo.Trimmed += () => HistoryTrimmed = true;
         sink = new Sink(value => reported = value);
         MouldCommand = Track(new AsyncRelayCommand(_ => MakeMould(), _ => Scene.Selection.Count == 1));
-        AlignToSelectionCommand = RelayCommand.Simple(
-            AlignToSelection, () => Scene.Selection.Count == 2);
         FitCheckCommand = RelayCommand.Simple(FitCheck, () => Scene.Selection.Count == 2);
         SetPivotCommand = Track(RelayCommand.Simple(BeginPivot, () => Scene.Selection.Count == 1));
         PivotToCentreCommand = RelayCommand.Simple(PivotToCentre, () => Scene.Selection.Count == 1);
@@ -472,7 +470,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public System.Windows.Input.ICommand RepeatCommand { get; }
     public System.Windows.Input.ICommand AbortCommand { get; }
     public System.Windows.Input.ICommand MouldCommand { get; }
-    public System.Windows.Input.ICommand AlignToSelectionCommand { get; }
     public System.Windows.Input.ICommand FitCheckCommand { get; }
     public System.Windows.Input.ICommand SetPivotCommand { get; }
     public System.Windows.Input.ICommand PivotToCentreCommand { get; }
@@ -6982,6 +6979,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// <summary>A screw is always one: two would have to turn about two axes at once.</summary>
     public bool ConnectorsCountable => !ConnectorsAreScrew;
 
+    /// <summary>A screw goes in the thickest place and keeps a fixed wall, so From edge is not asked.</summary>
+    public bool ConnectorsKeepFromEdge => !ConnectorsAreScrew;
+
+    /// <summary>For a screw the depth is how far its stud stands out of the cut, which is what somebody asks about it.</summary>
+    public string ConnectorDepthLabel => ConnectorsAreScrew ? "Stud height" : "Depth";
+
+    public string ConnectorDepthTip => ConnectorsAreScrew
+        ? "How far the threaded stud stands out of the cut face. The hole in the other half is this deep and a little more."
+        : "How far a connector goes into each half.";
+
     /// <summary>Pins and pegs have a size, depth, clearance and direction; brick studs have a grid and a fit.</summary>
     public bool ConnectorsAreRound => !ConnectorsAreBricks;
 
@@ -7010,6 +7017,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(ConnectorsArePins));
         Raise(nameof(ConnectorsAreScrew));
         Raise(nameof(ConnectorsCountable));
+        Raise(nameof(ConnectorsKeepFromEdge));
+        Raise(nameof(ConnectorDepthLabel));
+        Raise(nameof(ConnectorDepthTip));
         Raise(nameof(ConnectorsArePegs));
         Raise(nameof(ConnectorsAreBricks));
         Raise(nameof(ConnectorsAreRound));
@@ -7734,30 +7744,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         string where = ring.Radius < 1e-3f ? "in place" : $"at {ring.Radius:0.##} mm";
         Status = $"Repeated round a circle {where} - {made.Copies.Count} new object(s)";
-    }
-
-    /// <summary>
-    /// Moves the first-picked object so its box lines up with the second's, on whichever axes
-    /// they are not already level.
-    ///
-    /// The dowels in the house model line up because both were worked out from the same four
-    /// numbers by hand. Nothing in the app could have checked it, and when they came out wrong
-    /// nothing said so.
-    /// </summary>
-    private void AlignToSelection()
-    {
-        var picked = Scene.SelectionInPickOrder;
-        if (picked.Count != 2) return;
-
-        var mover = picked[0];
-        var target = picked[1];
-        var before = TransformState.Capture(mover);
-
-        mover.Position += target.WorldCentre - mover.WorldCentre;
-
-        Undo.Execute(new TransformCommand("Align", [mover], [before], [TransformState.Capture(mover)]));
-        RefreshSelection();
-        Status = $"Aligned {mover.Name} to {target.Name}";
     }
 
     /// <summary>
@@ -10301,6 +10287,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         if (IsBusy) return;
 
+        // What is still open when the repair is done, offered to Fuse once the work is over.
+        List<SceneObject>? stillOpen = null;
+        string said = "";
+
         var token = StartWork($"Repairing {targets.Count} object(s)");
         try
         {
@@ -10397,18 +10387,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                           + Environment.NewLine + Environment.NewLine
                         : "";
 
-                Prompt.Show(
-                    $"This model has {worst.Describe().ToLowerInvariant()}, and repairing it would "
+                // Rebuild was named here as the way out. Fuse is offered instead, and opened on a
+                // yes: the same fresh surface, but by the winding number, which a hole in the
+                // model does not lead astray as it can the voxel fill Rebuild uses.
+                stillOpen = targets;
+                said = $"This model has {worst.Describe().ToLowerInvariant()}, and repairing it would "
                     + "leave it worse than it is, so nothing has been changed." + Environment.NewLine + Environment.NewLine
                     + "Filling holes and turning faces round only works when the damage is local. "
                     + "A mesh whose surface passes through itself has no well-defined inside, and "
                     + "patching it piece by piece tears more than it closes." + Environment.NewLine + Environment.NewLine
-                    + alsoTried
-                    + "Rebuild, beside this button, mends it a different way: it works out what "
-                    + "is inside the model and what is outside and builds a fresh surface between "
-                    + "them, which always succeeds. The cost is that detail finer than its "
-                    + "setting is lost, so it asks first.",
-                    "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                    + alsoTried;
                 return;
             }
 
@@ -10425,6 +10413,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 Status += byWindows == replaced.Count && replaced.Count == 1
                     ? " - by Windows' own repair engine"
                     : $" - {byWindows} of them by Windows' own repair engine";
+
+            var open = targets.Where(o => !replaced.Contains(o))
+                .Concat(produced.Where(o => !o.Mesh.CheckHealth().IsWatertight)).ToList();
+            if (open.Count > 0)
+            {
+                stillOpen = open;
+                said = Status + "." + Environment.NewLine + Environment.NewLine;
+            }
         }
         catch (Exception abort) when (WasAborted(abort))
         {
@@ -10438,6 +10434,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             EndWork();
         }
+
+        if (stillOpen is not null) await OfferFuse(stillOpen, said);
     }
 
     /// <summary>
@@ -10703,6 +10701,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 float wall = MathF.Max(options.EdgeDistance, Connectors.MinimumWall);
 
                 Status = "No room for connectors on the cut face - nothing was split";
+                if (options.Style == ConnectorStyle.Screw)
+                {
+                    Prompt.Show(
+                        "The screw does not fit, so nothing was split.\n\n"
+                        + "A screw goes in the middle of the cut face, so each half turns about its own middle as they are screwed together. "
+                        + $"The middle here is not solid enough for a {options.Diameter:0.##} mm thread with {Connectors.ScrewWall:0.#} mm of wall round it: "
+                        + "it is open, as in a frame, or too near an edge.\n\n"
+                        + "Make the thread smaller, move the plane, or use pins or pegs.",
+                        "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
                 Prompt.Show(
                     "No connector fits on this cut face, so nothing was split.\n\n"
                     + $"A {options.Diameter:0.##} mm connector with {options.Clearance:0.##} mm clearance and "
@@ -11029,6 +11038,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             {
                 float wall = MathF.Max(options.EdgeDistance, Connectors.MinimumWall);
                 Status = "No room for connectors where the two meet - nothing was changed";
+                if (options.Style == ConnectorStyle.Screw)
+                {
+                    Prompt.Show(
+                        "The screw does not fit, so nothing was changed.\n\n"
+                        + "A screw goes in the middle of the cut face, so each half turns about its own middle as they are screwed together. "
+                        + $"The middle here is not solid enough for a {options.Diameter:0.##} mm thread with {Connectors.ScrewWall:0.#} mm of wall round it: "
+                        + "it is open, as in a frame, or too near an edge.\n\n"
+                        + "Make the thread smaller, or use pins or pegs.",
+                        "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
                 Prompt.Show(
                     "No connector fits where these two meet, so nothing was changed.\n\n"
                     + $"A {options.Diameter:0.##} mm connector with {options.Clearance:0.##} mm clearance and "

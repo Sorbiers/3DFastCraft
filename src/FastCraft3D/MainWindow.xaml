@@ -778,6 +778,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="In place" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconDuplicate}"
                             Command="{Binding DuplicateCommand}" CommandParameter="InPlace" MinWidth="64"
                             ToolTip="Copy the selection without moving it - what you want before a boolean or a mirror (Ctrl+Shift+D)" />
+                    <Button Style="{StaticResource ToolButton}" Content="Repeat" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRepeat}"
+                            Command="{Binding RepeatCommand}" MinWidth="76"
+                            ToolTip="Repeat the selection along a line or round a circle, growing as it goes - a flight of steps, a row of dowels, a ring of pins, a spiral stair" />
                     <Button Style="{StaticResource ToolButton}" Content="Delete" Tag="{StaticResource IconDelete}"
                             Command="{Binding DeleteCommand}"
                             ToolTip="Remove the selection (Del)" />
@@ -817,6 +820,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Hollow" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconHollow}"
                             Command="{Binding HollowCommand}" MinWidth="78"
                             ToolTip="Turn a solid into a shell of a chosen wall thickness, to save material" />
+                    <Button Style="{StaticResource ToolButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
+                            Command="{Binding BeginExtrudeCommand}" MinWidth="90"
+                            ToolTip="Cut the model at a height and extend its outline straight down to a flat base - for a ragged scan, a relief skin or a tilted part." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Color" Tag="{StaticResource IconColour}"
                             Command="{Binding PickColourCommand}" MinWidth="78"
@@ -840,9 +846,6 @@
                             Command="{Binding BestFaceCommand}" MinWidth="106"
                             AutomationProperties.AutomationId="BestFaceDown"
                             ToolTip="Rank every way up the part could print - support, height, footprint, stability. Hover to preview, click to stand it there. Select one object." />
-                    <Button Style="{StaticResource ToolButton}" Content="Align to" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconAlignCentre}"
-                            Command="{Binding AlignToSelectionCommand}" MinWidth="72"
-                            ToolTip="Center the first picked object's box on the second's. Nothing is rotated or resized. Select two objects." />
                     <Button Style="{StaticResource ToolButton}" Content="Align to face" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconAlignToFace}"
                             Command="{Binding BeginAlignFaceCommand}" MinWidth="86"
                             ToolTip="Pick a face, then choose a place on it and the point of the selection that goes there, for X, Y and Z. The selection moves as one; nothing is rotated or resized." />
@@ -951,13 +954,6 @@
                     <Button Style="{StaticResource ToolButton}" Content="Rebuild" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRebuild}"
                             Command="{Binding RebuildCommand}" MinWidth="82"
                             ToolTip="Rebuild the surface. Keep the shape and drop the points that add nothing, or rebuild from scratch to mend anything, including a model that passes through itself - at the cost of fine detail." />
-                    <Separator Margin="8,0" />
-                    <Button Style="{StaticResource ToolButton}" Content="Repeat" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRepeat}"
-                            Command="{Binding RepeatCommand}" MinWidth="76"
-                            ToolTip="Repeat the selection along a line or round a circle, growing as it goes - a flight of steps, a row of dowels, a ring of pins, a spiral stair" />
-                    <Button Style="{StaticResource ToolButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
-                            Command="{Binding BeginExtrudeCommand}" MinWidth="90"
-                            ToolTip="Cut the model at a height and extend its outline straight down to a flat base - for a ragged scan, a relief skin or a tilted part." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Emboss" Tag="{StaticResource IconText}"
                             Command="{Binding BeginEmbossCommand}" MinWidth="78"
@@ -1851,7 +1847,7 @@
                                              ToolTip="Pegs standing out of one half, sockets in the other. Nothing loose to lose, but pegs printed standing up are weak across their layers." />
                                 <RadioButton Content="Screw" GroupName="ConnectorStyle" Margin="0,0,10,0"
                                              IsChecked="{Binding ConnectorsAreScrew, Mode=TwoWay}"
-                                             ToolTip="One threaded stud on the lower half, in the thickest part of the cut, and a threaded hole in the other. Screw the halves together: screwed home they stand as they were cut. The pitch is the nearest metric size's." />
+                                             ToolTip="One threaded stud on the lower half, in the middle of the cut, and a threaded hole in the other. Only where the middle is solid. Screw the halves together: screwed home they stand as they were cut. The pitch is the nearest metric size's." />
                                 <RadioButton Content="Brick studs" GroupName="ConnectorStyle"
                                              IsChecked="{Binding ConnectorsAreBricks, Mode=TwoWay}"
                                              ToolTip="Brick studs on the lower half and a brick underside in the upper, on the 8 mm grid. The halves grip each other and take real bricks at the join. Line up the edges by eye." />
@@ -1878,7 +1874,9 @@
                                        Visibility="{Binding ConnectorsAreBricks, Converter={StaticResource BoolToVisibility}}"
                                        Text="Use the Brick fit test in the Library to find your Fit: print the set twice and try each plate on its twin - that is how these two halves will meet." />
                             <StackPanel Visibility="{Binding ConnectorsAreRound, Converter={StaticResource BoolToVisibility}}">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="Direction" Style="{StaticResource FieldLabel}" Margin="0,6,0,2"
+                                       ToolTip="Which way the connectors run through the cut. It matters only when the cut is tilted." />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                 <RadioButton Content="Square to cut" GroupName="ConnectorDirection" Margin="0,0,8,0"
                                              IsChecked="{Binding ConnectorsPerpendicular, Mode=TwoWay}"
                                              ToolTip="Square to the cut face, whichever way the plane is turned." />
@@ -1889,6 +1887,8 @@
                                              IsChecked="{Binding ConnectorsHorizontal, Mode=TwoWay}"
                                              ToolTip="Level, toward the cut, so a half on a leaning cut slides off sideways. Not on a level cut, which they would run along." />
                             </StackPanel>
+                            <TextBlock TextWrapping="Wrap" Foreground="#FF7A8088" Margin="0,0,0,10"
+                                       Text="Matters only on a tilted cut. Square to cut: across the cut face. Vertical: the top half lifts straight off. Horizontal: it slides off sideways." />
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
                                         Visibility="{Binding ConnectorsCountable, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="How many" Style="{StaticResource FieldLabel}" Width="76"
@@ -1905,8 +1905,8 @@
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                <TextBlock Text="Depth" Style="{StaticResource FieldLabel}" Width="76"
-                                           ToolTip="How far a connector goes into each half." />
+                                <TextBlock Text="{Binding ConnectorDepthLabel}" Style="{StaticResource FieldLabel}" Width="76"
+                                           ToolTip="{Binding ConnectorDepthTip}" />
                                 <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number"
                                          AutomationProperties.AutomationId="ConnectorDepth"
                                          Text="{Binding ConnectorDepth, StringFormat=N1, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
@@ -1920,7 +1920,8 @@
                                          Text="{Binding ConnectorClearance, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                                        Visibility="{Binding ConnectorsKeepFromEdge, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="From edge" Style="{StaticResource FieldLabel}" Width="76"
                                            ToolTip="Material left between a hole and the part's edge. Pins spread out until this much is left; too thin a wall can split." />
                                 <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number"
@@ -2803,7 +2804,7 @@
                                              ToolTip="Pegs standing out of one half, sockets in the other. Nothing loose to lose, but pegs printed standing up are weak across their layers." />
                                 <RadioButton Content="Screw" GroupName="ConnectStyle" Margin="0,0,10,0"
                                              IsChecked="{Binding ConnectorsAreScrew, Mode=TwoWay}"
-                                             ToolTip="One threaded stud on the lower half, in the thickest part of the cut, and a threaded hole in the other. Screw the halves together: screwed home they stand as they were cut. The pitch is the nearest metric size's." />
+                                             ToolTip="One threaded stud on the lower half, in the middle of the cut, and a threaded hole in the other. Only where the middle is solid. Screw the halves together: screwed home they stand as they were cut. The pitch is the nearest metric size's." />
                                 <RadioButton Content="Brick studs" GroupName="ConnectStyle"
                                              IsChecked="{Binding ConnectorsAreBricks, Mode=TwoWay}"
                                              ToolTip="Brick studs on the lower half and a brick underside in the upper, on the 8 mm grid. The halves grip each other and take real bricks at the join. Line up the edges by eye." />
@@ -2830,7 +2831,9 @@
                                        Visibility="{Binding ConnectorsAreBricks, Converter={StaticResource BoolToVisibility}}"
                                        Text="Use the Brick fit test in the Library to find your Fit: print the set twice and try each plate on its twin - that is how these two halves will meet." />
                             <StackPanel Visibility="{Binding ConnectorsAreRound, Converter={StaticResource BoolToVisibility}}">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="Direction" Style="{StaticResource FieldLabel}" Margin="0,6,0,2"
+                                       ToolTip="Which way the connectors run through the cut. It matters only when the cut is tilted." />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                 <RadioButton Content="Square to cut" GroupName="ConnectDirection" Margin="0,0,8,0"
                                              IsChecked="{Binding ConnectorsPerpendicular, Mode=TwoWay}"
                                              ToolTip="Square to the cut face, whichever way the plane is turned." />
@@ -2841,6 +2844,8 @@
                                              IsChecked="{Binding ConnectorsHorizontal, Mode=TwoWay}"
                                              ToolTip="Level, toward the cut, so a half on a leaning cut slides off sideways. Not on a level cut, which they would run along." />
                             </StackPanel>
+                            <TextBlock TextWrapping="Wrap" Foreground="#FF7A8088" Margin="0,0,0,10"
+                                       Text="Matters only on a tilted cut. Square to cut: across the cut face. Vertical: the top half lifts straight off. Horizontal: it slides off sideways." />
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
                                         Visibility="{Binding ConnectorsCountable, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="How many" Style="{StaticResource FieldLabel}" Width="76"
@@ -2861,8 +2866,8 @@
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                <TextBlock Text="Depth" Style="{StaticResource FieldLabel}" Width="76"
-                                           ToolTip="How far a connector goes into each half." />
+                                <TextBlock Text="{Binding ConnectorDepthLabel}" Style="{StaticResource FieldLabel}" Width="76"
+                                           ToolTip="{Binding ConnectorDepthTip}" />
                                 <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number"
                                          AutomationProperties.AutomationId="ConnectDepth"
                                          Text="{Binding ConnectorDepth, StringFormat=N1, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
@@ -2876,7 +2881,8 @@
                                          Text="{Binding ConnectorClearance, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                                        Visibility="{Binding ConnectorsKeepFromEdge, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="From edge" Style="{StaticResource FieldLabel}" Width="76"
                                            ToolTip="Material left between a hole and the part's edge. Pins spread out until this much is left; too thin a wall can split." />
                                 <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number"

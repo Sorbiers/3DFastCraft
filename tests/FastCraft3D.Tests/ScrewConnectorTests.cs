@@ -24,6 +24,27 @@ public class ScrewConnectorTests
     }
 
     [Fact]
+    public void OnALongFaceTheScrewGoesInTheMiddleNotAtOneEndOfItsThickestLine()
+    {
+        var block = MeshTransform.Transformed(Primitives.Box(100, 60, 40), Matrix4x4.CreateTranslation(0, 65, 20));
+        var at = Assert.Single(Connectors.Survey(block, Vector3.UnitZ, 30f, Screw).Points);
+
+        Assert.Equal(0f, at.X, 1f);
+        Assert.Equal(65f, at.Y, 1f);
+    }
+
+    [Fact]
+    public void AFrameWithNothingInTheMiddleGetsNoScrewRatherThanOneInItsRim()
+    {
+        // 60 mm square with a 30 mm square hollow inside: 15 mm walls, room for M10 in any of them.
+        var cavity = Primitives.Box(30, 30, 30).Clone();
+        cavity.FlipWinding();
+        var frame = Mesh.Combine([Primitives.Box(60, 60, 40), cavity]);
+
+        Assert.Empty(Connectors.Survey(frame, Vector3.UnitZ, 0f, Screw).Points);
+    }
+
+    [Fact]
     public void TheStudStandsOnTheLowerHalfAndTheUpperGetsItsHoleBothClosed()
     {
         var block = Primitives.Box(40, 40, 40);

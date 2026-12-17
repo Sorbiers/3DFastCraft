@@ -76,7 +76,7 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
           splitconnect, connect, fitcheck, fuse (opens a panel: one closed solid from what is inside the
           selection, for parts that boolean refuses - holes, faces through each other; costs fine detail).
         Surface: emboss, texture, cladding, studs, keyhole, surface.
-        Align: settle (drop to plate), dropdown, lay (place on face), bestface, alignto, alignface,
+        Align: settle (drop to plate), dropdown, lay (place on face), bestface, alignface,
           centreface, fitbed, distribute, align (X:Minimum, Y:Centre, Z:Maximum, X:Distribute...),
           mirror (X, Y or Z), toaxes, pivot, pivotcentre.
         Look: measure, hideselection, showonly, showall, lockselection, unlockall.
@@ -90,7 +90,7 @@ internal sealed class McpTools(string folder) : IAsyncDisposable
         "colour", "group", "ungroup", "selectall", "deselect", "invert", "plate", "filament", "simplify", "smooth", "round",
         "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "fuse", "printable", "mould", "voronoi",
         "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "connect", "fitcheck",
-        "emboss", "texture", "cladding", "studs", "keyhole", "surface", "settle", "dropdown", "lay", "bestface", "alignto",
+        "emboss", "texture", "cladding", "studs", "keyhole", "surface", "settle", "dropdown", "lay", "bestface",
         "alignface", "centreface", "fitbed", "distribute", "align", "mirror", "toaxes", "pivot", "pivotcentre", "measure",
         "hideselection", "showonly", "showall", "hideall", "lockselection", "unlockall", "lockall", "swaphidden", "swaplocked",
         "assemble", "leaveassembly", "reassemble", "updateassembly", "apply", "cancel",

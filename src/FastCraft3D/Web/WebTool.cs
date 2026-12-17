@@ -158,9 +158,9 @@ internal static class WebTools
         });
         if (model.ConnectorsCountable) fields.Add(Number("many", "How many", model.ConnectorCount, v => model.ConnectorCount = (int)v));
         fields.Add(Length("across", model.ConnectorSizeLabel, model.ConnectorDiameter, v => model.ConnectorDiameter = v));
-        fields.Add(Length("deep", "Depth", model.ConnectorDepth, v => model.ConnectorDepth = v));
+        fields.Add(Length("deep", model.ConnectorDepthLabel, model.ConnectorDepth, v => model.ConnectorDepth = v));
         fields.Add(Length("clearance", "Clearance", model.ConnectorClearance, v => model.ConnectorClearance = v));
-        fields.Add(Length("edge", "From edge", model.ConnectorEdgeDistance, v => model.ConnectorEdgeDistance = v));
+        if (model.ConnectorsKeepFromEdge) fields.Add(Length("edge", "From edge", model.ConnectorEdgeDistance, v => model.ConnectorEdgeDistance = v));
         return fields;
     }
 

@@ -86,7 +86,6 @@ internal sealed class WebSession
         ["redo"] = m => m.RedoCommand,
         ["lay"] = m => m.BeginLayCommand,
         ["bestface"] = m => m.BestFaceCommand,
-        ["alignto"] = m => m.AlignToSelectionCommand,
         ["alignface"] = m => m.BeginAlignFaceCommand,
         ["centreface"] = m => m.BeginCentreFaceCommand,
         ["fitbed"] = m => m.FitToBedCommand,

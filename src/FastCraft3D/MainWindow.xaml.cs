@@ -3286,6 +3286,7 @@ public partial class MainWindow : Window
     private void SetUpCustomTab()
     {
         ribbonButtons = CustomTab.Collect(Ribbon, CustomTabItem);
+        ribbonButtons.AddRange(CustomTab.InMenus(ribbonButtons));
 
         // A button with a menu of its own - the recent projects - is added from the Add button instead.
         // Shown on a disabled button as well: most of them are while an object is not selected,
@@ -3341,9 +3342,11 @@ public partial class MainWindow : Window
         var byId = ribbonButtons.ToDictionary(e => e.Id);
         foreach (string id in viewModel.CustomButtons)
         {
-            if (!byId.TryGetValue(id, out var entry)) continue;
+            ButtonBase copy;
+            if (byId.TryGetValue(id, out var entry)) copy = CustomTab.Mirror(entry.Button);
+            else if (LibraryPart(id) is { } part) copy = CustomTab.ForPart(part, viewModel.InsertGeneratedCommand, (System.Windows.Media.Geometry)FindResource("IconLibrary"));
+            else continue;
 
-            var copy = CustomTab.Mirror(entry.Button);
             copy.ContextMenu = CustomCopyMenu(id);
             ContextMenuService.SetShowOnDisabled(copy, true);
             CustomPanel.Children.Insert(customCopies.Count, copy);
@@ -3381,8 +3384,34 @@ public partial class MainWindow : Window
             menu.Items.Add(group);
         }
 
+        // The Library by its categories, as it lists them.
+        var library = new MenuItem { Header = "Library" };
+        foreach (var category in viewModel.Generators.Where(g => g.Listed).GroupBy(g => g.Category).OrderBy(c => c.Key))
+        {
+            var group = new MenuItem { Header = category.Key };
+            foreach (var part in category.OrderBy(g => g.Title))
+            {
+                string id = MainViewModel.LibraryButton(part);
+                var item = new MenuItem { Header = part.Title, IsCheckable = true, IsChecked = viewModel.HasCustomButton(id), StaysOpenOnClick = true };
+                item.Click += (_, _) =>
+                {
+                    if (item.IsChecked) viewModel.AddCustomButton(id);
+                    else viewModel.RemoveCustomButton(id);
+                };
+                group.Items.Add(item);
+            }
+            library.Items.Add(group);
+        }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(library);
+
         menu.IsOpen = true;
     }
+
+    private FastCraft3D.Generators.Generator? LibraryPart(string id) =>
+        id.StartsWith(MainViewModel.LibraryPrefix, StringComparison.Ordinal)
+            ? viewModel.Generators.FirstOrDefault(g => g.Id == id[MainViewModel.LibraryPrefix.Length..])
+            : null;
 
     private void OnAbout(object sender, RoutedEventArgs e) =>
         new AboutDialog { Owner = this }.ShowDialog();
@@ -3437,7 +3466,15 @@ public partial class MainWindow : Window
     /// as a right-click would.
     /// </summary>
     /// <summary>A button whose menu drops below it on a plain click: More tools.</summary>
-    private void OnMenuButton(object sender, RoutedEventArgs e) => OnClassicMirror(sender, e);
+    private void OnMenuButton(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+
+        // Under the copy on the Custom tab when that is what was clicked: the original is on Tools.
+        menu.PlacementTarget = CustomTab.ClickedCopy ?? button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 
     private void OnClassicMirror(object sender, RoutedEventArgs e)
     {
