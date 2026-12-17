@@ -1,0 +1,58 @@
+using System.Numerics;
+using FastCraft3D.Geometry;
+using Xunit;
+
+namespace FastCraft3D.Tests;
+
+/// <summary>The merge by winding number, offered when the boolean tears: closed whatever it is given.</summary>
+public class WindingMergeTests
+{
+    private static Mesh Moved(Mesh m, Vector3 by) => new(m.Positions.Select(p => p + by), m.Indices);
+
+    [Fact]
+    public void TwoOverlappingCubesComeOutOneClosedSolidOfTheRightVolume()
+    {
+        var parts = new[] { Primitives.Box(20, 20, 20), Moved(Primitives.Box(20, 20, 20), new Vector3(10, 0, 0)) };
+        var made = WindingMerge.Union(parts, 100);
+
+        Assert.NotNull(made);
+        Assert.True(made.Mesh.CheckHealth().IsWatertight);
+        Assert.Equal(12_000, made.Mesh.ComputeSignedVolume(), 12_000 * 0.03);
+        Assert.Equal(30f, made.Mesh.ComputeBounds().Size.X, 0.6f);
+        // Corners round off by about a cell; flat faces stay on their planes.
+        Assert.InRange(made.FurthestMm, 0f, 1.5f);
+        Assert.InRange(made.TypicalMm, 0f, 0.5f);
+    }
+
+    [Fact]
+    public void ASphereWithAHoleInItStillComesOutClosed()
+    {
+        var sphere = Primitives.Sphere(15, 48, 24);
+        var torn = new Mesh(sphere.Positions, sphere.Indices.Skip(3 * 6));   // six triangles gone
+        Assert.False(torn.CheckHealth().IsWatertight);
+
+        var made = WindingMerge.Union([torn, Moved(Primitives.Box(10, 10, 40), new Vector3(0, 0, 5))], 100);
+
+        Assert.NotNull(made);
+        Assert.True(made.Mesh.CheckHealth().IsWatertight);
+        double sphereVolume = 4.0 / 3 * Math.PI * 15 * 15 * 15;
+        Assert.InRange(made.Mesh.ComputeSignedVolume(), sphereVolume, sphereVolume * 1.15);
+    }
+
+    [Fact]
+    public void WhereRebuildLeaksOutThroughAHoleFuseKeepsTheShape()
+    {
+        var sphere = Primitives.Sphere(15, 48, 24);
+        var torn = new Mesh(sphere.Positions, sphere.Indices.Where((_, i) => i / 3 % 97 != 5));
+        Assert.False(torn.CheckHealth().IsWatertight);
+        double volume = 4.0 / 3 * Math.PI * 15 * 15 * 15;
+
+        var fused = WindingMerge.Union([torn], 100);
+        var rebuilt = VoxelRebuild.Rebuild(torn, 100);
+
+        Assert.NotNull(fused);
+        Assert.Equal(volume, fused.Mesh.ComputeSignedVolume(), volume * 0.05);
+        Assert.True(Math.Abs(rebuilt.Mesh.ComputeSignedVolume() - volume) > volume * 0.05
+                    || !rebuilt.Mesh.CheckHealth().IsWatertight);
+    }
+}

@@ -931,6 +931,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Merge" Tag="{StaticResource IconMerge}"
                             Command="{Binding BooleanCommand}" CommandParameter="Union"
                             ToolTip="Fuse the selection into one solid. Needs two or more objects selected. (Ctrl+=)" />
+                    <Button Style="{StaticResource ToolButton}" Content="Fuse" Tag="{StaticResource IconMerge}"
+                            Command="{Binding FuseCommand}"
+                            ToolTip="One closed solid from what is inside the selection, for when Merge tears: holes, overlaps and faces through each other do not stop it. Edges round off by the detail chosen." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Split" Tag="{StaticResource IconSplit}"
                             Command="{Binding BeginSplitCommand}"
