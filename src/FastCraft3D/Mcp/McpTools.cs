@@ -523,14 +523,26 @@ internal sealed class McpTools(string folder, WebSession? window = null) : IAsyn
             if (kind is not (".glb" or ".gltf" or ".obj" or ".stl" or ".3mf"))
                 throw new McpException("Only .glb, .gltf, .obj, .stl and .3mf models are imported.");
 
-            int before = state!["objects"]!.AsArray().Count;
+            var before = state!["objects"]!.AsArray().Select(o => (string?)o!["id"]).ToHashSet();
             var waiting = changed.Task;
             await session!.Import(client!.Id, path);
             await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30)));
             await Task.Delay(Quiet);
-            if (state!["objects"]!.AsArray().Count <= before)
-                throw new McpException("Nothing came in. " + Said().ToJsonString());
-            return Summary(true);
+            var came = state!["objects"]!.AsArray().Select(o => (string?)o!["id"]).Where(id => id is not null && !before.Contains(id))
+                .Select(id => Guid.Parse(id!)).ToList();
+            if (came.Count == 0) throw new McpException("Nothing came in. " + Said().ToJsonString());
+
+            // Said straight away: a castle of 260 generated parts came in with 38 open ones, and the
+            // model went on to its screenshot until the person saw the app's warning and asked.
+            var answer = Summary(true);
+            var open = await session!.NotClosed(came);
+            if (open.Count > 0)
+            {
+                answer["not_closed"] = new JsonArray(open.Take(20).Select(o => (JsonNode?)new JsonObject { ["id"] = o.Id.ToString(), ["name"] = o.Name }).ToArray());
+                answer["next"] = $"{open.Count} of the {came.Count} part(s) that came in are not closed and will not print. "
+                                 + "select them and run repair; what repair cannot close, run fuse on. Then check.";
+            }
+            return answer;
         }
         finally
         {

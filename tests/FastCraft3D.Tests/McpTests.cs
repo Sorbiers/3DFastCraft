@@ -379,4 +379,30 @@ public class McpTests
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
+    [Fact]
+    public async Task AnImportSaysWhichOfItsPartsAreNotClosed()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-import-").FullName;
+        try
+        {
+            static string Stl(string folder, string name, Mesh mesh)
+            {
+                string path = Path.Combine(folder, name + ".stl");
+                using var file = File.Create(path);
+                FastCraft3D.Io.StlWriter.WriteBinary(file, mesh);
+                return path;
+            }
+            var box = Primitives.Box(10, 10, 10);
+            var open = new Mesh(box.Positions, box.Indices.Skip(6));   // two triangles - one side - gone
+
+            await using var tools = new McpTools(folder);
+            var closed = (await tools.ImportModel(Stl(folder, "closed", box)))!;
+            Assert.Null(closed["not_closed"]);
+
+            var broken = (await tools.ImportModel(Stl(folder, "broken", open)))!;
+            Assert.Single(broken["not_closed"]!.AsArray());
+            Assert.Contains("repair", (string?)broken["next"]);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
 }

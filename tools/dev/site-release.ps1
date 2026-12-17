@@ -26,6 +26,13 @@ $html = [regex]::Replace($html, "(<span>SHA-256</span><code>)[0-9a-f]{64}(</code
 $html = [regex]::Replace($html, "\d+ MB(?= \S+ v" + [regex]::Escape($Version) + ")", "$mb MB")
 [IO.File]::WriteAllText($page, $html, (New-Object Text.UTF8Encoding $false))
 
+# Every other page's header button names the version as the home page's does: "Get 4.14.1".
+foreach ($other in Get-ChildItem (Join-Path $Site "web") -Recurse -Filter index.html | Where-Object FullName -ne (Get-Item $page).FullName) {
+    $text = [IO.File]::ReadAllText($other.FullName)
+    $moved = $text.Replace("href=""/download"">Get $old</a>", "href=""/download"">Get $Version</a>")
+    if ($moved -ne $text) { [IO.File]::WriteAllText($other.FullName, $moved, (New-Object Text.UTF8Encoding $false)) }
+}
+
 $map = Join-Path $Site "web\sitemap.xml"
 $xml = [IO.File]::ReadAllText($map)
 $xml = [regex]::Replace($xml, "(<loc>https://3dfastcraft.com/</loc><lastmod>)[^<]*", "`${1}" + (Get-Date -Format "yyyy-MM-dd"), 1)

@@ -1330,6 +1330,11 @@ internal sealed class WebSession
     }
 
     /// <summary>What a slicer would want to know of one object: whether it is closed, how much plastic, how big.</summary>
+    /// <summary>Of these objects, the ones that are not closed, by id and name: what an import brought in broken.</summary>
+    public Task<List<(Guid Id, string Name)>> NotClosed(IReadOnlyCollection<Guid> ids) => On(() =>
+        model.Scene.Objects.Where(o => ids.Contains(o.Id) && !o.ToWorldMesh().CheckHealth().IsWatertight)
+            .Select(o => (o.Id, o.Name)).ToList());
+
     public Task<object?> Check(Guid id) => On<object?>(() =>
     {
         if (Find(id) is not { } o) return null;
