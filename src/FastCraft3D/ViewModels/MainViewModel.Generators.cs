@@ -46,6 +46,7 @@ public sealed partial class MainViewModel
         {
             // An entry for a tool of the app's own opens the tool, not a panel of numbers.
             if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "lithophane" }) InsertLithophaneCommand.Execute(null);
+            else if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "terrain" }) ChooseTerrain();
             else if (p is Generator generator) InsertGenerated(generator);
         }));
 

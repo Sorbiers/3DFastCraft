@@ -12,7 +12,7 @@ namespace FastCraft3D.Io;
 /// </summary>
 public static class IncomingFiles
 {
-    private static readonly string[] Known = [".stl", ".obj", ".3mf", ".svg", SceneSerializer.LegacyExtension, ProjectFile.Extension];
+    private static readonly string[] Known = [".stl", ".obj", ".3mf", ".svg", ".las", ".laz", SceneSerializer.LegacyExtension, ProjectFile.Extension];
 
     /// <summary>Whether this app has anything to say about a file with this name.</summary>
     public static bool Understood(string path) =>

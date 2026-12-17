@@ -11416,8 +11416,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Models and drawings (*.stl;*.obj;*.3mf;*.svg;*.3dfc)|*.stl;*.obj;*.3mf;*.svg;*.3dfc"
+            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.svg;*.las;*.3dfc)|*.stl;*.obj;*.3mf;*.svg;*.las;*.laz;*.3dfc"
                    + "|STL (*.stl)|*.stl|Wavefront OBJ (*.obj)|*.obj|3MF, a project too (*.3mf)|*.3mf|SVG drawing (*.svg)|*.svg"
+                   + "|LiDAR point cloud, made into terrain (*.las)|*.las;*.laz"
                    + $"|3DFastCraft project, before 4.3 (*{SceneSerializer.LegacyExtension})|*{SceneSerializer.LegacyExtension}",
             Title = "Import model",
             Multiselect = true
@@ -11475,6 +11476,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 else if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
                 {
                     imported.AddRange(ImportDrawing(path, naming));
+                }
+                else if (extension.Equals(".las", StringComparison.OrdinalIgnoreCase)
+                         || extension.Equals(".laz", StringComparison.OrdinalIgnoreCase))
+                {
+                    imported.AddRange(ImportTerrain(path, naming));
                 }
                 else if (extension.Equals(".obj", StringComparison.OrdinalIgnoreCase))
                 {

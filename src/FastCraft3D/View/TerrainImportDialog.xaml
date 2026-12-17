@@ -1,0 +1,59 @@
+<Window x:Class="FastCraft3D.View.TerrainImportDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Terrain from a point cloud" SizeToContent="Height" Width="440"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False" Background="#FFF7F7F8">
+
+    <StackPanel Margin="18,14,18,14">
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,0,14" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Width" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBox x:Name="WidthBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+                     AutomationProperties.AutomationId="TerrainWidth" />
+            <TextBlock Text="mm, the longer side" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Detail" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBox x:Name="DetailBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+                     AutomationProperties.AutomationId="TerrainDetail" />
+            <TextBlock Text="samples along the longer side" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Height scale" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBox x:Name="ExaggerationBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+                     AutomationProperties.AutomationId="TerrainExaggeration" />
+            <TextBlock Text="x - 1 is true to scale; ground looks flat at it" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="Base" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBox x:Name="BaseBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+                     AutomationProperties.AutomationId="TerrainBase" />
+            <TextBlock Text="mm under the lowest point" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <TextBlock Text="Made from" Foreground="#FF5A5F66" Margin="0,0,0,4" />
+        <RadioButton x:Name="EverythingRadio" GroupName="Surface" Content="Everything: ground, buildings and trees"
+                     Checked="OnTyped" Margin="0,0,0,3" />
+        <RadioButton x:Name="BuildingsRadio" GroupName="Surface" Content="Ground and buildings, no trees"
+                     Checked="OnTyped" Margin="0,0,0,3" />
+        <RadioButton x:Name="GroundRadio" GroupName="Surface" Content="Bare ground"
+                     Checked="OnTyped" />
+        <TextBlock x:Name="ClassNote" TextWrapping="Wrap" Foreground="#FF9AA0A8" Margin="0,4,0,0" />
+
+        <Border Margin="0,12,0,0" Padding="10,8" CornerRadius="3"
+                Background="#FFEFF1F4" BorderBrush="#FFDDE0E4" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="Import" IsDefault="True" Click="OnAccept"
+                    MinWidth="88" Padding="10,6" Margin="0,0,8,0" />
+            <Button Content="Cancel" IsCancel="True" MinWidth="80" Padding="10,6" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,166 @@
+using System.Buffers.Binary;
+using System.IO;
+using FastCraft3D.Geometry;
+using FastCraft3D.Io;
+using Xunit;
+
+namespace FastCraft3D.Tests;
+
+/// <summary>Ground from a LiDAR survey: a .las file read, binned to a grid and made a solid.</summary>
+public class TerrainTests
+{
+    /// <summary>
+    /// A LAS 1.2 file of point format 1: a hill of ground 200 by 100 m, rising 20 m in the middle,
+    /// with a house 10 m tall on it and a tree beside it, and a lake with no returns.
+    /// </summary>
+    private static string Survey(int format = 1, bool compressedFlag = false)
+    {
+        var points = new List<(double X, double Y, double Z, byte Class)>();
+        for (double y = 0; y <= 100; y += 1)
+            for (double x = 0; x <= 200; x += 1)
+            {
+                if (Math.Pow(x - 160, 2) + Math.Pow(y - 70, 2) < 15 * 15) continue;   // the lake
+                double ground = 100 + 20 * Math.Exp(-(Math.Pow(x - 100, 2) + Math.Pow(y - 50, 2)) / 1500);
+                points.Add((x, y, ground, 2));
+                if (x is >= 40 and <= 50 && y is >= 40 and <= 50) points.Add((x, y, ground + 10, 6));
+                if (x is >= 60 and <= 64 && y is >= 20 and <= 24) points.Add((x, y, ground + 15, 5));
+            }
+        points.Add((10, 10, 900, 7));   // a bird, as noise
+
+        int length = format >= 6 ? 30 : 28;
+        const int header = 227;
+        var bytes = new byte[header + points.Count * length];
+        var b = bytes.AsSpan();
+        "LASF"u8.CopyTo(b);
+        b[24] = 1;
+        b[25] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(b[94..], header);
+        BinaryPrimitives.WriteUInt32LittleEndian(b[96..], header);
+        b[104] = (byte)(format | (compressedFlag ? 0x80 : 0));
+        BinaryPrimitives.WriteUInt16LittleEndian(b[105..], (ushort)length);
+        BinaryPrimitives.WriteUInt32LittleEndian(b[107..], (uint)points.Count);
+        double[] scaleOffsetBox = [0.01, 0.01, 0.01, 500_000, 4_000_000, 0, 500_200, 500_000, 4_000_100, 4_000_000, 900, 100];
+        for (int k = 0; k < scaleOffsetBox.Length; k++)
+            BinaryPrimitives.WriteDoubleLittleEndian(b[(131 + 8 * k)..], scaleOffsetBox[k]);
+
+        for (int n = 0; n < points.Count; n++)
+        {
+            var r = b.Slice(header + n * length, length);
+            var p = points[n];
+            BinaryPrimitives.WriteInt32LittleEndian(r, (int)Math.Round(p.X / 0.01));
+            BinaryPrimitives.WriteInt32LittleEndian(r[4..], (int)Math.Round(p.Y / 0.01));
+            BinaryPrimitives.WriteInt32LittleEndian(r[8..], (int)Math.Round(p.Z / 0.01));
+            if (format >= 6) r[16] = p.Class;
+            else r[15] = p.Class;
+        }
+
+        // Projected coordinates far from zero, as a real survey's are.
+        for (int n = 0; n < points.Count; n++)
+        {
+            var r = b.Slice(header + n * length, length);
+            BinaryPrimitives.WriteInt32LittleEndian(r, BinaryPrimitives.ReadInt32LittleEndian(r) + 50_000_000);
+            BinaryPrimitives.WriteInt32LittleEndian(r[4..], BinaryPrimitives.ReadInt32LittleEndian(r[4..]) + 400_000_000);
+        }
+        for (int k = 3; k < 5; k++)
+            BinaryPrimitives.WriteDoubleLittleEndian(b[(131 + 8 * k)..], 0);
+
+        string path = Path.Combine(Path.GetTempPath(), $"terrain-{Guid.NewGuid():N}.las");
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private static Mesh Made(string path, TerrainOptions options)
+    {
+        var survey = LasFile.Survey(path);
+        var grid = Terrain.Grid(LasFile.Points(path), survey.Bounds, options);
+        Assert.NotNull(grid);
+        return Terrain.Build(grid, options);
+    }
+
+    [Fact]
+    public void ASurveyComesOutAClosedTileOfTheWidthAskedFor()
+    {
+        string path = Survey();
+        try
+        {
+            var mesh = Made(path, new TerrainOptions { Width = 120, Detail = 101, Base = 3 });
+            var box = mesh.ComputeBounds();
+
+            Assert.True(mesh.CheckHealth().IsWatertight);
+            Assert.Equal(120f, box.Size.X, 0.01f);
+            Assert.Equal(60f, box.Size.Y, 0.7f);
+            Assert.Equal(0f, box.Min.Z, 0.001f);
+            // Lowest point 3 mm up, and the hill's 20 m at 0.6 mm a metre above it.
+            Assert.InRange(box.Max.Z, 3f + 18 * 0.6f, 3f + 22 * 0.6f);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void TheSurveyKnowsItsClassesAndLeavesTheNoiseOut()
+    {
+        string path = Survey();
+        try
+        {
+            var survey = LasFile.Survey(path, samples: 1_000_000);
+            Assert.True(survey.HasGround);
+            Assert.True(survey.HasBuildings);
+            Assert.Equal(200, survey.Bounds.Across, 0.01);
+            Assert.Equal(100, survey.Bounds.Along, 0.01);
+            Assert.InRange(survey.HighestZ, 119, 121);   // the hilltop, not the bird at 900
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void BareGroundLeavesTheHouseAndTheTreeOut()
+    {
+        string path = Survey(format: 6);
+        try
+        {
+            var everything = Made(path, new TerrainOptions { Width = 200, Detail = 201, Base = 2 });
+            var ground = Made(path, new TerrainOptions { Width = 200, Detail = 201, Base = 2, Surface = TerrainSurface.GroundOnly });
+
+            float HighestNear(Mesh m, float x, float y) => m.Positions
+                .Where(p => MathF.Abs(p.X - x) < 3 && MathF.Abs(p.Y - y) < 3).Max(p => p.Z);
+
+            // The house's middle is at 45, 45 on ground centred at 100, 50 - that is -55, -5 on the tile.
+            Assert.True(HighestNear(everything, -55, -5) - HighestNear(ground, -55, -5) > 8);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ALakeWithNoReturnsIsFilledLevelWithItsShore()
+    {
+        string path = Survey();
+        try
+        {
+            var mesh = Made(path, new TerrainOptions { Width = 200, Detail = 201, Base = 2 });
+            // The lake's middle at 160, 70 is 60, 20 on the tile; its shore is about 2 mm above the base.
+            float middle = mesh.Positions.Where(p => MathF.Abs(p.X - 60) < 1 && MathF.Abs(p.Y - 20) < 1).Max(p => p.Z);
+            Assert.InRange(middle, 2f, 2f + 5f);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ACompressedSurveyIsRefusedWithWhatToDo()
+    {
+        string path = Survey(compressedFlag: true);
+        try
+        {
+            var refusal = Assert.Throws<InvalidDataException>(() => LasFile.Survey(path));
+            Assert.Contains("LAZ", refusal.Message);
+            Assert.Contains("las2las", refusal.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void TheLibraryTileIsClosed()
+    {
+        var made = new FastCraft3D.Generators.Terrain.LidarTerrain().Make(new FastCraft3D.Generators.Terrain.LidarTerrain.Settings(), FastCraft3D.Generators.Printer.Default);
+        Assert.All(made.Parts, p => Assert.True(p.Mesh.CheckHealth().IsWatertight));
+    }
+}
