@@ -817,9 +817,6 @@
                     <Button Style="{StaticResource ToolButton}" Content="Hollow" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconHollow}"
                             Command="{Binding HollowCommand}" MinWidth="78"
                             ToolTip="Turn a solid into a shell of a chosen wall thickness, to save material" />
-                    <Button Style="{StaticResource ToolButton}" Content="Fill up" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFillUp}"
-                            Command="{Binding FillUpCommand}" MinWidth="70" AutomationProperties.AutomationId="FillUp"
-                            ToolTip="Fill whatever the part would hold if liquid were poured in, up to a level - solid, or as a part of its own. Select one object." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Color" Tag="{StaticResource IconColour}"
                             Command="{Binding PickColourCommand}" MinWidth="78"
@@ -931,9 +928,6 @@
                     <Button Style="{StaticResource ToolButton}" Content="Merge" Tag="{StaticResource IconMerge}"
                             Command="{Binding BooleanCommand}" CommandParameter="Union"
                             ToolTip="Fuse the selection into one solid. Needs two or more objects selected. (Ctrl+=)" />
-                    <Button Style="{StaticResource ToolButton}" Content="Fuse" Tag="{StaticResource IconMerge}"
-                            Command="{Binding FuseCommand}"
-                            ToolTip="One closed solid from what is inside the selection, for when Merge tears: holes, overlaps and faces through each other do not stop it. Edges round off by the detail chosen." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Split" Tag="{StaticResource IconSplit}"
                             Command="{Binding BeginSplitCommand}"
@@ -950,16 +944,10 @@
                     <Button Style="{StaticResource ToolButton}" Content="Keyhole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconWallMount}"
                             Command="{Binding BeginWallMountCommand}" MinWidth="76"
                             ToolTip="Keyhole slots to hang a part on a wall: click the back face, drag the keyholes into place, Apply. Optional printed wall studs and a drilling template." />
-                    <Button Style="{StaticResource ToolButton}" Content="Studs" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconStuds}"
-                            Command="{Binding BeginEngraveCommand}" MinWidth="82"
-                            ToolTip="Legacy. One pattern - brick, tiles, planks, grain - on one flat face. Texture in Emboss does all this and more, and wraps around curves. Kept for older models." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Repair" Tag="{StaticResource IconRepair}"
                             Command="{Binding RepairCommand}"
                             ToolTip="Mend objects that would not print: fill holes, drop slivers, turn faces the right way round" />
-                    <Button Style="{StaticResource ToolButton}" Content="Make printable" Tag="{StaticResource IconRebuild}"
-                            Command="{Binding PrintableCommand}" MinWidth="96"
-                            ToolTip="For a model made by an AI or a scan: scale it to a height, make it one closed solid, cut a flat base and stand it on the plate." />
                     <Button Style="{StaticResource ToolButton}" Content="Rebuild" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRebuild}"
                             Command="{Binding RebuildCommand}" MinWidth="82"
                             ToolTip="Rebuild the surface. Keep the shape and drop the points that add nothing, or rebuild from scratch to mend anything, including a model that passes through itself - at the cost of fine detail." />
@@ -970,21 +958,6 @@
                     <Button Style="{StaticResource ToolButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
                             Command="{Binding BeginExtrudeCommand}" MinWidth="90"
                             ToolTip="Cut the model at a height and extend its outline straight down to a flat base - for a ragged scan, a relief skin or a tilted part." />
-                    <Button Style="{StaticResource ToolButton}" Content="Convex hull" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconHull}"
-                            Command="{Binding HullCommand}"
-                            ToolTip="Wrap the selection in one tight skin - two cylinders become a slot, a row of spheres a rounded bar. Replaces the selection." />
-                    <Button Style="{StaticResource ToolButton}" Content="Mold" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconMould}"
-                            Command="{Binding MouldCommand}" MinWidth="76"
-                            ToolTip="Make a silicone mold of the selected object: a block with the model taken out, cut to open, with a pour hole and air vents. Select one object." />
-                    <Button Style="{StaticResource ToolButton}" Content="Voronoi" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconVoronoi}"
-                            Command="{Binding VoronoiCommand}" MinWidth="82"
-                            ToolTip="Beta. Cut the selection into a web of Voronoi struts - an openwork lamp or vase, or a lightweight core. Built on a voxel grid, so it is watertight; detail finer than a voxel is lost." />
-                    <Button Style="{StaticResource ToolButton}" Content="Kit sprue" Tag="{StaticResource IconKitSprue}"
-                            Command="{Binding KitSprueCommand}" MinWidth="76" AutomationProperties.AutomationId="KitSprue"
-                            ToolTip="Bind the selection, or everything, into a model kit's sprue: laid out in rows inside a frame of runners, each part held by thin gates to snip off after printing. For small parts." />
-                    <Button Style="{StaticResource ToolButton}" Content="Corner tabs" Tag="{StaticResource IconCornerTabs}"
-                            Command="{Binding CornerTabsCommand}" MinWidth="82" AutomationProperties.AutomationId="CornerTabs"
-                            ToolTip="Hold down the corners that lift: tabs on the sharp corners of the selection, where they stand, each held by a thin gate at the foot to snip off after printing - out to a frame round the part, or to pads of their own. Click a corner in the view to add or take off its tabs." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Emboss" Tag="{StaticResource IconText}"
                             Command="{Binding BeginEmbossCommand}" MinWidth="78"
@@ -993,10 +966,6 @@
                             Command="{Binding BeginTextureCommand}" MinWidth="78"
                             AutomationProperties.AutomationId="Texture"
                             ToolTip="Cover a face with a pattern - knurling, ribs, honeycomb, pips, tread plate, brick, tiles, boards, siding, roof tiles, rubble, coursed stone walling, bark, wood grain - flat on it, or wrapped round a barrel or round the walls. Needs exactly one object selected." />
-                    <Button Style="{StaticResource ToolButton}" Content="Cladding" Tag="{StaticResource IconMasonry}"
-                            Command="{Binding BeginMasonryCommand}" MinWidth="82"
-                            AutomationProperties.AutomationId="Masonry"
-                            ToolTip="Brick, stone, siding or log walls on the walls you pick, built the way the real thing is. Brick: each wall a whole number of bricks, every corner a whole corner brick, swapping faces course by course. Rubble and coursed stone walling: big cornerstones at every outside corner, long and short by turns. Siding: a post over the boards at every corner. Logs: crossing at the corners, their ends standing out. Click a wall, then Ctrl+click the walls either side. Brick and logs: square corners only." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Surface" Tag="{StaticResource IconSurfaceInfo}"
                             Command="{Binding BeginSurfaceInfoCommand}" MinWidth="70"
@@ -1008,6 +977,78 @@
                     <Button Style="{StaticResource ToolButton}" Content="Measure" Tag="{StaticResource IconMeasure}"
                             Command="{Binding BeginMeasureCommand}"
                             ToolTip="Click two points to measure between them, then drag either end to move it" />
+                    <Separator Margin="8,0" />
+                    <!-- The tools for one job each, out of the way so the tab reads at a glance. -->
+                    <Button Style="{StaticResource ToolButton}" Content="More tools" Tag="{StaticResource IconMoreTools}"
+                            Click="OnMenuButton" MinWidth="80" AutomationProperties.AutomationId="MoreTools"
+                            ToolTip="Tools for one job each: Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Kit sprue, Corner tabs">
+                        <Button.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="Fill up" Command="{Binding FillUpCommand}" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="FillUp" ToolTip="Fill whatever the part would hold if liquid were poured in, up to a level - solid, or as a part of its own. Select one object.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconFillUp}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Convex hull" Command="{Binding HullCommand}" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" ToolTip="Wrap the selection in one tight skin - two cylinders become a slot, a row of spheres a rounded bar. Replaces the selection.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconHull}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Voronoi" Command="{Binding VoronoiCommand}" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" ToolTip="Beta. Cut the selection into a web of Voronoi struts - an openwork lamp or vase, or a lightweight core. Built on a voxel grid, so it is watertight; detail finer than a voxel is lost.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconVoronoi}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator />
+                                    <MenuItem Header="Cladding" Command="{Binding BeginMasonryCommand}" AutomationProperties.AutomationId="Masonry" ToolTip="Brick, stone, siding or log walls on the walls you pick, built the way the real thing is. Brick: each wall a whole number of bricks, every corner a whole corner brick, swapping faces course by course. Rubble and coursed stone walling: big cornerstones at every outside corner, long and short by turns. Siding: a post over the boards at every corner. Logs: crossing at the corners, their ends standing out. Click a wall, then Ctrl+click the walls either side. Brick and logs: square corners only.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconMasonry}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Studs" Command="{Binding BeginEngraveCommand}" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" ToolTip="Legacy. One pattern - brick, tiles, planks, grain - on one flat face. Texture in Emboss does all this and more, and wraps around curves. Kept for older models.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconStuds}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator />
+                                    <MenuItem Header="Make printable" Command="{Binding PrintableCommand}" ToolTip="For a model made by an AI or a scan: scale it to a height, make it one closed solid, cut a flat base and stand it on the plate.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconRebuild}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Fuse" Command="{Binding FuseCommand}" ToolTip="One closed solid from what is inside the selection, for when Merge tears: holes, overlaps and faces through each other do not stop it. Edges round off by the detail chosen.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconMerge}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Mold" Command="{Binding MouldCommand}" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" ToolTip="Make a silicone mold of the selected object: a block with the model taken out, cut to open, with a pour hole and air vents. Select one object.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconMould}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Kit sprue" Command="{Binding KitSprueCommand}" AutomationProperties.AutomationId="KitSprue" ToolTip="Bind the selection, or everything, into a model kit's sprue: laid out in rows inside a frame of runners, each part held by thin gates to snip off after printing. For small parts.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconKitSprue}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Corner tabs" Command="{Binding CornerTabsCommand}" AutomationProperties.AutomationId="CornerTabs" ToolTip="Hold down the corners that lift: tabs on the sharp corners of the selection, where they stand, each held by a thin gate at the foot to snip off after printing - out to a frame round the part, or to pads of their own. Click a corner in the view to add or take off its tabs.">
+                                        <MenuItem.Icon>
+                                            <Path Data="{StaticResource IconCornerTabs}" Width="18" Height="18" Stretch="Uniform"
+                                                  Stroke="#FF33383F" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                 </WrapPanel>
             </TabItem>
 
@@ -1808,6 +1849,9 @@
                                 <RadioButton Content="Pegs on one half" GroupName="ConnectorStyle" Margin="0,0,10,0"
                                              IsChecked="{Binding ConnectorsArePegs, Mode=TwoWay}"
                                              ToolTip="Pegs standing out of one half, sockets in the other. Nothing loose to lose, but pegs printed standing up are weak across their layers." />
+                                <RadioButton Content="Screw" GroupName="ConnectorStyle" Margin="0,0,10,0"
+                                             IsChecked="{Binding ConnectorsAreScrew, Mode=TwoWay}"
+                                             ToolTip="One threaded stud on the lower half, in the thickest part of the cut, and a threaded hole in the other. Screw the halves together: screwed home they stand as they were cut. The pitch is the nearest metric size's." />
                                 <RadioButton Content="Brick studs" GroupName="ConnectorStyle"
                                              IsChecked="{Binding ConnectorsAreBricks, Mode=TwoWay}"
                                              ToolTip="Brick studs on the lower half and a brick underside in the upper, on the 8 mm grid. The halves grip each other and take real bricks at the join. Line up the edges by eye." />
@@ -1845,7 +1889,8 @@
                                              IsChecked="{Binding ConnectorsHorizontal, Mode=TwoWay}"
                                              ToolTip="Level, toward the cut, so a half on a leaning cut slides off sideways. Not on a level cut, which they would run along." />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                                        Visibility="{Binding ConnectorsCountable, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="How many" Style="{StaticResource FieldLabel}" Width="76"
                                            ToolTip="At most this many. They go only where there is solid round them, as far apart as they will fit." />
                                 <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number"
@@ -2756,6 +2801,9 @@
                                 <RadioButton Content="Pegs on one half" GroupName="ConnectStyle" Margin="0,0,10,0"
                                              IsChecked="{Binding ConnectorsArePegs, Mode=TwoWay}"
                                              ToolTip="Pegs standing out of one half, sockets in the other. Nothing loose to lose, but pegs printed standing up are weak across their layers." />
+                                <RadioButton Content="Screw" GroupName="ConnectStyle" Margin="0,0,10,0"
+                                             IsChecked="{Binding ConnectorsAreScrew, Mode=TwoWay}"
+                                             ToolTip="One threaded stud on the lower half, in the thickest part of the cut, and a threaded hole in the other. Screw the halves together: screwed home they stand as they were cut. The pitch is the nearest metric size's." />
                                 <RadioButton Content="Brick studs" GroupName="ConnectStyle"
                                              IsChecked="{Binding ConnectorsAreBricks, Mode=TwoWay}"
                                              ToolTip="Brick studs on the lower half and a brick underside in the upper, on the 8 mm grid. The halves grip each other and take real bricks at the join. Line up the edges by eye." />
@@ -2793,7 +2841,8 @@
                                              IsChecked="{Binding ConnectorsHorizontal, Mode=TwoWay}"
                                              ToolTip="Level, toward the cut, so a half on a leaning cut slides off sideways. Not on a level cut, which they would run along." />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2"
+                                        Visibility="{Binding ConnectorsCountable, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="How many" Style="{StaticResource FieldLabel}" Width="76"
                                            ToolTip="At most this many. They go only where there is solid round them, as far apart as they will fit." />
                                 <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number"

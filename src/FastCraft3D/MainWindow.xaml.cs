@@ -3436,6 +3436,9 @@ public partial class MainWindow : Window
     /// Mirror is one button in Classic, as in 3D Builder; a click opens its menu of axes under it,
     /// as a right-click would.
     /// </summary>
+    /// <summary>A button whose menu drops below it on a plain click: More tools.</summary>
+    private void OnMenuButton(object sender, RoutedEventArgs e) => OnClassicMirror(sender, e);
+
     private void OnClassicMirror(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { ContextMenu: { } menu } button) return;

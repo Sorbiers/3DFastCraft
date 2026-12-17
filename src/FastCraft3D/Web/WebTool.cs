@@ -125,13 +125,14 @@ internal static class WebTools
         var fields = new List<WebField>
         {
             new("connectors", "Connectors", "note", "heading"),
-            new("style", "Kind", "choice", model.ConnectorsArePins ? "pins" : model.ConnectorsArePegs ? "pegs" : "bricks",
-                [new("pins", "Separate pins"), new("pegs", "Pegs on one half"), new("bricks", "Brick studs")])
+            new("style", "Kind", "choice", model.ConnectorsArePins ? "pins" : model.ConnectorsArePegs ? "pegs" : model.ConnectorsAreScrew ? "screw" : "bricks",
+                [new("pins", "Separate pins"), new("pegs", "Pegs on one half"), new("screw", "Screw"), new("bricks", "Brick studs")])
             {
                 Take = v =>
                 {
                     if (v == "pins") model.ConnectorsArePins = true;
                     else if (v == "pegs") model.ConnectorsArePegs = true;
+                    else if (v == "screw") model.ConnectorsAreScrew = true;
                     else model.ConnectorsAreBricks = true;
                 }
             }
@@ -155,7 +156,7 @@ internal static class WebTools
                 else model.ConnectorsPerpendicular = true;
             }
         });
-        fields.Add(Number("many", "How many", model.ConnectorCount, v => model.ConnectorCount = (int)v));
+        if (model.ConnectorsCountable) fields.Add(Number("many", "How many", model.ConnectorCount, v => model.ConnectorCount = (int)v));
         fields.Add(Length("across", model.ConnectorSizeLabel, model.ConnectorDiameter, v => model.ConnectorDiameter = v));
         fields.Add(Length("deep", "Depth", model.ConnectorDepth, v => model.ConnectorDepth = v));
         fields.Add(Length("clearance", "Clearance", model.ConnectorClearance, v => model.ConnectorClearance = v));

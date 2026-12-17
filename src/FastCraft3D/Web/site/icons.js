@@ -133,6 +133,7 @@ export const ICONS = {
   Each: 'M2,2 L10,2 L10,10 L2,10 Z M16,1.5 L22.5,4.5 L19.5,11 L13,8 Z M7,15.5 L15,13 L17.5,20.5 L9.5,23 Z',
   Blank: '',
   More: 'M5,11 L5,13 M12,11 L12,13 M19,11 L19,13',
+  MoreTools: 'M4,4 L10,4 L10,10 L4,10 Z M14,4 L20,4 L20,10 L14,10 Z M4,14 L10,14 L10,20 L4,20 Z M17,14 L17,20 M14,17 L20,17',
   FoldOpen: 'M6,9 L12,15 L18,9',
   FoldShut: 'M9,6 L15,12 L9,18',
   // Those of the rows are drawn on sixteen squares, not twenty-four.

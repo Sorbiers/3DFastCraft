@@ -28,7 +28,14 @@ public enum ConnectorStyle
     /// Brick studs on the lower half and a shallow brick underside in the upper, so the halves hold
     /// by grip as bricks do - and each takes real bricks along the cut.
     /// </summary>
-    Bricks
+    Bricks,
+
+    /// <summary>
+    /// One threaded stud on the lower half, at the point of the cut face furthest from any edge,
+    /// and the threaded hole for it in the other. The halves screw together and hold without glue;
+    /// screwed home they stand as they were cut, since the hole is made from the stud in place.
+    /// </summary>
+    Screw
 }
 
 /// <summary>The cross-section of a peg and its socket.</summary>
@@ -612,6 +619,7 @@ public static class Connectors
         var area = new List<Vector2>();
         var room = new List<Vector2>();
         float deepest = 0f;
+        var deepestAt = Vector2.Zero;
 
         for (int column = 0; column < columns; column++)
         {
@@ -622,7 +630,7 @@ public static class Connectors
                 if (clear < 0f) continue;
 
                 area.Add(p);
-                deepest = MathF.Max(deepest, clear);
+                if (clear > deepest) (deepest, deepestAt) = (clear, p);
                 if (clear >= needed) room.Add(p);
             }
         }
@@ -652,8 +660,12 @@ public static class Connectors
             {
                 var p = new Vector2(Vector3.Dot(w - origin, u), Vector3.Dot(w - origin, v));
                 if (Clear(p) >= needed && placed.All(q => Vector2.Distance(q, p) >= apart)) placed.Add(p);
+                if (options.Style == ConnectorStyle.Screw && placed.Count > 0) break;
             }
         }
+        // One screw, where the face is thickest: the middle of its box or its centroid can fall in a
+        // hole or near a thin edge on a shape that is not round.
+        else if (options.Style == ConnectorStyle.Screw) placed.Add(deepestAt);
         else foreach (var centre in Spread(area, room, middle, options.Count))
         {
             var start = Clear(centre) >= needed ? centre : room.MinBy(r => Vector2.DistanceSquared(r, centre));
@@ -850,7 +862,21 @@ public static class Connectors
         {
             token.ThrowIfCancellationRequested();
 
-            if (options.Style == ConnectorStyle.Pins)
+            if (options.Style == ConnectorStyle.Screw)
+            {
+                var (stud, holes) = Screw(at, pegsBelow ? axis : -axis, options);
+                if (pegsBelow)
+                {
+                    back = LocalCsg.Union(back, stud, token);
+                    foreach (var hole in holes) front = LocalCsg.Subtract(front, hole, token);
+                }
+                else
+                {
+                    front = LocalCsg.Union(front, stud, token);
+                    foreach (var hole in holes) back = LocalCsg.Subtract(back, hole, token);
+                }
+            }
+            else if (options.Style == ConnectorStyle.Pins)
             {
                 // One rod through both halves, a pin's depth into each and the clearance beyond.
                 var hole = Rod(at, axis, r + c, -(depth + c), depth + c);
@@ -1003,6 +1029,42 @@ public static class Connectors
         }
 
         return faces.OrderByDescending(f => f.Area).Select(f => f.Point).ToList();
+    }
+
+    /// <summary>
+    /// A threaded stud running along <paramref name="up"/> from the cut at <paramref name="at"/>,
+    /// and the solid of its hole in the other half.
+    ///
+    /// Both are the one helix, built the same length and put in the same place, so the hole's thread
+    /// is the stud's own and the halves come home in the orientation they were cut in. Made apart,
+    /// as a separate rod and a hole cut to its own length, the two helices start at different
+    /// heights and the halves would stop turned by whatever angle that difference came to.
+    ///
+    /// The stud starts a pitch and a little more inside its own half, so its lead-in - where the
+    /// thread fades to nothing - is buried, and the thread is full where it crosses the cut.
+    /// </summary>
+    private static (Mesh Stud, Mesh[] Holes) Screw(Vector3 at, Vector3 up, ConnectorOptions options)
+    {
+        float c = MathF.Max(0f, options.Clearance);
+        // The coarse pitch of the nearest metric size: a printed M10 with an M10's pitch can be
+        // swapped for a bought bolt and nut when one half is a hole right through.
+        float pitch = Threads.Metric.MinBy(m => MathF.Abs(m.Diameter - options.Diameter)).Pitch;
+        float sunk = pitch + Embed;
+        float length = sunk + options.Depth;
+
+        var thread = ThreadOptions.Default with
+        {
+            Kind = ThreadKind.Rod, Diameter = options.Diameter, Pitch = pitch, Length = length,
+            Clearance = MathF.Min(2f * c, ThreadOptions.MaximumClearance)
+        };
+        var place = MeshTransform.RotationBetween(Vector3.UnitZ, up)
+                    * Matrix4x4.CreateTranslation(at + up * (length / 2f - sunk));
+        var stud = MeshTransform.Transformed(Threads.Build(thread), place);
+        var hole = MeshTransform.Transformed(Threads.Build(thread with { Kind = ThreadKind.HoleCutter }), place);
+
+        // Room past the stud's tip, so it seats on the faces and not on the bottom of its hole.
+        var beyond = Rod(at, up, options.Radius + c, options.Depth - pitch, options.Depth + c + 0.5f);
+        return (stud, [hole, beyond]);
     }
 
     private static Mesh Closed(Mesh mesh, CancellationToken token) =>

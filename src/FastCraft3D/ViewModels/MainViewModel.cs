@@ -6972,6 +6972,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set { if (value) SetConnectorStyle(ConnectorStyle.Bricks); }
     }
 
+    /// <summary>One threaded stud in the thickest part of the face, and its threaded hole in the other half.</summary>
+    public bool ConnectorsAreScrew
+    {
+        get => connectors.Style == ConnectorStyle.Screw;
+        set { if (value) SetConnectorStyle(ConnectorStyle.Screw); }
+    }
+
+    /// <summary>A screw is always one: two would have to turn about two axes at once.</summary>
+    public bool ConnectorsCountable => !ConnectorsAreScrew;
+
     /// <summary>Pins and pegs have a size, depth, clearance and direction; brick studs have a grid and a fit.</summary>
     public bool ConnectorsAreRound => !ConnectorsAreBricks;
 
@@ -6988,7 +6998,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void SetConnectorStyle(ConnectorStyle style)
     {
         connectors = connectors with { Style = style };
+        // A pin's 5 mm is too fine for a printed thread to hold; M10 prints cleanly on filament,
+        // and it wants a few turns of engagement to be worth screwing.
+        if (style == ConnectorStyle.Screw)
+        {
+            if (connectors.Diameter < 6f) connectors = connectors with { Diameter = 10f };
+            if (connectors.Depth < 8f) connectors = connectors with { Depth = 10f };
+            Raise(nameof(ConnectorDiameter));
+            Raise(nameof(ConnectorDepth));
+        }
         Raise(nameof(ConnectorsArePins));
+        Raise(nameof(ConnectorsAreScrew));
+        Raise(nameof(ConnectorsCountable));
         Raise(nameof(ConnectorsArePegs));
         Raise(nameof(ConnectorsAreBricks));
         Raise(nameof(ConnectorsAreRound));

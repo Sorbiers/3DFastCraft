@@ -102,6 +102,22 @@ LOOKS.advanced.Align.push(...[['X', 'Left', 'Right'], ['Y', 'Front', 'Back'], ['
     tool(label, i, 'align', 1, { arg: `${axis}:${how}`, tip: `${label} along ${axis}: everything lines up with what was selected last. One object on its own lines up on the bed.` })),
   tool('Spread', 'Distribute', 'align', 3, { arg: `${axis}:Distribute`, tip: `Spread along ${axis}: three or more, the gaps between them made equal` })]));
 
+// The tools for one job each, in a menu of their own so the tabs read at a glance - as in the app.
+const SPECIAL = ['Fill up', 'Convex hull', 'Voronoi', null, 'Cladding', 'Studs', null, 'Make printable', 'Fuse', 'Mold', 'Kit sprue', 'Corner tabs'];
+const moreTools = () => SPECIAL.map(label => {
+  if (!label) return null;
+  const item = named.get(label), chosen = state ? state.picks.length : 0;
+  return entry(item.icon, item.label, () => run(item.run, item.arg),
+    free() && (item.needs ?? 0) <= chosen && !(item.only && chosen !== item.needs));
+});
+named.set('More tools', { label: 'More tools', icon: 'MoreTools', act: button => below(button, moreTools()),
+  tip: 'Tools for one job each: ' + SPECIAL.filter(Boolean).join(', ') });
+for (const tabs of [LOOKS.classic, LOOKS.advanced])
+  for (const name of Object.keys(tabs)) tabs[name] = tabs[name].filter(item => !item || !SPECIAL.includes(item.label))
+    .filter((item, i, all) => item || (i > 0 && all[i - 1] && i < all.length - 1));
+LOOKS.classic.Tools.push(named.get('More tools'));
+LOOKS.advanced.Tools.push(null, named.get('More tools'));
+
 let look = localStorage.getItem('look') in LOOKS ? localStorage.getItem('look') : 'classic';
 let TABS = LOOKS[look];
 
