@@ -3419,30 +3419,25 @@ public partial class MainWindow : Window
     /// <summary>The scene in this window shared with AI models over MCP, while it is.</summary>
     private Mcp.WindowMcp? aiLink;
 
-    /// <summary>Shares the scene with AI models if it is not yet, then says where; the dialog can stop it.</summary>
-    private async void OnAiLink(object sender, RoutedEventArgs e)
+    /// <summary>Says whether the scene is shared with AI models, and starts or stops it from there.</summary>
+    private void OnAiLink(object sender, RoutedEventArgs e)
     {
-        if (aiLink is null)
-        {
-            try
-            {
-                aiLink = await Mcp.WindowMcp.Start(viewModel);
-                Closed += StopAiLink;
-            }
-            catch (Exception ex)
-            {
-                Prompt.Show("AI models could not be let in: " + ex.GetBaseException().Message, "AI link",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
-            }
-            viewModel.Status = "AI link on - an AI model connected to it works in this scene";
-        }
-
-        var dialog = new AiLinkDialog(aiLink.Address) { Owner = this };
+        var dialog = new AiLinkDialog(aiLink?.Address, StartAiLink, EndAiLink) { Owner = this };
         dialog.ShowDialog();
-        if (!dialog.StopAsked || aiLink is null) return;
+    }
 
-        var stopping = aiLink;
+    private async Task<string> StartAiLink()
+    {
+        aiLink ??= await Mcp.WindowMcp.Start(viewModel);
+        Closed -= StopAiLink;
+        Closed += StopAiLink;
+        viewModel.Status = "AI link on - an AI model connected to it works in this scene";
+        return aiLink.Address;
+    }
+
+    private async Task EndAiLink()
+    {
+        if (aiLink is not { } stopping) return;
         aiLink = null;
         Closed -= StopAiLink;
         await stopping.DisposeAsync();

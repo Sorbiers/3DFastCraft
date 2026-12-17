@@ -73,6 +73,8 @@ public class McpTests
             var view = (await tools.View(azimuth: 180, elevation: -20, size: 300)).ToList();
             Assert.IsType<ImageContentBlock>(view[0]);
             Assert.Contains("1 part(s)", Assert.IsType<TextContentBlock>(view[1]).Text);
+            // And kept as a file, for a client that shows the model the picture but not the person.
+            Assert.Single(Directory.GetFiles(Path.Combine(folder, "pictures"), "* view *.png"));
 
             var saved = (await tools.SaveFile("box.stl"))!;
             Assert.True(File.Exists((string)saved["written"]!));
@@ -323,5 +325,58 @@ public class McpTests
             dispatcher.InvokeShutdown();
             Directory.Delete(folder, recursive: true);
         }
+    }
+    /// <summary>
+    /// A round tower textured as a model does it: the texture, then a click on its side. Planar, the
+    /// default, landed on one narrow facet and came to nothing, and the panel told it to type something.
+    /// </summary>
+    [Fact]
+    public async Task ATowerClickedOnItsSideIsTexturedRoundIt()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-tower-").FullName;
+        try
+        {
+            await using var tools = new McpTools(folder);
+            string id = (string)(await tools.Run("insert", "Cylinder"))!["selected"]![0]!;
+            await tools.SetObject(id, size: [42, 42, 110], position: [0, 0, 55]);
+            int before = (int)(await tools.GetScene())!["objects"]![0]!["triangles"]!;
+
+            await tools.Run("texture");
+            await tools.SetField("texture", "CoursedStone");
+            var clicked = (await tools.Click(id, face: "front"))!;
+            Assert.Equal("Cylindrical", (string?)clicked["fields"]!.AsArray().First(f => (string?)f!["id"] == "wrap")!["value"]);
+
+            await tools.Run("apply");
+            int after = (int)(await tools.GetScene())!["objects"]![0]!["triangles"]!;
+            Assert.True(after > before * 10, $"{before} triangles before, {after} after");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+    [Fact]
+    public async Task ManyShapesGoInWithOneCallSizedAndPlacedAndOneUndoTakesThemAllAway()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-shapes-").FullName;
+        try
+        {
+            await using var tools = new McpTools(folder);
+            var added = (await tools.AddShapes([
+                new McpTools.ShapeSpec("Cube", size: [10, 10, 10], position: [20, 0, 5], name: "Battlement"),
+                new McpTools.ShapeSpec("Cube", size: [10, 10, 10], position: [40, 0, 5], name: "Battlement"),
+                new McpTools.ShapeSpec("cone", size: [30, 30, 20], position: [0, 50, 60], colour: "#AA2233"),
+            ]))!;
+            Assert.Equal(3, added["selected"]!.AsArray().Count);
+
+            var objects = (await tools.GetScene())!["objects"]!.AsArray();
+            Assert.Equal(["Battlement", "Battlement 2", "Cone"], objects.Select(o => (string?)o!["name"]));
+            Assert.Equal([20.0, 0.0, 5.0], objects[0]!["position"]!.AsArray().Select(v => (double)v!));
+            Assert.Equal([30.0, 30.0, 20.0], objects[2]!["size"]!.AsArray().Select(v => (double)v!));
+            Assert.Equal([0.0, 50.0, 60.0], objects[2]!["position"]!.AsArray().Select(v => (double)v!));
+
+            await tools.Run("undo");
+            Assert.Empty((await tools.GetScene())!["objects"]!.AsArray());
+
+            await Assert.ThrowsAsync<McpException>(() => tools.AddShapes([new McpTools.ShapeSpec("Dodecahedron")]));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
     }
 }

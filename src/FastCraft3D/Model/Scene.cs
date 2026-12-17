@@ -132,11 +132,7 @@ public sealed class Scene
         if (alsoTaken is not null) taken.UnionWith(alsoTaken);
         if (!taken.Contains(baseName)) return baseName;
 
-        for (int i = 2; ; i++)
-        {
-            string candidate = $"{baseName} {i}";
-            if (!taken.Contains(candidate)) return candidate;
-        }
+        return Numbered(baseName, taken);
     }
 
     public IReadOnlyList<SceneObject> Selection =>
@@ -207,9 +203,37 @@ public sealed class Scene
 
         if (!taken.Contains(baseName)) return baseName;
 
-        for (int i = 2; ; i++)
+        return Numbered(baseName, taken);
+    }
+
+    /// <summary>
+    /// The first free name counting on from <paramref name="baseName"/>. A copy of "Cube 2" is
+    /// "Cube 3", not "Cube 2 2": a model duplicating a battlement forty times ended with
+    /// "Cube 2 2 2 2 2 2 ...". The number is only taken for a counter when the name it counts is in
+    /// use too - "Cube", or another "Cube 5" - so "Gear 20", a gear's own name, still gets "Gear 20 2".
+    /// </summary>
+    private static string Numbered(string baseName, HashSet<string> taken)
+    {
+        string stem = baseName;
+        int first = 2;
+        var counted = System.Text.RegularExpressions.Regex.Match(baseName, @"^(.*\S) (\d+)$");
+        if (counted.Success && int.TryParse(counted.Groups[2].Value, out int n))
         {
-            string candidate = $"{baseName} {i}";
+            string named = counted.Groups[1].Value;
+            bool counting = taken.Contains(named) || taken.Any(other =>
+                !other.Equals(baseName, StringComparison.OrdinalIgnoreCase)
+                && other.StartsWith(named + " ", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(other[(named.Length + 1)..], out _));
+            if (counting)
+            {
+                stem = named;
+                first = n + 1;
+            }
+        }
+
+        for (int i = first; ; i++)
+        {
+            string candidate = $"{stem} {i}";
             if (!taken.Contains(candidate)) return candidate;
         }
     }

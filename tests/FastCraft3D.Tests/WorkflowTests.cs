@@ -196,6 +196,24 @@ public class WorkflowTests : IDisposable
         Assert.Equal("Sphere", scene.UniqueName("Sphere"));
     }
 
+    [Fact]
+    public void ACopyOfANumberedCopyCountsOnRatherThanAddingAnotherNumber()
+    {
+        var scene = new Scene();
+        scene.Objects.Add(Cube("Cube"));
+        scene.Objects.Add(Cube("Cube 2"));
+        Assert.Equal("Cube 3", scene.UniqueName("Cube 2"));
+
+        // The plain one gone, a sibling still says the number is a count.
+        scene.Objects.RemoveAt(0);
+        scene.Objects.Add(Cube("Cube 3"));
+        Assert.Equal("Cube 4", scene.UniqueName("Cube 3"));
+
+        // A number that is part of the name, with nothing it counts from, stays part of it.
+        scene.Objects.Add(Cube("Gear 20"));
+        Assert.Equal("Gear 20 2", scene.UniqueName("Gear 20"));
+    }
+
     /// <summary>The full modelling round trip: cut a solid, export both halves, read them back.</summary>
     [Fact]
     public void CutHalvesExportAndReimportWithTheOriginalVolume()

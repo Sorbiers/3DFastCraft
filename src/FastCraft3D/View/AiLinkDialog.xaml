@@ -9,6 +9,13 @@
         <TextBlock TextWrapping="Wrap" Foreground="#FF33383F"
                    Text="An AI model connected here works in the scene open in this window: you see each step as it is taken, and can step in at any time. It cannot open other projects. Only programs on this computer can reach it." />
 
+        <Border Margin="0,12,0,0" Padding="10,8" CornerRadius="3" BorderThickness="1"
+                x:Name="StateBox" Background="#FFEFF1F4" BorderBrush="#FFDDE0E4">
+            <TextBlock x:Name="StateText" FontWeight="SemiBold" Foreground="#FF23272C" TextWrapping="Wrap" />
+        </Border>
+
+        <StackPanel x:Name="Details">
+
         <TextBlock Text="Address" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
         <TextBlock Text="For a client that takes a server's address: LM Studio, Cursor, Claude Code, VS Code." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
         <DockPanel>
@@ -35,12 +42,14 @@
                      GotKeyboardFocus="OnFocus" AutomationProperties.Name="Claude Code command" />
         </DockPanel>
 
+        </StackPanel>
+
         <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,16,0,0"
                    Text="Claude Desktop and the ChatGPT app start a program instead of taking an address, and work with no window: give them 3DFastCraft.exe --mcp, as the website shows. The address stays the same from one start to the next. It works while sharing is on and the app is open." />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Stop sharing" Click="OnStop" MinWidth="100" Padding="10,6" Margin="0,0,8,0"
-                    AutomationProperties.Name="Stop sharing this window with AI models" />
+            <Button x:Name="SharingButton" Click="OnSharing" MinWidth="110" Padding="10,6" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="SharingButton" />
             <Button Content="Close" IsDefault="True" IsCancel="True" MinWidth="80" Padding="10,6" />
         </StackPanel>
     </StackPanel>

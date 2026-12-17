@@ -3350,7 +3350,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
 
             var shapes = EmbossShapes();
-            if (shapes.Count == 0) return "Nothing to letter - type something.";
+            // A texture that came to nothing was told to type something, as lettering is: an AI
+            // model laying stone on a tower's flat Planar facet went round that for minutes.
+            if (shapes.Count == 0)
+                return UsesTexture
+                    ? "The pattern does not fit on this face. On a round part set Wrap to Cylindrical; on a narrow face use a finer pitch."
+                    : "Nothing to letter - type something.";
 
             string what = embossRaised
                 ? $"raised {embossDepth:0.##} mm"
@@ -4027,6 +4032,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             embossTextureArea = null;
         }
 
+        // A texture laid Planar on the side of something round lands on one narrow facet and comes
+        // to nothing. Wrapped round is what was meant; said, not done quietly - see EmbossTexture.
+        string? wrapped = null;
+        if (UsesTexture && embossProjection == TextProjection.Planar
+            && RoundSurface.Find(world, worldPoint, worldNormal) is { IsHole: false, IsRound: true })
+        {
+            EmbossProjection = TextProjection.Cylindrical;
+            wrapped = "That face is round - the texture is wrapped round it (Wrap: Cylindrical). ";
+        }
+
         embossMesh = world;
         embossProfile = null;
         embossBarrel = null;
@@ -4046,7 +4061,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(EmbossAngle));
         Raise(nameof(DrawingShapes));
         RefreshEmboss();
-        Status = embossProjection == TextProjection.Walls ? WallsStatus() : EmbossSummary;
+        Status = wrapped + (embossProjection == TextProjection.Walls ? WallsStatus() : EmbossSummary);
         return true;
     }
 

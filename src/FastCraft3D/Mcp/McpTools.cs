@@ -41,6 +41,8 @@ internal sealed class McpTools(string folder, WebSession? window = null) : IAsyn
           list_projects shows them. Scenes save themselves among the projects; save_project names one.
         - Look before and after: get_scene after every change, view to see a shape, picture for its sizes,
           check(id) after a boolean or a cut to see that the part is still closed (watertight).
+        - Many plain shapes - battlements, posts, steps - go in with one add_shapes call, each sized and placed,
+          rather than an insert and a set_object for every one.
         - Simple changes are one command: run("insert", "Cube"), run("duplicate"), run("delete"),
           run("mirror", "X"), run("boolean", "Union"), run("undo"). Commands work on the selection,
           so select([...ids]) first: it selects exactly those, the last being a subtraction's cutter.
@@ -283,6 +285,45 @@ internal sealed class McpTools(string folder, WebSession? window = null) : IAsyn
         return Summary(finished);
     });
 
+    /// <summary>One shape of add_shapes.</summary>
+    public sealed record ShapeSpec(
+        [property: Description("Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon or Tetrahedron.")] string shape,
+        [property: Description("[width, depth, height] in mm along its own axes.")] double[]? size = null,
+        [property: Description("Where the middle of its box goes, [x, y, z] in mm. Left out, it stands on the plate at the middle.")] double[]? position = null,
+        [property: Description("[x, y, z] in degrees.")] double[]? rotation = null,
+        [property: Description("\"#RRGGBB\"")] string? colour = null,
+        string? name = null);
+
+    [McpServerTool(Name = "add_shapes"), Description(
+        "Adds many shapes in one call and one step to undo - battlements, posts, a row of windows, steps - each " +
+        "sized, placed and turned. Far quicker than insert and set_object one at a time. They come back selected, " +
+        "their ids in the order given. Up to 500.")]
+    public Task<JsonNode?> AddShapes(ShapeSpec[] shapes) => Do(async () =>
+    {
+        await Ensure();
+        if (shapes.Length == 0) throw new McpException("Give at least one shape.");
+        if (shapes.Length > ViewModels.MainViewModel.MostShapes) throw new McpException($"Up to {ViewModels.MainViewModel.MostShapes} shapes at a time.");
+
+        var list = new JsonArray();
+        foreach (var s in shapes)
+        {
+            if (!Enum.TryParse<FastCraft3D.Geometry.PrimitiveKind>(s.shape, true, out _))
+                throw new McpException($"There is no shape \"{s.shape}\": Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon or Tetrahedron.");
+            foreach (var (what, v) in new[] { ("size", s.size), ("position", s.position), ("rotation", s.rotation) })
+                if (v is not null && (v.Length != 3 || v.Any(n => !double.IsFinite(n))))
+                    throw new McpException($"{what} takes three numbers.");
+
+            var one = new JsonObject { ["shape"] = s.shape };
+            if (s.size is not null) one["size"] = Numbers(s.size);
+            if (s.position is not null) one["position"] = Numbers(s.position);
+            if (s.rotation is not null) one["rotation"] = Numbers(s.rotation);
+            if (s.colour is not null) one["colour"] = s.colour;
+            if (s.name is not null) one["name"] = s.name;
+            list.Add(one);
+        }
+        return Summary(await Ask("shapes", new JsonObject { ["list"] = list }));
+    });
+
     [McpServerTool(Name = "get_tool", ReadOnly = true), Description(
         "The panel of the tool that is open: what it says it wants, and each setting with its id, label, kind, " +
         "value, unit and the choices it takes. Null when no tool is open.")]
@@ -381,7 +422,7 @@ internal sealed class McpTools(string folder, WebSession? window = null) : IAsyn
                 new WebBlueprint(Parts: false, Title: "", Paper: 0, Landscape: true, ThirdAngle: false, Hidden: false, Dimensions: true,
                     Every: false, Isometric: true, Fill: true, HideSmall: false, HideOverlaps: false, ScaleFormat: "", Page: 0, Dpi: 72))
                 ?? throw new McpException(selected_only ? "Nothing shown is selected." : "There is nothing on the plate to draw.");
-            return [ImageContentBlock.FromBytes(drawn.Png, "image/png"), new TextContentBlock { Text = drawn.Summary }];
+            return [ImageContentBlock.FromBytes(drawn.Png, "image/png"), new TextContentBlock { Text = drawn.Summary + " " + Kept(drawn.Png, "drawing") }];
         }
         catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
         finally { gate.Release(); }
@@ -414,11 +455,35 @@ internal sealed class McpTools(string folder, WebSession? window = null) : IAsyn
 
             int triangles = parts.Sum(p => p.Mesh.TriangleCount);
             string text = $"{parts.Count} part(s), {triangles:N0} triangles, seen from azimuth {azimuth:0.#} and elevation {elevation:0.#} degrees, {pixels} pixels square. "
-                          + "Faces that look away from the camera are not drawn, so a part turned inside out shows as missing.";
+                          + "Faces that look away from the camera are not drawn, so a part turned inside out shows as missing. "
+                          + Kept(png, "view");
             return [ImageContentBlock.FromBytes(png, "image/png"), new TextContentBlock { Text = text }];
         }
         catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
         finally { gate.Release(); }
+    }
+
+    /// <summary>
+    /// Writes a picture into the projects folder and says where. The image in the answer reaches
+    /// the model, but some clients do not show it to the person: Codex said "here is the picture"
+    /// to someone who saw nothing, then spent minutes writing base64 out through PowerShell to
+    /// give them a file. Now there is a file from the start.
+    /// </summary>
+    private string Kept(byte[] png, string kind)
+    {
+        try
+        {
+            string pictures = Path.Combine(folder, "pictures");
+            Directory.CreateDirectory(pictures);
+            string name = (string?)state?["project"] is { } project ? WebProjects.Clean(WebProjects.TitleOf(project)) ?? "scene" : "scene";
+            string file = Path.Combine(pictures, $"{name} {kind} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png");
+            File.WriteAllBytes(file, png);
+            return $"Saved as {file} - if the person cannot see the image, show them this file.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
     }
 
     [McpServerTool(Name = "save_file"), Description(

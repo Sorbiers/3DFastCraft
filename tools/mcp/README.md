@@ -93,6 +93,7 @@ the token is the one `--mcp-http` keeps. In LM Studio and Cursor the entry takes
 }
 ```
 
+Sharing is off until **Start sharing** is pressed in that dialog, each time the app starts.
 The model works in that scene as it is: `open_scene` is refused, since what is open is yours to
 choose. A dialog the app puts up - Repair offering Fuse, say - waits for you to answer it in the
 window. **Stop sharing** in the same dialog, or closing the app, ends it.

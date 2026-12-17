@@ -648,6 +648,7 @@ internal sealed class WebSession
             case "pick": Pick(client, m); break;
             case "select": Select(client, m); break;
             case "set": SetObject(client, m); break;
+            case "shapes": AddShapes(client, m); break;
             case "run":
                 // Posted, not done here: a command that opens a panel comes back only when the panel
                 // closes, and what closes it is the same client's next message.
@@ -851,6 +852,37 @@ internal sealed class WebSession
     /// turned, its size along its own axes - the Size boxes' - its name, color, plate and filament,
     /// and whether it is hidden or locked. Each change is a step to undo, as the app's boxes make it.
     /// </summary>
+    /// <summary>Many shapes at once for a script, sized, placed and turned, in one step to undo; they come back selected.</summary>
+    private void AddShapes(WebClient client, JsonElement m)
+    {
+        if (!MayStart(client)) return;
+        if (model.IsToolInHand)
+        {
+            client.Tell(new { t = "notice", text = "Put the tool down first." });
+            return;
+        }
+        if (!m.TryGetProperty("list", out var list) || list.ValueKind != JsonValueKind.Array) return;
+
+        var orders = new List<ShapeOrder>();
+        foreach (var s in list.EnumerateArray())
+        {
+            if (!Enum.TryParse(Text(s, "shape"), true, out PrimitiveKind kind))
+            {
+                client.Tell(new { t = "notice", text = $"There is no shape \"{Text(s, "shape")}\"." });
+                return;
+            }
+            Vector3? Of(string name, float most) =>
+                s.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array && v.GetArrayLength() == 3
+                && Vector(s, name) is var at && IsSane(at, most) ? at : null;
+            Vector3? colour = Text(s, "colour") is { } hex && Palette.TryFromHex(hex, out var c) ? c : null;
+            orders.Add(new ShapeOrder(kind, Of("size", 1e5f), Of("position", 1e5f), Of("rotation", 1e6f), colour, Text(s, "name")));
+        }
+
+        Adopt(client);
+        model.AddShapes(orders);
+        Learn(client);
+    }
+
     private void SetObject(WebClient client, JsonElement m)
     {
         if (!MayStart(client)) return;
