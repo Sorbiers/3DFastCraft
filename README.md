@@ -167,6 +167,9 @@ Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Kit 
 - **Hole** - plain, countersunk or counterbored, nut pocket, heat-set insert; one, a row or a bolt
   circle. With several parts selected it drills them all, lined up; *All the way through*
   goes through the whole stack.
+- **Edit hole** - a hole already in the part, an imported one too: click its wall, then drag it
+  along the face or type how far. Slots, keyholes, countersinks, counterbores and pockets are taken
+  whole; a plain round hole takes a new diameter. **Remove hole** closes it up.
 - **Keyhole** - slots to hang a part on a wall, with printed studs and a drilling template.
 - **Emboss** - lettering, an SVG or a picture (PNG, JPEG) raised or cut into a face, flat or
   wrapped, or a texture over it. On the face: the circle moves it freely, the **arrows** across or
@@ -217,9 +220,10 @@ Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Kit 
 - **History** (Advanced) - every step, undo and redo kept in the `.3dfp` as you work: the plate
   after any step, and a way back to it. With one object selected, only the steps that changed it,
   and that object alone restored. Unsaved work is kept there too and offered back after a crash.
-- **Export** STL (binary or ASCII) or OBJ - everything or just the selection; reports
-  triangles, volume and whether it is watertight before writing. For 3MF, save the project.
-  **One file per plate** writes each plate in use to a file of its own, in 3MF too - Bambu Studio
+- **Export** STL (binary or ASCII), OBJ or 3MF - everything or just the selection; reports
+  triangles, volume and whether it is watertight before writing. An export never replaces the
+  project that is open.
+  **One file per plate** writes each plate in use to a file of its own - Bambu Studio
   reads plates only from its own projects, so they reach it a file at a time.
 - **Blueprint** (Ctrl+P) - front, top, side and isometric views with dimensions and a title
   block; print, PDF or PNG, plus a parts list.
@@ -397,6 +401,8 @@ reflection, and trimming breaks the app at runtime.
   save a version.
 - A model working through MCP has one scene at a time, shared by every client connected to the
   same app; with `--mcp-http`, anyone who has the address with its token can use it.
+- Edit hole takes what opens on flat faces and goes straight in: not a hole in a curved face, nor one
+  that comes out of two sides at a corner. Only a plain round hole changes its diameter.
 - Fuse and Make printable cost detail finer than their setting, and a sharp edge rounds off a little.
 - A LiDAR file is read whole; a survey of a few hundred megabytes takes a while and the memory to match.
 - SharpDX 4.2 is unmaintained upstream - the renderer-agnostic core is the insurance.
