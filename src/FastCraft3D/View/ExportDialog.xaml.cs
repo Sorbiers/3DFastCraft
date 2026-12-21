@@ -54,17 +54,14 @@ public partial class ExportDialog : Window
     }
 
     /// <summary>
-    /// 3MF only with a file per plate, and chosen with it: it is the one that keeps the parts and
-    /// their filaments, which is what a slicer taking the plates one at a time wants.
+    /// 3MF is chosen with a file per plate: it is the one that keeps the parts and their filaments,
+    /// which is what a slicer taking the plates one at a time wants.
     /// </summary>
     private void OnByPlateChanged(object sender, RoutedEventArgs e)
     {
         if (!loaded) return;
 
-        bool byPlate = ByPlate.IsChecked == true;
-        Format3mf.IsEnabled = byPlate;
-        if (byPlate) Format3mf.IsChecked = true;
-        else if (Format3mf.IsChecked == true) FormatBinary.IsChecked = true;
+        if (ByPlate.IsChecked == true) Format3mf.IsChecked = true;
 
         UpdateSummary();
     }

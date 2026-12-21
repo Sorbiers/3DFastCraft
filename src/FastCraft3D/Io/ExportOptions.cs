@@ -6,10 +6,9 @@ public enum ExportFormat
     AsciiStl,
     Obj,
 
-    // 3MF only a plate per file. The project is a 3MF of everything, so Save gives a slicer that
-    // with its parts, names, colors and filaments, and a second way to write the same file only
-    // asked which one to use. What Save cannot do is a plate apiece: Bambu Studio keeps plates
-    // but reads them only from its own projects, and takes any other 3MF onto its first plate.
+    // Offered for any scope. It was only for a file per plate at first, because the project is a
+    // 3MF of everything already - but an export leaves the open project alone, and a copy written
+    // beside it is a thing people want.
     ThreeMf
 }
 

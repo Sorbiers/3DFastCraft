@@ -11732,7 +11732,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             Filter = chosen.Filter,
             DefaultExt = chosen.Extension,
-            FileName = SuggestedName() + chosen.Extension,
+            // The project is a 3MF too, and under its own name the export would land on top of it.
+            FileName = SuggestedName()
+                + (chosen.Format != ExportFormat.ThreeMf || chosen.ByPlate ? "" : chosen.SelectedOnly ? " - selection" : " - copy")
+                + chosen.Extension,
             InitialDirectory = ProjectFolder(),
             // The plates' files are named from this one and it is not itself written, so whether
             // it is there already says nothing; the plates' own are asked about once chosen.
@@ -11744,6 +11747,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 : $"Export all {subjects.Count} object(s)"
         };
         if (dialog.ShowDialog() != true) return;
+
+        // An export holds no kept versions and perhaps only some of the parts, so it never replaces
+        // the project it came from, whatever was answered to Windows asking about the file.
+        if (!chosen.ByPlate && projectPath is not null &&
+            string.Equals(Path.GetFullPath(dialog.FileName), Path.GetFullPath(projectPath), StringComparison.OrdinalIgnoreCase))
+        {
+            Prompt.Show("That is the project you have open. Give the export another name, or use Save to update the project.",
+                "Could not export", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
 
         try
         {

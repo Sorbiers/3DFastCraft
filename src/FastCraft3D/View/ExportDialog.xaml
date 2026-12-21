@@ -32,10 +32,8 @@
                      Content="ASCII STL - readable text, roughly five times larger" Checked="OnOptionChanged" />
         <RadioButton x:Name="FormatObj" GroupName="Format"
                      Content="Wavefront OBJ - keeps objects named and separate" Checked="OnOptionChanged" />
-        <RadioButton x:Name="Format3mf" GroupName="Format" IsEnabled="False"
+        <RadioButton x:Name="Format3mf" GroupName="Format"
                      Content="3MF - keeps parts, names, colors and filaments" Checked="OnOptionChanged" />
-        <TextBlock TextWrapping="Wrap" Margin="2,6,2,0" Foreground="#FF7A8088"
-                   Text="3MF is here for one file per plate. For everything in one 3MF, save the project: it is one, and any slicer opens it with its parts, names, colors and filaments." />
 
         <CheckBox x:Name="DropToPlate" Margin="2,16,2,2" Foreground="#FF33383F"
                   Content="Drop to the build plate"

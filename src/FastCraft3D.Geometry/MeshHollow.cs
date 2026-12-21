@@ -163,9 +163,9 @@ public static class MeshHollow
     /// The original with the grid's cavity taken out of it; null when the boolean fails or tears.
     ///
     /// The cavity is everything deeper than a wall, so it never touches the outside and the
-    /// subtraction leaves every outer face as it was. With a side open, the cavity is carried
-    /// straight out through that side to past the model, the way a drill would go, so the walls
-    /// round the opening keep their full height and their exact outer faces.
+    /// subtraction leaves every outer face as it was. With a side open, the skin over the cavity on
+    /// that side goes too, so the walls round the opening keep their full height and their exact
+    /// outer faces.
     /// </summary>
     private static HollowResult? KeptOutside(
         Mesh mesh, VoxelRebuild.Grid grid, float[] depth, float wallInVoxels, float wallMm,
@@ -183,7 +183,7 @@ public static class MeshHollow
         // Too thin for the wall: handed back untouched, the same as the grid method does.
         if (deep == 0) return new HollowResult(mesh, wallMm, 0);
 
-        if (outward != Vector3.Zero) Drill(cavity, grid, outward);
+        if (outward != Vector3.Zero) Open(cavity, mesh, grid, wallInVoxels, outward);
         token.ThrowIfCancellationRequested();
 
         var cut = MeshSmoothing.Smooth(
@@ -196,31 +196,133 @@ public static class MeshHollow
     }
 
     /// <summary>
-    /// Carries the cavity out through the open side: along every line of the grid in that
-    /// direction, everything past the first cavity point becomes cavity too. Stops one point short
-    /// of the grid's edge, because a surface is only found between two points of the grid and the
-    /// cavity has to end in one; the grid's margin still takes it past the model.
+    /// Carries the cavity out through the skin on the open side.
+    ///
+    /// It used to be drilled straight out from every point of the cavity, which is right only while
+    /// the walls stand square to the opening. In a twisted cup, a cone or a ball the wall leans in
+    /// over the cavity, and the drill took the wall: what was left was claws, and still watertight,
+    /// so nothing noticed. So a line of the grid is opened only where what lies past the cavity is
+    /// skin, about a wall thick; a leaning wall is far thicker than that measured along the line.
+    ///
+    /// Stops short of the grid's edge, because a surface is only found between two points of the grid
+    /// and the cavity has to end in one: one point short at the far end, two at the near one, whose
+    /// first step the extraction does not look at. Stopping one short there left the cutter open, so
+    /// Bottom, Front and Left never kept the outside. The grid's margin still takes it past the model.
     /// </summary>
-    private static void Drill(bool[] cavity, VoxelRebuild.Grid grid, Vector3 outward)
+    private static void Open(bool[] cavity, Mesh mesh, VoxelRebuild.Grid grid, float wallInVoxels, Vector3 outward)
     {
         int axis = outward.X != 0 ? 0 : outward.Y != 0 ? 1 : 2;
-        int step = (axis == 0 ? outward.X : axis == 1 ? outward.Y : outward.Z) > 0 ? 1 : -1;
+        bool up = outward.X + outward.Y + outward.Z > 0;
         int[] n = [grid.Nx, grid.Ny, grid.Nz];
-        int across = (axis + 1) % 3, other = (axis + 2) % 3;
-        int start = step > 0 ? 0 : n[axis] - 1, last = step > 0 ? n[axis] - 1 : 0;
-        var p = new int[3];
+        int[] stride = [1, grid.Nx, grid.Nx * grid.Ny];
+        int u = (axis + 1) % 3, v = (axis + 2) % 3, length = n[axis];
 
-        for (p[across] = 0; p[across] < n[across]; p[across]++)
-        for (p[other] = 0; p[other] < n[other]; p[other]++)
+        // Level 0 is the side opposite the opening, whichever way the opening faces.
+        int Index(int a, int b, int level) =>
+            a * stride[u] + b * stride[v] + (up ? level : length - 1 - level) * stride[axis];
+
+        int end = up ? length - 1 : length - 2;
+        var flat = FlatLevels(mesh, grid, outward, axis, length, up);
+        var toSide = new float[]?[length];
+
+        // Past this a line is running along a wall rather than through the skin: it lets a side
+        // tilted by some forty degrees open, plus the grid's own rounding.
+        float skin = wallInVoxels * 1.3f + 1.5f;
+
+        var lines = new List<(int A, int B, int Last, int Top)>();
+        int reach = 0;
+        for (int b = 0; b < n[v]; b++)
+        for (int a = 0; a < n[u]; a++)
         {
-            bool open = false;
-            for (p[axis] = start; p[axis] != last; p[axis] += step)
+            int last = -1, top = -1;
+            for (int level = 0; level < length; level++)
             {
-                int i = (p[2] * grid.Ny + p[1]) * grid.Nx + p[0];
-                if (cavity[i]) open = true;
-                else if (open) cavity[i] = true;
+                int i = Index(a, b, level);
+                if (cavity[i]) last = level;
+                if (grid.Inside[i]) top = level;
             }
+
+            if (last < 0) continue;
+            lines.Add((a, b, last, top));
+            reach = Math.Max(reach, last);
         }
+
+        var open = lines.Where(l => l.Top - l.Last <= skin).ToList();
+
+        // A point has no skin to speak of, only walls meeting. The very end of the cavity is
+        // opened, which cuts the tip off and leaves the walls below it.
+        if (open.Count == 0) open = lines.Where(l => l.Last >= reach - wallInVoxels).ToList();
+
+        foreach (var (a, b, last, top) in open)
+        {
+            // Under a flat side the wall is measured level by level, so one that leans keeps its
+            // thickness right up to the rim instead of being shaved by a straight cut.
+            bool level = flat[top];
+            bool through = true;
+            for (int l = last + 1; l <= top; l++)
+            {
+                through = !level || (toSide[l] ??= DistanceToSide(l))[b * n[u] + a] > wallInVoxels;
+                if (through) cavity[Index(a, b, l)] = true;
+            }
+
+            if (!through) continue;
+            for (int l = top + 1; l < end; l++) cavity[Index(a, b, l)] = true;
+        }
+
+        // How far each point of one level is from the outside, within that level: the same chamfer
+        // as DepthInside, in the plane.
+        float[] DistanceToSide(int level)
+        {
+            int w = n[u], h = n[v];
+            var d = new float[w * h];
+            for (int b = 0; b < h; b++)
+            for (int a = 0; a < w; a++)
+                d[b * w + a] = grid.Inside[Index(a, b, level)] ? float.MaxValue / 4 : 0;
+
+            void Take(int a, int b, int da, int db, float cost)
+            {
+                int x = a + da, y = b + db;
+                if (x >= 0 && y >= 0 && x < w && y < h) d[b * w + a] = Math.Min(d[b * w + a], d[y * w + x] + cost);
+            }
+
+            for (int b = 0; b < h; b++)
+            for (int a = 0; a < w; a++)
+            {
+                Take(a, b, -1, 0, 3); Take(a, b, 0, -1, 3); Take(a, b, -1, -1, 4); Take(a, b, 1, -1, 4);
+            }
+
+            for (int b = h - 1; b >= 0; b--)
+            for (int a = w - 1; a >= 0; a--)
+            {
+                Take(a, b, 1, 0, 3); Take(a, b, 0, 1, 3); Take(a, b, 1, 1, 4); Take(a, b, -1, 1, 4);
+            }
+
+            for (int i = 0; i < d.Length; i++) d[i] /= 3f;
+            return d;
+        }
+    }
+
+    /// <summary>
+    /// The grid levels at which the model has a flat face looking out of the open side. Read from
+    /// the mesh, because on the grid a gentle slope is a staircase of flats and looks the same.
+    /// </summary>
+    private static bool[] FlatLevels(Mesh mesh, VoxelRebuild.Grid grid, Vector3 outward, int axis, int length, bool up)
+    {
+        var flat = new bool[length];
+        for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+        {
+            var a = mesh.Positions[mesh.Indices[i]];
+            var cross = Vector3.Cross(mesh.Positions[mesh.Indices[i + 1]] - a, mesh.Positions[mesh.Indices[i + 2]] - a);
+            float size = cross.Length();
+            if (size < 1e-6f || Vector3.Dot(cross, outward) < size * 0.9999f) continue;
+
+            float along = (axis == 0 ? a.X - grid.Origin.X : axis == 1 ? a.Y - grid.Origin.Y : a.Z - grid.Origin.Z) / grid.Voxel;
+            if (!up) along = length - 1 - along;
+            for (int level = (int)MathF.Floor(along) - 1; level <= (int)MathF.Ceiling(along); level++)
+                if (level >= 0 && level < length) flat[level] = true;
+        }
+
+        return flat;
     }
 
     /// <summary>
