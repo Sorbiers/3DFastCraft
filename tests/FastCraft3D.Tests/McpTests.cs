@@ -352,6 +352,42 @@ public class McpTests
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
+    /// <summary>
+    /// Edit hole went out in 4.15.0 told of in the instructions and refused as unknown: the commands a
+    /// model may give are a list of their own, and nothing had asked for this one that way.
+    /// </summary>
+    [Fact]
+    public async Task AHoleAlreadyInAPartIsMovedResizedAndRemovedThroughTheTools()
+    {
+        string folder = Directory.CreateTempSubdirectory("fc3d-mcp-hole-").FullName;
+        try
+        {
+            await using var tools = new McpTools(folder);
+            string plate = (string)(await tools.Run("insert", "Cube"))!["selected"]![0]!;
+            await tools.SetObject(plate, size: [60, 30, 6], position: [0, 0, 3]);
+            string drill = (string)(await tools.Run("insert", "Cylinder"))!["selected"]![0]!;
+            await tools.SetObject(drill, size: [8, 8, 20], position: [-15, 0, 3]);
+            await tools.Select([plate, drill]);
+            await tools.Run("subtract");
+            string id = (string)(await tools.Run("apply"))!["selected"]![0]!;
+
+            await tools.Run("edithole");
+            await tools.Click(id, point: [-11, 0, 3], normal: [-1, 0, 0]);
+            await tools.SetField("shift", "30");
+            await tools.SetField("diameter", "5");
+            id = (string)(await tools.Run("apply"))!["selected"]![0]!;
+
+            // Only there to be clicked if it was moved there, and made that wide.
+            await tools.Run("edithole");
+            var taken = (await tools.Click(id, point: [17.5, 0, 3], normal: [-1, 0, 0]))!;
+            Assert.StartsWith("5 mm hole, all the way through", (string?)taken["summary"]);
+
+            await tools.SetField("remove", "");
+            Assert.Equal(12, (int)(await tools.Check(id = (string)(await tools.GetScene())!["objects"]![0]!["id"]!))!["triangles"]!, 20.0);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [Fact]
     public async Task ManyShapesGoInWithOneCallSizedAndPlacedAndOneUndoTakesThemAllAway()
     {

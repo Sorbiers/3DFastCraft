@@ -247,7 +247,7 @@ public partial class MainViewModel
         try
         {
             var result = remove
-                ? new HoleEditResult(hole.Removed())
+                ? new HoleEditResult(await Task.Run(hole.Removed))
                 : await Task.Run(() => hole.Changed(by, diameter, token));
 
             // The panel stays open on a refusal, with the hole where it was put, to be put elsewhere.

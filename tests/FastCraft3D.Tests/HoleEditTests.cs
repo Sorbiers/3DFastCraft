@@ -44,6 +44,9 @@ public class HoleEditTests
         Assert.Equal(Bar(Drill(4, 30, 0)).ComputeSignedVolume(), closed.ComputeSignedVolume(), 0.5);
         Assert.True(Solid(closed, -30, 0, 3));
         Assert.False(Solid(closed, 30, 0, 3)); // the other hole is let alone
+
+        // And no web of slivers where it was: a bar never drilled is twelve triangles.
+        Assert.True(Take(Bar(Drill(4, 0, 0)), 4, 0, 0).Removed().TriangleCount <= 20);
     }
 
     [Theory]

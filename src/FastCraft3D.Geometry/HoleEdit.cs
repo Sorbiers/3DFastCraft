@@ -232,8 +232,24 @@ public sealed class HoleEdit
         return triangles.Count == (n - 2) * 3 && points.SequenceEqual(flat) ? (rim, triangles) : null;
     }
 
-    /// <summary>The part with the hole gone.</summary>
-    public Mesh Removed() => filled;
+    /// <summary>
+    /// The part with the hole gone, and the faces it opened from laid again: closed only, each kept a
+    /// web of slivers round where the rim had been, some eight hundred triangles for a plain box.
+    /// </summary>
+    public Mesh Removed()
+    {
+        var mesh = filled;
+        foreach (var lid in mouths.Concat(exits))
+        {
+            Vector3 a = lid.Points[lid.Triangles[0]], b = lid.Points[lid.Triangles[1]], c = lid.Points[lid.Triangles[2]];
+            if (FacePatch.Find(mesh, (a + b + c) / 3f, Vector3.Normalize(Vector3.Cross(b - a, c - a))) is not { } patch) continue;
+
+            var laid = FaceRebuild.Rebuild(mesh, patch.Triangles);
+            if (laid.Refusal is null && laid.Changed && laid.Mesh.CheckHealth().IsWatertight) mesh = laid.Mesh;
+        }
+
+        return mesh;
+    }
 
     /// <summary>
     /// The part with the hole moved along its face, and its diameter changed where it has one.
