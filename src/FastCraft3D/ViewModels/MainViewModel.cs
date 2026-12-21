@@ -2165,7 +2165,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// strip that goes with them, stand down while one of them is running rather than sitting
     /// underneath and leaving it to the pointer to decide which was meant.
     /// </summary>
-    public bool IsToolRunning => isSplitMode || isEngraveMode || isEmbossMode || isWallMountMode || isLayMode || isExtrudeMode || isConnectMode || isSketchMode || isPivotMode
+    public bool IsToolRunning => isSplitMode || isEngraveMode || isEmbossMode || isWallMountMode || isEditHoleMode || isLayMode || isExtrudeMode || isConnectMode || isSketchMode || isPivotMode
                                  || isAlignFaceMode || isCentreFaceMode || isSurfaceInfoMode || PanelHoldsScene;
 
     /// <summary>
@@ -7297,6 +7297,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             : isEmbossMode ? ApplyEmbossCommand
             : isEngraveMode ? ApplyEngraveCommand
             : isWallMountMode ? ApplyWallMountCommand
+            : isEditHoleMode ? ApplyEditHoleCommand
             : isAlignFaceMode ? ApplyAlignFaceCommand
             : isCentreFaceMode ? ApplyCentreFaceCommand
             : isExtrudeMode ? ApplyExtrudeCommand
@@ -7361,6 +7362,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         else if (IsAlignFaceMode) IsAlignFaceMode = false;
         else if (IsCentreFaceMode) IsCentreFaceMode = false;
         else if (IsWallMountMode) IsWallMountMode = false;
+        else if (IsEditHoleMode) IsEditHoleMode = false;
         else if (IsSurfaceInfoMode) { IsSurfaceInfoMode = false; said = "Closed Surface"; }
         else if (IsSubtractMode) IsSubtractMode = false;
         else return false;

@@ -218,6 +218,13 @@ public sealed partial class RoundSurface
         return new RoundSurface(FacePatch.Curved(mesh, region, area), line, centre, radius, high - low, facing < 0);
     }
 
+    /// <summary>Which corner each point is, joined up by place, the triangles along each edge between them, and which way each looks.</summary>
+    internal static (int[] Corner, IReadOnlyDictionary<(int, int), List<int>> Edges, Vector3[] Normals) Joined(Mesh mesh)
+    {
+        var topology = Known.GetValue(mesh, Build);
+        return (topology.Corner, topology.Edges, topology.Normals);
+    }
+
     private static Topology Build(Mesh mesh)
     {
         // Corners matched by where they are, not by index: an imported mesh repeats a corner for

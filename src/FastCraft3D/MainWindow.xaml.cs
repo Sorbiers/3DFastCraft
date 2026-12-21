@@ -229,6 +229,7 @@ public partial class MainWindow : Window
         viewModel.EngraveFaceChanged += ShowFacePreview;
         viewModel.GeneratorFaceChanged += () => renderer?.ShowFace(viewModel.GeneratorFace, tint: AlignFacePickedColour);
         viewModel.WallMountChanged += () => renderer?.ShowFace(viewModel.WallMountFace, null, viewModel.WallMountPreview());
+        viewModel.EditHoleChanged += ShowEditHole;
         viewModel.RestingFacesChanged += () => renderer?.ShowRestingFaces(viewModel.RestingFaceList, viewModel.RestingHover);
         viewModel.AlignFaceDefaulted += OnAlignFaceDefaulted;
         viewModel.AlignFaceChanged += () =>
@@ -300,6 +301,7 @@ public partial class MainWindow : Window
         {
             if (viewModel.IsEmbossMode) viewModel.EmbossPlacement = placement;
             else if (viewModel.IsWallMountMode) viewModel.WallMountPlacement = placement;
+            else if (viewModel.IsEditHoleMode) viewModel.EditHolePlacement = placement;
             else if (viewModel.IsEngraveMode) viewModel.EngravePlacement = placement;
         };
         placeGizmo.Resized += factor =>
@@ -1006,8 +1008,13 @@ public partial class MainWindow : Window
         // Keyholes too: letting go of a handle drew the engraving's preview, which there is none
         // of, and the keyholes went with it.
         else if (viewModel.IsWallMountMode) renderer.ShowFace(viewModel.WallMountFace, null, viewModel.WallMountPreview());
+        else if (viewModel.IsEditHoleMode) ShowEditHole();
         else renderer.ShowFace(viewModel.EngraveFace, viewModel.EngravePreview);
     }
+
+    /// <summary>The hole pointed at or picked, lit, and where its mouth is going.</summary>
+    private void ShowEditHole() => renderer?.ShowFace(
+        viewModel.EditHoleFace, null, viewModel.EditHolePreview(), viewModel.HasEditHole ? AlignFacePickedColour : null);
 
     /// <summary>
     /// The lettering laid on the object, so its placement can be seen before it is committed.
@@ -1038,6 +1045,7 @@ public partial class MainWindow : Window
         // would fight the pointer.
         if (placeGizmo.IsDragging) return;
 
+        placeGizmo.MeasuredFrom = viewModel.IsEditHoleMode ? "where it was" : "the middle";
         if (viewModel.IsEmbossMode)
         {
             bool slides = viewModel.TextureSlides;
@@ -1057,6 +1065,14 @@ public partial class MainWindow : Window
             placeGizmo.Show(
                 viewModel.HasWallMountFace, viewModel.WallMountSurface(),
                 viewModel.WallMountPlacement, viewModel.WallMountExtent, PlacementHandles.All);
+        }
+        else if (viewModel.IsEditHoleMode)
+        {
+            placeGizmo.Noun = "Hole";
+            placeGizmo.ScalesFreely = false;
+            placeGizmo.Show(
+                viewModel.HasEditHole, viewModel.EditHoleSurface(),
+                viewModel.EditHolePlacement, viewModel.EditHoleExtent, PlacementHandles.Move | PlacementHandles.Box);
         }
         else if (viewModel.IsEngraveMode)
         {
@@ -1142,7 +1158,7 @@ public partial class MainWindow : Window
         if (viewModel.IsSplitMode || viewModel.IsExtrudeMode) splitGizmo?.Reposition();
         SettleSplitPreview();
         SettleConnectorMarks();
-        if (viewModel.IsEmbossMode || viewModel.IsEngraveMode || viewModel.IsWallMountMode) placeGizmo?.Reposition();
+        if (viewModel.IsEmbossMode || viewModel.IsEngraveMode || viewModel.IsWallMountMode || viewModel.IsEditHoleMode) placeGizmo?.Reposition();
 
         // The tape is anchored to the model rather than to the screen, so it is reprojected with
         // the camera. Only while it is out: this runs on every frame.
@@ -1616,6 +1632,16 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Only the part it was started on: the rest of the plate stands aside, and a click that
+        // misses the hole should not go and pick something else up.
+        if (viewModel.IsEditHoleMode)
+        {
+            if (viewModel.Scene.Selection.Contains(target))
+                viewModel.PickEditHole(target, ToVector3(hit!.PointHit), NormalAt(hit));
+            e.Handled = true;
+            return;
+        }
+
         // A cutter's panel is open on a part: a click on one of its faces puts the cutter there.
         if (viewModel.GeneratorFacePick is { } pickFace && pickFace(target, ToVector3(hit!.PointHit), NormalAt(hit)))
         {
@@ -2043,6 +2069,15 @@ public partial class MainWindow : Window
                 viewModel.HoverSurfaceInfo(hovered, ToVector3(faceHit.PointHit), NormalAt(faceHit));
             else
                 viewModel.HoverSurfaceInfo(null, Vector3.Zero, Vector3.Zero);
+        }
+
+        if (viewModel.IsEditHoleMode && !viewModel.HasEditHole)
+        {
+            var faceHit = FirstHit(e.GetPosition(View), selectable: true);
+            if (faceHit is not null && renderer?.Resolve(faceHit.ModelHit) is { } hovered)
+                viewModel.HoverEditHole(hovered, ToVector3(faceHit.PointHit), NormalAt(faceHit));
+            else
+                viewModel.HoverEditHole(null, Vector3.Zero, Vector3.Zero);
         }
 
         if (viewModel.IsCentreFaceMode)
@@ -2691,6 +2726,7 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(MainViewModel.IsToolRunning)
             or nameof(MainViewModel.IsEmbossMode)
             or nameof(MainViewModel.IsWallMountMode)
+            or nameof(MainViewModel.IsEditHoleMode)
             or nameof(MainViewModel.IsEngraveMode)
             or nameof(MainViewModel.PanelHandles))
         {

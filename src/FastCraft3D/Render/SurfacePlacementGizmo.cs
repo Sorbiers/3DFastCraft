@@ -221,6 +221,9 @@ public sealed class SurfacePlacementGizmo
     /// <summary>What the readout calls the thing being placed.</summary>
     public string Noun { get; set; } = "Lettering";
 
+    /// <summary>What a move is measured from, for the status line: a hole starts from where it was.</summary>
+    public string MeasuredFrom { get; set; } = "the middle";
+
     /// <summary>Shows the handles for whatever is being placed, or hides them when nothing is.</summary>
     public void Show(
         bool on, IPlacementSurface? map, SurfacePlacement current, Vector2 halfSize,
@@ -542,7 +545,7 @@ public sealed class SurfacePlacementGizmo
         placement = dragStartPlacement with { OffsetMm = origin + by };
 
         Feedback?.Invoke(
-            $"{Noun} {placement.OffsetMm.X:0.#}, {placement.OffsetMm.Y:0.#} mm from the middle");
+            $"{Noun} {placement.OffsetMm.X:0.#}, {placement.OffsetMm.Y:0.#} mm from {MeasuredFrom}");
     }
 
     /// <summary>How far one step of layout carries on screen, from the anchor.</summary>

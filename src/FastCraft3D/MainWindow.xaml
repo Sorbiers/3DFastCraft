@@ -944,6 +944,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Hole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconHole}"
                             Command="{Binding InsertHoleCommand}" MinWidth="58"
                             ToolTip="A screw hole - plain, countersunk or counterbored, with an optional nut pocket - or a heat-set insert pocket, M2 to M8. Cut into the selected part, or made as a cutter." />
+                    <Button Style="{StaticResource ToolButton}" Content="Edit hole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconEditHole}"
+                            Command="{Binding BeginEditHoleCommand}" MinWidth="76"
+                            ToolTip="Move, resize or remove a hole that is already in the part: click its wall, then drag it along the face. Select one object." />
                     <Button Style="{StaticResource ToolButton}" Content="Keyhole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconWallMount}"
                             Command="{Binding BeginWallMountCommand}" MinWidth="76"
                             ToolTip="Keyhole slots to hang a part on a wall: click the back face, drag the keyholes into place, Apply. Optional printed wall studs and a drilling template." />
@@ -2464,6 +2467,42 @@
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Apply" Style="{StaticResource PanelButton}" Command="{Binding ApplyWallMountCommand}" />
                             <Button Content="Cancel" Style="{StaticResource PanelButton}" Command="{Binding CancelWallMountCommand}" />
+                        </StackPanel>
+                    </view:ColumnFlow>
+                </Border>
+
+                <!-- Edit hole panel: only the hint until a hole is picked -->
+                <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding IsEditHoleMode, Converter={StaticResource BoolToVisibility}}">
+                    <view:ColumnFlow>
+                        <TextBlock Text="Edit hole" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock Text="{Binding EditHoleSummary}" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+                        <StackPanel Visibility="{Binding HasEditHole, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4" ToolTip="How far to move the hole from where it is">
+                                <TextBlock Text="{Binding EditHoleAcrossLabel}" Style="{StaticResource FieldLabel}" Width="92" />
+                                <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="EditHoleAcross"
+                                         Text="{Binding EditHoleAcross, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4" ToolTip="How far to move the hole from where it is">
+                                <TextBlock Text="{Binding EditHoleUpLabel}" Style="{StaticResource FieldLabel}" Width="92" />
+                                <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="EditHoleUp"
+                                         Text="{Binding EditHoleUp, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4" ToolTip="Across the hole" Visibility="{Binding EditHoleIsRound, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Diameter" Style="{StaticResource FieldLabel}" Width="92" />
+                                <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="EditHoleDiameter"
+                                         Text="{Binding EditHoleDiameter, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Button Content="Apply" Style="{StaticResource PanelButton}" Command="{Binding ApplyEditHoleCommand}" />
+                            <Button Content="Remove hole" Style="{StaticResource PanelButton}" Command="{Binding RemoveEditHoleCommand}"
+                                    ToolTip="Close the hole up, as if it had never been drilled" />
+                            <Button Content="Cancel" Style="{StaticResource PanelButton}" Command="{Binding CancelEditHoleCommand}" />
                         </StackPanel>
                     </view:ColumnFlow>
                 </Border>

@@ -24,7 +24,7 @@ const LOOKS = { classic: {
     tool('Merge', 'Merge', 'boolean', 2, { arg: 'Union' }),
     tool('Fuse', 'Merge', 'fuse', 1, { tip: 'One closed solid by what is inside the parts: holes and faces through each other do not stop it' }), tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
     tool('Subtract', 'Subtract', 'subtract', 2), tool('Hollow', 'Hollow', 'hollow')],
-  Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 1), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
+  Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 1), tool('Edit hole', 'EditHole', 'edithole', 1, one), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
     tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Trim', 'Trim', 'trim', 1, one),
     tool('Fill up', 'FillUp', 'fillup', 1, one), tool('Repeat', 'Repeat', 'repeat'), tool('Convex hull', 'Hull', 'hull'), tool('Voronoi', 'Voronoi', 'voronoi'),
     tool('Mold', 'Mould', 'mould', 1, one), tool('Kit sprue', 'KitSprue', 'sprue'), tool('Corner tabs', 'CornerTabs', 'cornertabs'),
@@ -88,7 +88,7 @@ LOOKS.advanced = Object.fromEntries(Object.entries({
   Insert: 'Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron,|,Custom,Text,Sketch,|,Import,Library',
   Edit: 'Undo,Redo,|,Copy,Cut,Paste,Duplicate,In place,Repeat,Delete,|,Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Extrude down,Fill up,|,Color,Edit part',
   Align: 'Drop to plate,Drop down,Place on face,Best face down,|,Align to face,Center face to face,Line up,|,Fit,Distribute,|,Mirror X,Mirror Y,Mirror Z',
-  Tools: 'Subtract,Intersect,Merge,Fuse,|,Split,Split with connectors,Connect objects,|,Hole,Keyhole,Studs,|,Repair,Rebuild,Make printable,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
+  Tools: 'Subtract,Intersect,Merge,Fuse,|,Split,Split with connectors,Connect objects,|,Hole,Edit hole,Keyhole,Studs,|,Repair,Rebuild,Make printable,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
   File: 'New,Projects,Save,Save version,Versions,|,Download STL,Download 3MF,Download OBJ,Download selection,|,Blueprint,|,Shortcuts,User guide,About',
   View: 'Zoom to fit,Top,Front,Right,Isometric,|,Orthographic,Wireframe,X-ray,Outline,Plate,Axes,Distances,Overhangs,|,Shadows,Reflections,Filament,|,Scene,Scale'
 }).map(([name, items]) => [name, items.split(',').map(label => {

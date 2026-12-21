@@ -70,6 +70,7 @@ internal static class WebTools
             return new("connect", "Connect objects", "Connect", model.ConnectSummary, null, model.ApplyConnectCommand.CanExecute(null), true, Connectors(model));
         if (model.IsEngraveMode) return Studs(model);
         if (model.IsSurfaceInfoMode) return Surface(model);
+        if (model.IsEditHoleMode) return EditHole(model);
         return model.IsWallMountMode ? Keyholes(model) : null;
     }
 
@@ -408,6 +409,20 @@ internal static class WebTools
                 Check("y", "Y", model.CentreAxisY, v => model.CentreAxisY = v) with { Row = 1 },
                 Check("z", "Z", model.CentreAxisZ, v => model.CentreAxisZ = v) with { Row = 1 }
             ]);
+
+    private static WebTool EditHole(MainViewModel model)
+    {
+        var fields = new List<WebField>();
+        if (model.HasEditHole)
+        {
+            fields.Add(Length("shift", model.EditHoleAcrossLabel, model.EditHoleAcross, v => model.EditHoleAcross = v));
+            fields.Add(Length("up", model.EditHoleUpLabel, model.EditHoleUp, v => model.EditHoleUp = v));
+            if (model.EditHoleIsRound) fields.Add(Length("diameter", "Diameter", model.EditHoleDiameter, v => model.EditHoleDiameter = v));
+            fields.Add(new("remove", "Remove hole", "button", null) { Take = _ => model.RemoveEditHoleCommand.Execute(null) });
+        }
+
+        return new("edithole", "Edit hole", "Apply", model.EditHoleSummary, "face", model.ApplyEditHoleCommand.CanExecute(null), true, fields);
+    }
 
     private static WebTool Keyholes(MainViewModel model)
     {

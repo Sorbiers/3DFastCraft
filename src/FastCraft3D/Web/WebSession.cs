@@ -101,6 +101,7 @@ internal sealed class WebSession
         ["trim"] = m => m.TrimCommand,
         ["fillup"] = m => m.FillUpCommand,
         ["hole"] = m => m.InsertHoleCommand,
+        ["edithole"] = m => m.BeginEditHoleCommand,
         ["keyhole"] = m => m.BeginWallMountCommand,
         ["repair"] = m => m.RepairCommand,
         ["rebuild"] = m => m.RebuildCommand,
@@ -211,6 +212,7 @@ internal sealed class WebSession
         // Neither is a property of the model's: a keyhole moved, a face pointed at.
         model.WallMountChanged += () => { previewStale = true; Changed(); };
         model.SurfaceInfoChanged += () => { previewStale = true; Changed(); };
+        model.EditHoleChanged += () => { previewStale = true; Changed(); };
 
         // A dialog closed with nothing done changes nothing else, so without this the browsers
         // would go on waiting for it.
@@ -1210,6 +1212,7 @@ internal sealed class WebSession
         else if (model.GeneratorFacePick is { } pick) pick(o, point, normal);
         else if (model.IsEmbossMode && o.IsSelected) model.PickEmbossFace(o, point, normal);
         else if (model.IsWallMountMode && o.IsSelected) model.PickWallMountFace(o, point, normal);
+        else if (model.IsEditHoleMode && o.IsSelected) model.PickEditHole(o, point, normal);
         else if (model.IsSplitMode) model.PickSplitPlane(o, point, normal);
         else if (model.IsSurfaceInfoMode) model.PickSurfaceInfo(o, point, normal);
         else if (model.IsEngraveMode && o.IsSelected) model.PickEngraveFace(o, point, normal);
@@ -1841,7 +1844,7 @@ internal sealed class WebSession
 
     private void RefreshPreview()
     {
-        if (!(model.IsEmbossMode && model.HasEmbossFace || model.IsWallMountMode || model.IsSurfaceInfoMode))
+        if (!(model.IsEmbossMode && model.HasEmbossFace || model.IsWallMountMode || model.IsEditHoleMode || model.IsSurfaceInfoMode))
         {
             preview = null;
             previewStale = false;
@@ -1851,6 +1854,7 @@ internal sealed class WebSession
 
         preview = model.IsEmbossMode ? model.EmbossPreview()
             : model.IsWallMountMode ? model.WallMountPreview()
+            : model.IsEditHoleMode ? model.EditHolePreview()
             : Lit(model.SurfaceInfoFace);
         previewStale = false;
     }

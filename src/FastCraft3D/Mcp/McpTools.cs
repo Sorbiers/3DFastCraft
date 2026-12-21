@@ -59,6 +59,8 @@ internal sealed class McpTools(string folder, WebSession? window = null) : IAsyn
           left or right. Front faces -Y, the way Library windows and doors face. For any other face
           give a point on the surface and the way it looks: click(id, point=[x,y,z], normal=[x,y,z]).
           Read get_tool's summary for what it wants next.
+        - A hole already in a part is moved, resized or removed with run("edithole") and a click on its
+          wall: a point on the wall, and the normal looking in to the middle of the hole.
         - Surfaces: cladding lays brick or stone on flat upright walls with square corners only. For
           a round part - a tower, a barrel - run("texture"), set its Wrap to Cylindrical, and
           click the round part itself with point and normal; it wraps round that part even when it

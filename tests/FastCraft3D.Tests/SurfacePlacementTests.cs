@@ -715,6 +715,7 @@ public class ToolTakeoverTests
     [InlineData("BeginEmbossCommand", true)]
     [InlineData("BeginEngraveCommand", true)]
     [InlineData("BeginWallMountCommand", true)]
+    [InlineData("BeginEditHoleCommand", true)]
     [InlineData("BeginExtrudeCommand", true)]
     [InlineData("BeginLayCommand", true)]
     [InlineData("SetPivotCommand", true)]
