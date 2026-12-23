@@ -688,7 +688,8 @@
 
         <!-- Ribbon, in Beginner and Advanced; Classic has its own, below. Standing down while a
              tool has the object: see MainViewModel.IsToolInHand. Buttons bound to IsAdvancedMode
-             are the ones 3D Builder never had, left out in Beginner. -->
+             are the ones 3D Builder never had, left out in Beginner - but for the Library, which it
+             never had either and is the easiest way for a newcomer to make something useful. -->
         <TabControl x:Name="Ribbon" DockPanel.Dock="Top" Background="#FFFAFAFB" BorderThickness="0,0,0,1"
                     IsEnabled="{Binding NothingInHand}"
                     Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}"
@@ -740,8 +741,8 @@
                             ToolTip="Draw an outline on the plate - lines, arcs, curves, freehand, rectangles, circles - and extrude or revolve it into a solid. Esc or Done when finished." />
                     <Button Style="{StaticResource ToolButton}" Content="Import" Tag="{StaticResource IconImport}"
                             Command="{Binding ImportCommand}" ToolTip="Bring in an STL, an OBJ, or another 3DFastCraft project - its objects join what is already on the plate (Ctrl+I)" />
-                    <Separator Margin="8,0" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Style="{StaticResource ToolButton}" Content="Library" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconLibrary}"
+                    <Separator Margin="8,0" />
+                    <Button Style="{StaticResource ToolButton}" Content="Library" Tag="{StaticResource IconLibrary}"
                             Command="{Binding OpenLibraryCommand}" MinWidth="64" AutomationProperties.AutomationId="Library"
                             ToolTip="Beta. Parts made to your numbers: boxes, organizers, hinges, fasteners, gears and mechanisms, building parts, lithophanes and lamps, calibration prints. (Ctrl+L)" />
                 </WrapPanel>
@@ -4503,7 +4504,7 @@
               Focusable="False"
               ItemsSource="{Binding UiModes}" SelectedItem="{Binding UiMode, Mode=TwoWay}"
               AutomationProperties.AutomationId="UiMode"
-              ToolTip="Beginner: the tools 3D Builder had, on this app's tabs. Classic: 3D Builder's own tabs and buttons, as it had them. Advanced: every tool - sketches, holes, the Library, blueprints, pivots, the session recorder. Keys work at both levels; only buttons are hidden.">
+              ToolTip="Beginner: the tools 3D Builder had and the Library of ready-made parts, on this app's tabs. Classic: 3D Builder's own tabs and buttons, as it had them. Advanced: every tool - sketches, holes, the Library, blueprints, pivots, the session recorder. Keys work at both levels; only buttons are hidden.">
         <ComboBox.ItemTemplate>
             <DataTemplate>
                 <StackPanel Orientation="Horizontal" ToolTip="{Binding Hint}">

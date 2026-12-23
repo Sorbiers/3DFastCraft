@@ -58,7 +58,7 @@
                     <TextBlock Text="Beginner" Style="{StaticResource CardTitle}" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource CardText}"
-                           Text="The tools 3D Builder had, on this app's own tabs - Insert, Edit, Align, Tools, File and View. A short ribbon to start with." />
+                           Text="The tools 3D Builder had, on this app's own tabs, and the Library of ready-made parts - boxes, gears, hinges, lamps - made to your sizes. A short ribbon to start with." />
             </StackPanel>
         </RadioButton>
 

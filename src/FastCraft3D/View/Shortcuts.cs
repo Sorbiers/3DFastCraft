@@ -39,11 +39,12 @@ public enum KeyAction
 /// <param name="Parameter">Handed to that command.</param>
 /// <param name="Action">What the window does with it instead, when there is no command.</param>
 /// <param name="Text">How to write it when it is not a key, or not only one.</param>
-/// <param name="Advanced">For a tool only Advanced mode shows: left off the Classic list, though the key still works.</param>
+/// <param name="Advanced">For a tool only Advanced mode shows: left off the Beginner and Classic lists, though the key still works.</param>
+/// <param name="NotClassic">For a tool Beginner shows and Classic, which is 3D Builder's own ribbon, does not.</param>
 public sealed record Shortcut(
     string Group, string What, Key Key = Key.None, ModifierKeys Modifiers = ModifierKeys.None,
     string? Command = null, object? Parameter = null, KeyAction Action = KeyAction.None, string? Text = null,
-    bool Advanced = false)
+    bool Advanced = false, bool NotClassic = false)
 {
     /// <summary>The keys as they are written in the list: "Ctrl+Shift+S", "Del", "Page Up".</summary>
     public string Keys => Text ?? Shortcuts.Describe(Key, Modifiers);
@@ -74,7 +75,7 @@ public static class Shortcuts
         new("File", "Import", Key.I, Ctrl, "ImportCommand"),
         new("File", "Export", Key.E, Ctrl, "ExportCommand"),
         new("File", "Blueprint: three views with dimensions, to print", Key.P, Ctrl, "PrintDrawingCommand", Advanced: true),
-        new("File", "Library: boxes, gears, lamps and the rest, made to size", Key.L, Ctrl, "OpenLibraryCommand", Advanced: true),
+        new("File", "Library: boxes, gears, lamps and the rest, made to size", Key.L, Ctrl, "OpenLibraryCommand", NotClassic: true),
 
         new("Edit", "Undo", Key.Z, Ctrl, "UndoCommand"),
         new("Edit", "Redo", Key.Y, Ctrl, "RedoCommand"),
@@ -144,8 +145,12 @@ public static class Shortcuts
         All.GroupBy(s => s.Group).Select(g => new ShortcutGroup(g.Key, g.ToList())).ToList();
 
     /// <summary>The same without the entries for tools only Advanced mode shows.</summary>
-    public static IReadOnlyList<ShortcutGroup> ClassicGroups { get; } =
+    public static IReadOnlyList<ShortcutGroup> BeginnerGroups { get; } =
         All.Where(s => !s.Advanced).GroupBy(s => s.Group).Select(g => new ShortcutGroup(g.Key, g.ToList())).ToList();
+
+    /// <summary>And without those for tools 3D Builder's own ribbon has no button for.</summary>
+    public static IReadOnlyList<ShortcutGroup> ClassicGroups { get; } =
+        All.Where(s => !s.Advanced && !s.NotClassic).GroupBy(s => s.Group).Select(g => new ShortcutGroup(g.Key, g.ToList())).ToList();
 
     /// <summary>The entries a key press should run: those bound to a key, not the ones only described.</summary>
     public static IEnumerable<Shortcut> Keyed => All.Where(s => s.Key != Key.None && (s.Command is not null || s.Action != KeyAction.None));

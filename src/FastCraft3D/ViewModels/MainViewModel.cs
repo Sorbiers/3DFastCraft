@@ -5778,7 +5778,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<UiModeChoice> UiModes { get; } =
     [
-        new(UiLevel.Beginner, "Beginner mode", "#FF3FA34D", "The tools 3D Builder had, on this app's tabs"),
+        new(UiLevel.Beginner, "Beginner mode", "#FF3FA34D", "The tools 3D Builder had and the Library of ready-made parts, on this app's tabs"),
         new(UiLevel.Classic, "Classic mode", "#FF2F7FD6", "3D Builder's own tabs and buttons, laid out as it had them"),
         new(UiLevel.Advanced, "Advanced mode", "#FFD9482B", "Every tool - sketches, holes, threads, gears, pivots, the session recorder")
     ];
@@ -5789,9 +5789,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set { if (value is not null) UiLevel = value.Level; }
     }
 
-    /// <summary>What F1 lists: in Classic, not the keys of tools it does not show - though they still work.</summary>
+    /// <summary>What F1 lists: not the keys of tools the mode does not show - though they still work.</summary>
     public IReadOnlyList<ShortcutGroup> ShortcutGroups =>
-        IsAdvancedMode ? Shortcuts.Groups : Shortcuts.ClassicGroups;
+        IsAdvancedMode ? Shortcuts.Groups : IsClassicMode ? Shortcuts.ClassicGroups : Shortcuts.BeginnerGroups;
 
     /// <summary>
     /// Whether the selection's colour, position, size and rotation are open in the side panel.

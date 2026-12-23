@@ -10,7 +10,10 @@ namespace FastCraft3D.ViewModels;
 /// </summary>
 public enum UiLevel
 {
-    /// <summary>Only the tools 3D Builder had, on this app's own tabs. Was called Classic until 4.12.</summary>
+    /// <summary>
+    /// The tools 3D Builder had, on this app's own tabs, and the Library: choosing a part and typing
+    /// its sizes asks less of a newcomer than any tool here. Was called Classic until 4.12.
+    /// </summary>
     Beginner,
 
     /// <summary>

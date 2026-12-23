@@ -8,7 +8,7 @@ using Xunit;
 namespace FastCraft3D.Tests;
 
 /// <summary>
-/// The three levels of ribbon: Beginner with only the tools 3D Builder had, Classic laid out as 3D
+/// The three levels of ribbon: Beginner with the tools 3D Builder had and the Library, Classic laid out as 3D
 /// Builder's own ribbon was, and Advanced with every tool.
 /// </summary>
 public class UiModeTests
@@ -67,6 +67,23 @@ public class UiModeTests
 
         // Still bound: the key works in every mode.
         Assert.Contains(Shortcuts.Keyed, s => s.Command == "PrintDrawingCommand");
+    });
+
+    /// <summary>The Library is in Beginner as well, on the ribbon and in the list of keys; Classic stays 3D Builder's.</summary>
+    [Fact]
+    public void TheLibraryIsShownInEveryModeButClassic() => WithModel(model =>
+    {
+        foreach (var level in Enum.GetValues<UiLevel>())
+        {
+            model.UiLevel = level;
+            Assert.Equal(level != UiLevel.Classic,
+                model.ShortcutGroups.SelectMany(g => g.Items).Any(s => s.Command == "OpenLibraryCommand"));
+        }
+
+        using var markup = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("MainWindow.xaml")!;
+        var button = Assert.Single(System.Xml.Linq.XDocument.Load(markup).Descendants(),
+            e => (string?)e.Attribute("Command") == "{Binding OpenLibraryCommand}");
+        Assert.Null(button.Attribute("Visibility"));
     });
 
     /// <summary>Only Classic has a ribbon of its own; Beginner and Advanced share the app's.</summary>
