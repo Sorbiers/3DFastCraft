@@ -98,23 +98,39 @@ public partial class ExportDialog : Window
         // health welds points that coincide, so two sound parts touching - a stamp standing on a
         // block - read as thousands of edges shared by four faces, and the warning said the plate
         // was broken while Repair said, rightly, that nothing was.
-        var healths = subjects.Select(o => (o.Name, Health: o.Mesh.CheckHealth())).ToList();
+        var healths = subjects.Select(o => (o.Name, o.Health)).ToList();
         var broken = healths.Where(h => !h.Health.IsWatertight || h.Health.IsInsideOut).ToList();
 
         string parts = subjects.Count == 1 ? "1 object" : $"{subjects.Count} objects";
         SummaryText.Text =
-            $"{parts}, {healths.Sum(h => h.Health.TriangleCount):N0} triangles, {healths.Sum(h => h.Health.VolumeCm3):0.##} cm3\n" +
+            $"{parts}, {healths.Sum(h => h.Health.TriangleCount):N0} triangles, {subjects.Sum(o => o.VolumeCm3):0.##} cm3\n" +
             $"Bounding size {bounds}";
         if (options.ByPlate)
             SummaryText.Text += $"\nA file for each of plates {string.Join(", ", plates.SkipLast(1))} and {plates[^1]}";
 
-        WarningText.Visibility = broken.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        WarningText.Text = broken.Count switch
+        string? unsound = broken.Count switch
         {
-            0 => string.Empty,
+            0 => null,
             1 => $"May not print cleanly: {broken[0].Name} - {broken[0].Health.Describe()}",
             _ => $"May not print cleanly: {broken.Count} objects are not sound - {string.Join(", ", broken.Take(3).Select(b => b.Name))}{(broken.Count > 3 ? "..." : "")}. Repair can mend them."
         };
+
+        var warnings = new[] { unsound, options.DropToPlate ? null : Sunk(subjects) }.OfType<string>().ToList();
+        WarningText.Visibility = warnings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        WarningText.Text = string.Join(Environment.NewLine, warnings);
+    }
+
+    /// <summary>What reaches below the plate, which a slicer cuts off without a word; null when nothing does.</summary>
+    private static string? Sunk(IReadOnlyList<SceneObject> subjects)
+    {
+        var sunk = subjects.Where(o => o.WorldBounds.Min.Z < -0.01f).OrderBy(o => o.WorldBounds.Min.Z).ToList();
+        if (sunk.Count == 0) return null;
+
+        string deepest = $"{-sunk[0].WorldBounds.Min.Z:0.##} mm";
+        return (sunk.Count == 1
+                   ? $"{sunk[0].Name} reaches {deepest} below the plate"
+                   : $"{sunk.Count} objects reach below the plate, {sunk[0].Name} the furthest at {deepest}")
+               + " - a slicer may cut that off. Tick Drop to the build plate to lift everything clear.";
     }
 
     private void OnExport(object sender, RoutedEventArgs e)

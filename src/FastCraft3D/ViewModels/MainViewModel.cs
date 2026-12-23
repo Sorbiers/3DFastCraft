@@ -7768,38 +7768,41 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     ///
     /// A dowel with no hole above it, a frame too big for its opening, a wall bored through by a
     /// socket that was meant to be 4 mm deep - all of them look right on screen and none of them
-    /// print. This is the cheap version of the question: where do the two overlap, and is that
-    /// overlap a fit, a clash, or nothing at all.
+    /// print. So: how much of the two is in the same place, or how wide the gap is between them.
     /// </summary>
     private void FitCheck()
     {
         var picked = Scene.SelectionInPickOrder;
         if (picked.Count != 2) return;
 
-        var a = picked[0].WorldBounds;
-        var b = picked[1].WorldBounds;
+        string both = $"{picked[0].Name} and {picked[1].Name}";
+        var one = picked[0].ToWorldMesh();
+        var other = picked[1].ToWorldMesh();
 
-        var low = Vector3.Max(a.Min, b.Min);
-        var high = Vector3.Min(a.Max, b.Max);
-        var overlap = high - low;
+        var low = Vector3.Max(picked[0].WorldBounds.Min, picked[1].WorldBounds.Min);
+        var high = Vector3.Min(picked[0].WorldBounds.Max, picked[1].WorldBounds.Max);
 
-        if (overlap.X <= 0 || overlap.Y <= 0 || overlap.Z <= 0)
+        // The boxes only say whether an overlap is possible. Everything reported is measured on the
+        // parts themselves: from the boxes, round parts 2.6 mm apart were said to touch.
+        if (high.X > low.X && high.Y > low.Y && high.Z > low.Z)
         {
-            var gap = Vector3.Max(Vector3.Max(b.Min - a.Max, a.Min - b.Max), Vector3.Zero);
-
-            Status = $"{picked[0].Name} and {picked[1].Name} do not meet - "
-                   + $"{gap.Length():0.##} mm apart at the nearest.";
-            return;
+            // Through LocalCsg for Manifold first: a torn intersection measures the wrong volume.
+            var shared = LocalCsg.Apply(one, other, BooleanOp.Intersect);
+            double volume = Math.Abs(shared.ComputeSignedVolume());
+            if (volume >= 1e-6)
+            {
+                var size = shared.ComputeBounds().Size;
+                Status = $"{both} overlap by {size.X:0.##} x {size.Y:0.##} x {size.Z:0.##} mm, "
+                       + $"{volume / 1000.0:0.###} cm3 of shared material.";
+                return;
+            }
         }
 
-        // Through LocalCsg for Manifold first: a torn intersection measures the wrong volume.
-        double volume = LocalCsg.Apply(picked[0].ToWorldMesh(), picked[1].ToWorldMesh(), BooleanOp.Intersect)
-            .ComputeSignedVolume();
+        if (MeshDistance.Between(one, other) is not { } nearest) return;
 
-        Status = Math.Abs(volume) < 1e-6
-            ? $"{picked[0].Name} and {picked[1].Name} touch but do not overlap - a clearance fit."
-            : $"{picked[0].Name} and {picked[1].Name} overlap by {overlap.X:0.##} x {overlap.Y:0.##} "
-              + $"x {overlap.Z:0.##} mm, {Math.Abs(volume) / 1000.0:0.###} cm3 of shared material.";
+        Status = nearest.Distance < 0.005f
+            ? $"{both} touch but do not overlap - there is no gap between them."
+            : $"{both} do not meet - {nearest.Distance:0.##} mm apart at the nearest.";
     }
 
     /// <summary>The last lithophane made, so the next starts where the last was left.</summary>
@@ -9584,7 +9587,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task RunBoolean(object? parameter)
     {
-        if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, out op))) return;
+        if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, true, out op))) return;
 
         // In the order they were picked: for a subtraction the first is the one kept, and
         // which that is can only come from the order the clicks were made in.
@@ -11752,10 +11755,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         // An export holds no kept versions and perhaps only some of the parts, so it never replaces
         // the project it came from, whatever was answered to Windows asking about the file.
-        if (!chosen.ByPlate && projectPath is not null &&
-            string.Equals(Path.GetFullPath(dialog.FileName), Path.GetFullPath(projectPath), StringComparison.OrdinalIgnoreCase))
+        // A file per plate is named from the one chosen, so it is the plates' names that are looked at.
+        var written = chosen.ByPlate
+            ? ExportComposer.ByPlate(subjects, dialog.FileName).Select(f => f.Path)
+            : [dialog.FileName];
+        if (ExportComposer.WouldReplace(projectPath, written))
         {
-            Prompt.Show("That is the project you have open. Give the export another name, or use Save to update the project.",
+            Prompt.Show(chosen.ByPlate
+                    ? $"One of the plates would be written to {Path.GetFileName(projectPath)}, which is the project you have open. Give the export another name."
+                    : "That is the project you have open. Give the export another name, or use Save to update the project.",
                 "Could not export", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }

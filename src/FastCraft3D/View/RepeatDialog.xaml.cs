@@ -106,7 +106,16 @@ public partial class RepeatDialog : ToolPanel
         if (InAGrid) DescribeGrid();
         else if (RoundACircle) DescribeRing();
         else DescribeLine();
+
+        // Greyed out rather than left to do nothing when pressed; the line under it says why.
+        RepeatButton.IsEnabled = Ready();
     }
+
+    /// <summary>Whether Repeat would make anything, and anything that can be told apart.</summary>
+    private bool Ready() =>
+        InAGrid ? ReadGrid() is { } g && RepeatArray.GridStations(g) is > 1 and <= RepeatArray.MaximumCopies + 1 && !RepeatArray.Coincide(subjects, g)
+        : RoundACircle ? ReadRing() is { } r && !RepeatArray.Coincide(subjects, r)
+        : Read() is { } s && !RepeatArray.Coincide(s);
 
     private void DescribeLine()
     {
@@ -116,11 +125,17 @@ public partial class RepeatDialog : ToolPanel
             return;
         }
 
+        if (RepeatArray.Coincide(s))
+        {
+            SummaryText.Text = "Type how far apart the copies go: with no step they would all stand in the same place.";
+            return;
+        }
+
         var span = s.Step * s.Copies;
         int made = s.Copies * subjects.Count;
 
         string reach = span.Length() < 1e-4f
-            ? "stacked in the same place"
+            ? "growing where it stands"
             : $"reaching {span.X:0.##}, {span.Y:0.##}, {span.Z:0.##} mm from where it starts";
 
         SummaryText.Text = $"{made} new object(s), {reach}.{Grown(s.Grow, s.Copies)}";
@@ -144,6 +159,12 @@ public partial class RepeatDialog : ToolPanel
         if (stations == 1)
         {
             SummaryText.Text = "One of each is just the original: nothing to make.";
+            return;
+        }
+
+        if (RepeatArray.Coincide(subjects, g))
+        {
+            SummaryText.Text = "Type a larger spacing: some of the copies would stand in exactly the same place.";
             return;
         }
 
@@ -179,6 +200,12 @@ public partial class RepeatDialog : ToolPanel
         if (ReadRing() is not { } s || s.Copies < 1)
         {
             SummaryText.Text = "Nothing to make.";
+            return;
+        }
+
+        if (RepeatArray.Coincide(subjects, s))
+        {
+            SummaryText.Text = "Change the angle, the radius or the rise: some of the copies would stand in exactly the same place.";
             return;
         }
 
@@ -282,9 +309,11 @@ public partial class RepeatDialog : ToolPanel
 
     private void OnAccept(object sender, RoutedEventArgs e)
     {
+        if (!Ready()) return;
+
         if (InAGrid)
         {
-            if (ReadGrid() is not { } grid || RepeatArray.GridStations(grid) is 1 or > RepeatArray.MaximumCopies + 1) return;
+            if (ReadGrid() is not { } grid) return;
             GridResult = grid;
         }
         else if (RoundACircle)

@@ -11,6 +11,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using FastCraft3D.Generators;
 using FastCraft3D.Geometry;
+using FastCraft3D.Geometry.Csg;
 using FastCraft3D.Geometry.Drawings;
 using FastCraft3D.Io;
 using FastCraft3D.Model;
@@ -999,6 +1000,13 @@ internal sealed class WebSession
                 command = model.InsertLithophaneCommand;
                 parameter = null;
             }
+        }
+        else if (name == "boolean" && !(Enum.TryParse(arg, true, out BooleanOp op) && Enum.IsDefined(op)))
+        {
+            // The command itself does nothing with a name it does not know, and says nothing.
+            client.Tell(new { t = "notice", text = (string.IsNullOrWhiteSpace(arg) ? "boolean needs to be told which" : $"There is no boolean \"{arg}\"")
+                + $" - it takes {string.Join(", ", Enum.GetNames<BooleanOp>())}. Nothing was changed." });
+            return;
         }
         else if (!Commands.TryGetValue(name, out var found)) return;
         else command = found(model);

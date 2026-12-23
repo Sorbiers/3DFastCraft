@@ -91,6 +91,52 @@ public static class RepeatArray
     /// <summary>More than this and it is a mistake rather than a model.</summary>
     public const int MaximumCopies = 500;
 
+    /// <summary>Closer than this, in millimetres, is the same place.</summary>
+    private const float Same = 1e-3f;
+
+    /// <summary>
+    /// Whether copies would land exactly on one another. They look like one object, so nobody sees
+    /// that there are six until the slicer has printed the same walls six times over.
+    /// </summary>
+    public static bool Coincide(RepeatSettings s) =>
+        s.Copies > 0 && s.Step.Length() < Same && s.Grow.Length() < Same;
+
+    /// <inheritdoc cref="Coincide(RepeatSettings)"/>
+    public static bool Coincide(IReadOnlyList<SceneObject> sources, GridSettings g)
+    {
+        var pitch = Pitch(sources, g);
+        return g.Columns > 1 && MathF.Abs(pitch.X) < Same
+            || g.Rows > 1 && MathF.Abs(pitch.Y) < Same
+            || g.Layers > 1 && MathF.Abs(pitch.Z) < Same;
+    }
+
+    /// <summary>As on a line, and also where the angle goes round far enough to come back on itself.</summary>
+    public static bool Coincide(IReadOnlyList<SceneObject> sources, RingSettings s)
+    {
+        if (s.Copies < 1 || sources.Count == 0 || MathF.Abs(s.Rise) >= Same || s.Grow.Length() >= Same) return false;
+
+        for (int n = 1; n <= Math.Min(s.Copies, MaximumCopies); n++)
+            if (Math.Abs(Math.IEEERemainder((double)s.StepDegrees * n, 360.0)) < 0.01) return true;
+
+        // On the axis itself, and not turned with the circle, nothing moves at all. A group goes round
+        // as one, so its parts are off the axis even when its middle is on it.
+        if (s.FaceTheCentre || s.Radius >= Same) return false;
+        var middle = Middle(sources);
+        return sources.All(o =>
+        {
+            var off = o.Position - middle;
+            return (s.Axis switch
+            {
+                RingAxis.X => new Vector2(off.Y, off.Z),
+                RingAxis.Y => new Vector2(off.X, off.Z),
+                _ => new Vector2(off.X, off.Y),
+            }).Length() < Same;
+        });
+    }
+
+    private static Vector3 Pitch(IReadOnlyList<SceneObject> sources, GridSettings g) =>
+        g.Gaps ? BedPlacement.Reach(sources).Size + g.Spacing : g.Spacing;
+
     /// <summary>
     /// The copies, in order. <paramref name="name"/> is asked for each one so they come back with
     /// names the scene will accept.
@@ -153,7 +199,7 @@ public static class RepeatArray
         int columns = Math.Max(1, settings.Columns), rows = Math.Max(1, settings.Rows), layers = Math.Max(1, settings.Layers);
         if (sources.Count == 0 || GridStations(settings) - 1 > MaximumCopies) return made;
 
-        var pitch = settings.Gaps ? BedPlacement.Reach(sources).Size + settings.Spacing : settings.Spacing;
+        var pitch = Pitch(sources, settings);
 
         for (int k = 0; k < layers; k++)
             for (int j = 0; j < rows; j++)

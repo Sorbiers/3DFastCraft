@@ -96,7 +96,6 @@ COMMANDS: dict[str, tuple[str, str, str, str]] = {
     "dropdown": ("", A, "", ""),
     "lay": ("", A, "front", ""),
     "bestface": ("", A, "", ""),
-    "alignto": ("", AB, "front", ""),
     "alignface": ("", A, "front", ""),
     "centreface": ("", A, "top", ""),
     "fitbed": ("", A, "", ""),
@@ -134,7 +133,7 @@ WAITS = {"sketch", "surface", "pivot", "measure", "centreface", "bestface"}
 
 # Commands whose whole point may be to leave a part off the plate: an undo of a move, lining one
 # part up with another. A part in the air after these is noted, not failed.
-MOVES = {"undo", "redo", "alignto", "align", "distribute", "alignface"}
+MOVES = {"undo", "redo", "align", "distribute", "alignface"}
 
 
 class Session:

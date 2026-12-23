@@ -14,6 +14,11 @@ namespace FastCraft3D.Io;
 /// </summary>
 public static class ExportComposer
 {
+    /// <summary>Whether any of these files is the open project, however its path is written.</summary>
+    public static bool WouldReplace(string? project, IEnumerable<string> files) =>
+        project is not null && files.Any(f =>
+            string.Equals(Path.GetFullPath(f), Path.GetFullPath(project), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>What the given options will actually write out.</summary>
     public static List<SceneObject> Subjects(Scene scene, ExportOptions options)
     {

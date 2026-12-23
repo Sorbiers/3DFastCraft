@@ -1,0 +1,112 @@
+# Roadmap
+
+What comes next, in order. Within a phase the order matters too: what later items build on comes
+first. Tick an item when it is tested and committed.
+
+The work goes on the branch `dev-roadmap`, from `main` at 4.15.1.
+
+Drawn from two reviews of 4.15.1, the app's and the MCP service's. Their bug claims were checked
+against the code by reading it; none has been reproduced by running it yet.
+
+## 1. Now: fix what is wrong
+
+None of it is urgent, so there is no release for the fixes alone: they go out with the first of the
+new features in phase 2.
+
+### Bugs, each with a test
+
+- [x] **Fit check** measures between bounding boxes. Round parts 2.6 mm apart are said to touch, "a
+      clearance fit". It wants the true distance between the two surfaces.
+- [x] **Export dialog: volume** is measured before scaling. A 10 mm cube made 20 mm says 1 cm3, not 8.
+- [x] **Export dialog: below the plate** is not mentioned. MCP's `check` already says it.
+- [x] **Export per plate** can write over the open project, when that is named like "house - plate 1".
+      The single-file export already refuses to.
+- [x] **MCP `boolean`** does nothing, silently, for a name it does not know - and for `union` in lower case.
+- [x] **Repeat** makes copies in exactly the same place when the step is nought. The dialog says so but allows it.
+- [x] `tools/qa/mcp_qa.py` calls `alignto`, which is not a command any more.
+
+### MCP: answers to be trusted, and shorter
+
+- [ ] **Look at competitors**: what other CAD programs' MCP servers offer and how their calls are
+      shaped. First, because it may change the items below and in phase 2.
+- [ ] Refuse a bad argument and list what is allowed, for every command that takes one.
+- [ ] Say what was created, changed or deleted, and when nothing was.
+- [ ] `set_field` answers with that field and the status, not the whole panel each time.
+- [ ] Short ids for objects.
+- [ ] True distance between two parts, the same code as Fit check.
+
+## 2. Then: easier to use, quicker to drive
+
+- [ ] **Finding tools**: `Ctrl+K`, searching in everyday words - "make a hole", "round corners".
+- [ ] **The Library in Beginner mode.** It was left out because Beginner is "the tools 3D Builder had",
+      but it is the easiest way for a newcomer to make something useful. The mode's own description
+      changes with it. Classic stays as it is.
+- [ ] **MCP speed**
+  - [ ] One call that opens a tool, sets its fields, applies it and checks the result, as `make`
+        does for Library parts.
+  - [ ] A batch call that goes back to where it started if a step fails. In a shared window it must
+        never undo what the person did meanwhile.
+  - [ ] List an object's faces and holes, so nobody works out coordinates by hand.
+- [ ] **Print check panel**: closed, on the plate, fits the printer, overhangs - all in one place. The
+      checks are there already.
+- [ ] **Cross-section view**
+- [ ] **Open in slicer**: export and open the result in the slicer installed here, in one step.
+- [ ] **User feedback**: an easy way to report a problem or ask for something, from inside the app.
+      Before the videos of phase 5 bring new people in.
+- [ ] **Enclosure cutouts**: USB-C, jacks and vents as settings of the enclosure, so it stays editable.
+
+## 3. Then: how it looks and feels
+
+The guide is last because its pictures show everything above it.
+
+- [ ] **Toolbar size**: full, compact or auto
+- [ ] **Dark theme**
+- [ ] **Every tool's panel revised**: friendlier, with a preview wherever there is none
+- [ ] **The tools guide on the site** revised, the pages Codex added first
+
+## 4. Then: the Library, part by part
+
+All 44 parts. First, a picture of the app's own window through MCP, for the screenshots.
+
+For each part:
+
+- [ ] a test model, made through MCP
+- [ ] bugs looked for, and fixed
+- [ ] its panel revised
+- [ ] what it is for: a few real uses
+- [ ] a guide, step by step with screenshots
+
+Start with one category, to settle what a guide looks like before making 44 of them.
+
+| Category | Parts | Done |
+|---|---|---|
+| Mechanisms | 9 | |
+| Calibration | 9 | |
+| Boxes | 7 | |
+| Buildings | 5 | |
+| Fasteners | 4 | |
+| Organizers | 3 | |
+| Clips | 2 | |
+| Hinges | 2 | |
+| Lithophanes | 2 | |
+| Maps and terrain | 1 | |
+
+## 5. Then: show it
+
+- [ ] Demo videos
+- [ ] Promo shorts
+
+The test models and guides of phase 4 are the material.
+
+## 6. Then: look at Simply 3D
+
+- [ ] Go through its features and list the ones worth having here, for a decision on each.
+
+## Future
+
+Not decided, and not to be started without deciding.
+
+- **A platform-neutral core.** [plan-web-ui.md](plan-web-ui.md) has the steps: the view model off WPF,
+  then the backend on its own.
+- **Linux and Mac**, which need that first.
+- **Rust.** The question to answer before anything else is what it would give that .NET does not.
