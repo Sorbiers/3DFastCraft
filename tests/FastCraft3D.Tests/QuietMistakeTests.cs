@@ -189,8 +189,8 @@ public class QuietMistakeTests
 
             foreach (string unknown in new[] { "weld", "", "7" })
             {
-                var refused = (await tools.Run("boolean", unknown))!;
-                Assert.Contains("Union, Subtract, Intersect", refused["notices"]!.ToJsonString());
+                var refused = await Assert.ThrowsAsync<ModelContextProtocol.McpException>(() => tools.Run("boolean", unknown));
+                Assert.Contains("Union, Subtract, Intersect", refused.Message);
                 Assert.Equal(2, (await tools.GetScene())!["objects"]!.AsArray().Count);
             }
 

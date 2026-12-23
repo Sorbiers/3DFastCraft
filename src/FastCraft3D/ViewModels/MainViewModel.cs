@@ -7775,34 +7775,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         var picked = Scene.SelectionInPickOrder;
         if (picked.Count != 2) return;
 
-        string both = $"{picked[0].Name} and {picked[1].Name}";
-        var one = picked[0].ToWorldMesh();
-        var other = picked[1].ToWorldMesh();
-
-        var low = Vector3.Max(picked[0].WorldBounds.Min, picked[1].WorldBounds.Min);
-        var high = Vector3.Min(picked[0].WorldBounds.Max, picked[1].WorldBounds.Max);
-
-        // The boxes only say whether an overlap is possible. Everything reported is measured on the
-        // parts themselves: from the boxes, round parts 2.6 mm apart were said to touch.
-        if (high.X > low.X && high.Y > low.Y && high.Z > low.Z)
-        {
-            // Through LocalCsg for Manifold first: a torn intersection measures the wrong volume.
-            var shared = LocalCsg.Apply(one, other, BooleanOp.Intersect);
-            double volume = Math.Abs(shared.ComputeSignedVolume());
-            if (volume >= 1e-6)
-            {
-                var size = shared.ComputeBounds().Size;
-                Status = $"{both} overlap by {size.X:0.##} x {size.Y:0.##} x {size.Z:0.##} mm, "
-                       + $"{volume / 1000.0:0.###} cm3 of shared material.";
-                return;
-            }
-        }
-
-        if (MeshDistance.Between(one, other) is not { } nearest) return;
-
-        Status = nearest.Distance < 0.005f
-            ? $"{both} touch but do not overlap - there is no gap between them."
-            : $"{both} do not meet - {nearest.Distance:0.##} mm apart at the nearest.";
+        if (Fit.Between(picked[0], picked[1]).Describe(picked[0].Name, picked[1].Name) is { Length: > 0 } said) Status = said;
     }
 
     /// <summary>The last lithophane made, so the next starts where the last was left.</summary>

@@ -1368,6 +1368,23 @@ internal sealed class WebSession
         };
     });
 
+    /// <summary>How two objects stand to each other, as Fit check has it; null when either is not there.</summary>
+    public Task<object?> Distance(Guid first, Guid second) => On<object?>(() =>
+    {
+        if (Find(first) is not { } a || Find(second) is not { } b) return null;
+        var fit = Fit.Between(a, b);
+        static float[] Point(Vector3 v) => [MathF.Round(v.X, 3), MathF.Round(v.Y, 3), MathF.Round(v.Z, 3)];
+        return new
+        {
+            verdict = fit.Describe(a.Name, b.Name),
+            gapMm = fit.Overlaps ? 0f : fit.Nearest is { } near ? MathF.Round(near.Distance, 3) : (float?)null,
+            from = fit.Nearest is { } n ? Point(n.OnA) : null,
+            to = fit.Nearest is { } m ? Point(m.OnB) : null,
+            overlap = fit.Overlaps ? Point(fit.Overlap) : null,
+            sharedCm3 = Math.Round(fit.SharedMm3 / 1000.0, 4),
+        };
+    });
+
     // --- Versions kept in the project's file, as File > Save version and Versions do in the app ---
 
     /// <summary>The file the versions are kept in: the window's project, or this scene's among the web projects once written.</summary>

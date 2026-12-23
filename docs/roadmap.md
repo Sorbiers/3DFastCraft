@@ -27,13 +27,13 @@ new features in phase 2.
 
 ### MCP: answers to be trusted, and shorter
 
-- [ ] **Look at competitors**: what other CAD programs' MCP servers offer and how their calls are
+- [x] **Look at competitors**: what other CAD programs' MCP servers offer and how their calls are
       shaped. First, because it may change the items below and in phase 2.
-- [ ] Refuse a bad argument and list what is allowed, for every command that takes one.
-- [ ] Say what was created, changed or deleted, and when nothing was.
-- [ ] `set_field` answers with that field and the status, not the whole panel each time.
-- [ ] Short ids for objects.
-- [ ] True distance between two parts, the same code as Fit check.
+- [x] Refuse a bad argument and list what is allowed, for every command that takes one.
+- [x] Say what was created, changed or deleted, and when nothing was.
+- [x] `set_field` answers with that field and the status, not the whole panel each time.
+- [x] Short ids for objects.
+- [x] True distance between two parts, the same code as Fit check.
 
 ## 2. Then: easier to use, quicker to drive
 
@@ -110,3 +110,6 @@ Not decided, and not to be started without deciding.
   then the backend on its own.
 - **Linux and Mac**, which need that first.
 - **Rust.** The question to answer before anything else is what it would give that .NET does not.
+- **Scripts from a model.** Blender's MCP server lets a model run any Python in it, which reaches what
+  no list of tools does. The question is safety: such code can do anything the person can, so it would
+  need a language of our own or a sandbox, and the person's yes.

@@ -105,9 +105,12 @@ The app sends this to the model when it connects; it is here to be read and impr
 - Units are **millimetres**, **Z is up**, the plate lies at Z = 0 with its middle at X = 0, Y = 0.
 - **A new scene is open from the start.** `open_scene(name)` opens a saved project instead;
   `list_projects` shows them. `save_project(name)` names the scene; it saves itself anyway.
-- **Look before and after**: `get_scene` after every change - each object's id, size and box -
-  `picture` when the shape matters, and `check(id)` after a boolean or a cut to see that the part
-  is still closed (watertight) and how much plastic it takes.
+- **Every change says what it did**: `created`, `changed` and `deleted`, by id, or
+  `nothing_changed`. A cut or a boolean makes a new object, with a new id. Ids are short, as
+  `oa3f9`; the whole ones work too.
+- **Look as you go**: `get_scene` for each object's size and box, `picture` when the shape matters,
+  `check(id)` after a boolean or a cut to see that the part is still closed (watertight) and how
+  much plastic it takes, and `distance(a, b)` for the true gap or overlap of two parts.
 - **Simple changes are one command**, on the selection: `select([...])`, then
   `run("duplicate")`, `run("mirror", "X")`, `run("boolean", "Union")`, `run("undo")`...
   `run`'s description lists every command.
@@ -117,6 +120,8 @@ The app sends this to the model when it connects; it is here to be read and impr
 - **`select([ids])` selects exactly those**, in that order: the last is a subtraction's cutter.
 - **Tools with settings** open a panel: `run("split")`, read `get_tool`, `set_field` each setting
   by its label or id, then `run("apply")` - or `run("cancel")`. One tool is open at a time.
+  `set_field` answers with that setting and whatever else in the panel it altered, so `get_tool`
+  need not be read again.
   Some panels (Hollow, Round, Text, the Library...) carry their own buttons, listed among the
   fields as kind `button`: press one with `set_field(its label, "")`.
 - **A tool that wants a face** gets one from `click(id, face="top")`: top, bottom, front, back,
@@ -128,8 +133,8 @@ The app sends this to the model when it connects; it is here to be read and impr
   built from cubes: `library("box")` finds the part, `part_settings(id)` says what it takes, and
   `make(id, {"Width": "100", "Lid": "Sliding"}, "box.stl")` makes it, checks it and saves it in one
   call. Choices by name; what is left out keeps its value.
-- **When something is refused**, the reason is in `notices` or `status`. Change what it says is
-  wrong, or undo - do not repeat the same call. Work still running after two minutes answers with
+- **When something is refused**, the call fails and lists what is allowed, or the reason is in
+  `notices` or `status`. Change what it says is wrong, or undo - do not repeat the same call. Work still running after two minutes answers with
   `running`: look again with `get_scene`.
 - **`save_file(path)`** writes .stl, .3mf or .obj.
 
@@ -168,7 +173,7 @@ fails says what to teach - or which tool to make simpler. Try a model on it befo
 
 ## What it is, and what it is not yet
 
-- **Sixteen tools**, not one per command: every tool described costs the model context on every
+- **Twenty tools**, not one per command: every tool described costs the model context on every
   turn, and choosing a command by name from a list works better than choosing among a hundred tools.
 - **It works as the web interface does.** Underneath, each request is one of the web interface's
   messages, so the model can do what a person in a browser can and is refused what they would be.
