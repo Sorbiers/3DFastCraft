@@ -77,6 +77,10 @@ public static class CustomTab
                     else if (item.ReadLocalValue(from) is var local && local != DependencyProperty.UnsetValue) button.SetValue(to, local);
                 }
 
+                // Not for the copies, which show wherever they were asked for: it says which mode the entry is in.
+                if (BindingOperations.GetBindingBase(item, UIElement.VisibilityProperty) is { } shown)
+                    BindingOperations.SetBinding(button, UIElement.VisibilityProperty, shown);
+
                 yield return new Entry($"{owner.Label}/{label}", owner.Label, label, button);
             }
         }
@@ -130,6 +134,21 @@ public static class CustomTab
         FrameworkElement.MinWidthProperty, FrameworkElement.WidthProperty,
         ButtonBase.CommandProperty, ButtonBase.CommandParameterProperty, ToggleButton.IsCheckedProperty
     ];
+
+    /// <summary>Whether pressing the button would do anything, wherever its tab is.</summary>
+    public static bool CanPress(ButtonBase button) => button.Command?.CanExecute(button.CommandParameter) ?? true;
+
+    /// <summary>
+    /// Does what a click on the button does, from somewhere else: raising the click alone reaches a
+    /// handler in the window, but neither runs a command nor turns a toggle over.
+    /// </summary>
+    public static void Press(ButtonBase button)
+    {
+        if (!CanPress(button)) return;
+        if (button is ToggleButton toggle) toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, toggle.IsChecked != true);
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+        button.Command?.Execute(button.CommandParameter);
+    }
 
     /// <summary>A button that looks and acts as <paramref name="source"/> does.</summary>
     public static ButtonBase Mirror(ButtonBase source)

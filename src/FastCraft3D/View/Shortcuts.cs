@@ -27,7 +27,8 @@ public enum KeyAction
     LockSelection,
     UnlockAll,
     Xray,
-    ShowShortcuts
+    ShowShortcuts,
+    FindTool
 }
 
 /// <param name="Group">The heading it is listed under.</param>
@@ -129,6 +130,7 @@ public static class Shortcuts
         new("View", "Orbit", Text: "Left drag"),
         new("View", "Pan", Text: "Right drag"),
         new("View", "Zoom", Text: "Wheel"),
+        new("View", "Find a tool by what it does: \"make a hole\", \"round corners\"", Key.K, Ctrl, Action: KeyAction.FindTool),
         new("View", "This list", Key.F1, Action: KeyAction.ShowShortcuts),
 
         new("Number boxes", "Apply what is typed", Text: "Enter"),

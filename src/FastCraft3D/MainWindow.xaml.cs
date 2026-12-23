@@ -753,6 +753,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (action == KeyAction.FindTool)
+        {
+            FindTool();
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.FocusedElement is TextBox) return;
 
         // X-ray changes only how the plate is drawn, and is most use while a tool has it.
@@ -3322,7 +3329,12 @@ public partial class MainWindow : Window
     private void SetUpCustomTab()
     {
         ribbonButtons = CustomTab.Collect(Ribbon, CustomTabItem);
-        ribbonButtons.AddRange(CustomTab.InMenus(ribbonButtons));
+        var inMenus = CustomTab.InMenus(ribbonButtons).ToList();
+        ribbonButtons.AddRange(inMenus);
+
+        // Those of a menu stand in no tree, so there is nowhere for their commands to come from. Given
+        // here and not when the search wants them: WPF fills them in a moment later, not at once.
+        foreach (var entry in inMenus) entry.Button.DataContext = viewModel;
 
         // A button with a menu of its own - the recent projects - is added from the Add button instead.
         // Shown on a disabled button as well: most of them are while an object is not selected,
@@ -3335,6 +3347,63 @@ public partial class MainWindow : Window
 
         viewModel.CustomButtonsChanged += BuildCustomTab;
         BuildCustomTab();
+    }
+
+    // --- Ctrl+K ------------------------------------------------------------------------------
+
+    /// <summary>The tools last started from the search, for as long as the app is open.</summary>
+    private readonly List<string> lastFound = [];
+
+    private void FindTool() => new ToolFinder(FindableTools(), lastFound) { Owner = this }.Show();
+
+    /// <summary>
+    /// Everything the search can start: the ribbon's buttons whatever the mode - a key works in
+    /// every mode, and so does this - the Library's parts, and what has only a key or a menu.
+    /// </summary>
+    private List<ToolFinder.Entry> FindableTools()
+    {
+        var found = new List<ToolFinder.Entry>();
+        foreach (var entry in ribbonButtons.Where(b => !ToolSearch.LeftOut.Contains(b.Id)))
+        {
+            // Hidden for want of a server rather than by the mode, so no mode would show it.
+            if (entry.Id == "File/Web link" && webServer is null) continue;
+
+            // Where to find it next time, which is nowhere when this mode does not show it.
+            string where = viewModel.IsClassicMode ? "" : entry.Button.Visibility == Visibility.Visible ? entry.Tab : "Advanced mode";
+            found.Add(new(ToolSearch.Of(entry.Id, entry.Label, where, entry.Button.ToolTip as string ?? ""),
+                entry.Button.Tag as System.Windows.Media.Geometry, () => CustomTab.CanPress(entry.Button), () => CustomTab.Press(entry.Button)));
+        }
+
+        void Command(string label, string tip, string words, ICommand command) =>
+            found.Add(new(new("Selection/" + label, label, "", tip, words), null, () => command.CanExecute(null), () => command.Execute(null)));
+
+        Command("Hide", "Hide the selection (H)", "invisible, make disappear", viewModel.HideSelectionCommand);
+        Command("Show only this", "Hide everything but the selection", "isolate, solo, focus", viewModel.ShowOnlySelectionCommand);
+        Command("Show everything hidden", "Bring back all that is hidden (Alt+H)", "unhide, visible, disappeared, missing, show all", viewModel.ShowAllCommand);
+        Command("Lock", "Lock the selection, so nothing can select or change it (L)", "protect, freeze, fix in place", viewModel.LockSelectionCommand);
+        Command("Unlock everything", "Unlock all that is locked (Alt+L)", "cannot select, frozen", viewModel.UnlockAllCommand);
+        Command("Select everything", "Select all that is shown (Ctrl+A)", "select all", viewModel.SelectAllCommand);
+        Command("Select nothing", "Let go of the selection (Ctrl+Shift+A)", "deselect, unselect, clear selection", viewModel.DeselectAllCommand);
+        Command("Group", "Make the selection one object (Ctrl+G)", "keep together, bundle", viewModel.GroupCommand);
+        Command("Ungroup", "Take a group apart into its pieces (Ctrl+Shift+G)", "separate, break apart, explode, split into pieces", viewModel.UngroupCommand);
+        Command("Make assembly", "Keep the selected parts together, each still an object of its own", "keep together, collect, folder", viewModel.AssembleCommand);
+        Command("Edit settings", "Open the panel a Library part was made with, to change its numbers", "change a library part, parameters, resize box", viewModel.EditGeneratedCommand);
+        Command("Repeat the last tool", "The last tool again, with what it was last given (Ctrl+Space)", "again, same again", viewModel.RepeatLastCommand);
+        Command("Export selection", "Export only what is selected", "save stl, 3mf, slicer, print one part", viewModel.ExportSelectionCommand);
+
+        void Handles(string label, string tip, string words, GizmoMode mode) =>
+            found.Add(new(new("Handles/" + label, label, "", tip, words), null, () => true, () => viewModel.GizmoMode = mode));
+
+        Handles("Move", "Handles to drag the selection about (M)", "position, drag, shift, slide, place", GizmoMode.Move);
+        Handles("Rotate", "Handles to turn the selection (R)", "turn, spin, angle, tilt, upside down", GizmoMode.Rotate);
+        Handles("Resize", "Handles to change the size of the selection (S)", "scale, bigger, smaller, larger, stretch, size, enlarge, shrink", GizmoMode.Scale);
+
+        var icon = (System.Windows.Media.Geometry)FindResource("IconLibrary");
+        foreach (var part in viewModel.Generators.Where(g => g.Listed))
+            found.Add(new(new(MainViewModel.LibraryButton(part), part.Title, "Library", part.Summary, part.Category), icon,
+                () => viewModel.InsertGeneratedCommand.CanExecute(part), () => viewModel.InsertGeneratedCommand.Execute(part)));
+
+        return found;
     }
 
     private static MenuItem MenuEntry(string header, Action click)

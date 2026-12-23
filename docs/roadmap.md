@@ -37,7 +37,7 @@ new features in phase 2.
 
 ## 2. Then: easier to use, quicker to drive
 
-- [ ] **Finding tools**: `Ctrl+K`, searching in everyday words - "make a hole", "round corners".
+- [x] **Finding tools**: `Ctrl+K`, searching in everyday words - "make a hole", "round corners".
 - [ ] **The Library in Beginner mode.** It was left out because Beginner is "the tools 3D Builder had",
       but it is the easiest way for a newcomer to make something useful. The mode's own description
       changes with it. Classic stays as it is.
