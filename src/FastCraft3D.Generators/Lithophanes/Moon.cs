@@ -72,6 +72,16 @@ public sealed class Moon : Generator<Moon.Settings>
         if (s.Stand && Holding(s, printer) is { } why) yield return why;
     }
 
+    /// <summary>How far a printed wall leans without help on most printers, in degrees from upright.</summary>
+    internal const float MostLean = 55f;
+
+    /// <summary>
+    /// How far the shell leans out where it starts, at its rim: the smaller the opening, the flatter the
+    /// first of it. It was not said, and every moon it ships with leans further there than most
+    /// printers manage.
+    /// </summary>
+    internal static float Lean(Settings s) => MathF.Acos(Math.Clamp(s.Opening / s.Diameter, 0f, 1f)) * 180f / MathF.PI;
+
     /// <summary>The hole in the moon's rim: where the inside sphere meets the plane it stands on.</summary>
     private static float Mouth(Settings s)
     {
@@ -308,12 +318,14 @@ public sealed class Moon : Generator<Moon.Settings>
             $"{s.Wall:0.##} to {s.Wall + s.Relief:0.##} mm thick; {moon.TriangleCount:N0} triangles.",
             "Print it in white, standing on its rim, with the walls solid: no infill, as many perimeters as the wall is thick."
         };
+        if (Lean(s) is > MostLean and var lean)
+            notes.Add($"At the bottom the wall leans out {lean:0} degrees from upright. If it sags there, print with supports or a brim, or take an opening of {MathF.Ceiling(s.Diameter * MathF.Cos(MostLean * MathF.PI / 180f)):0} mm or more.");
         if (s.Surface == MoonSurface.Photo)
             notes.Add("The surface is the Lunar Reconnaissance Orbiter's map of the moon, courtesy of NASA's Scientific Visualization Studio. The side that faces the Earth is at the front.");
 
         if (!s.Stand)
         {
-            notes.Add("A tea light or an LED puck goes under the opening.");
+            notes.Add("An LED puck or an LED tea light goes under the opening. Never a candle: the shell is thin plastic, and burns.");
             return new Generated([new GeneratedPart("Moon", moon, Role: "moon")], notes) { LaidOut = s.Organise };
         }
 

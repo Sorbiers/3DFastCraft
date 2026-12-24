@@ -196,7 +196,7 @@ public sealed class Gear : Generator<Gear.Settings>
         var parts = result.Parts.Select((part, i) => new GeneratedPart(
             part.Name, part.Mesh, part.InMesh, part.Anchors,
             Role: i switch { 0 => "gear", 1 => "mate", _ => $"part {i + 1}" },
-            Pivot: PivotOf(part))).ToList();
+            Pivot: PivotOf(part, Turns(gear, i)))).ToList();
 
         var motion = MotionOf(gear, parts.Select(p => new Vector2(p.Pivot.X, p.Pivot.Y)).ToList(), parts);
         return new Generated(parts, notes) { Motion = motion, LaidOut = s.Organise };
@@ -503,15 +503,37 @@ public sealed class Gear : Generator<Gear.Settings>
     }
 
     /// <summary>
+    /// Whether a part of the set is a whole wheel, the same all the way round: not a rack, a frame, a
+    /// pawl, or a gear with teeth on part of its rim.
+    /// </summary>
+    private static bool Turns(GearOptions gear, int part) => part switch
+    {
+        0 => gear.Kind is GearKind.Gear && gear.KeptTeeth <= 0 || gear.Kind is GearKind.Ring or GearKind.Ratchet or GearKind.Bevel,
+        1 => gear.KeptTeeth <= 0 && gear.Kind is GearKind.Gear or GearKind.Ring or GearKind.Rack,
+        _ => false
+    };
+
+    /// <summary>
     /// A gear turns about its shaft, not about the middle of its outline - a cut-away gear is a
     /// disc with teeth over a quarter of its rim, and the middle of its box is well off its axis.
-    /// At the plate, so a thicker gear grows up from where it stands. Anything with no shaft, a
-    /// rack or a frame, about the middle of its footprint.
+    /// At the plate, so a thicker gear grows up from where it stands. A rack or a frame, which has no
+    /// axis, about the middle of its footprint.
+    ///
+    /// A whole gear with no hole in it turns about the middle of its corners, not of its box: with an
+    /// odd number of teeth there is a tip on one side and a gap on the other, and turned about the
+    /// middle of that it wobbled, and was said to jam.
     /// </summary>
-    private static Vector3 PivotOf(GearPart part)
+    private static Vector3 PivotOf(GearPart part, bool turns)
     {
         var bounds = part.Mesh.ComputeBounds();
         var axis = part.Anchors?.FirstOrDefault(a => a.Kind == AnchorKind.Bore) ?? default;
+
+        if (axis.Size <= 0 && turns)
+        {
+            // Every tooth has the same corners, so their average is the axis whatever the count.
+            var corners = part.Mesh.Positions;
+            return new Vector3((float)corners.Average(p => (double)p.X), (float)corners.Average(p => (double)p.Y), bounds.Min.Z);
+        }
 
         return axis.Size > 0
             ? new Vector3(axis.At.X, axis.At.Y, bounds.Min.Z)

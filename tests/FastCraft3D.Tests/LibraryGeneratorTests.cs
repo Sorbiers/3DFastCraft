@@ -1011,4 +1011,40 @@ public class LibraryGeneratorTests
             Assert.True(Films.Shoot(made).Clear);
         }
     }
+
+    [Fact]
+    public void AMoonNeverAsksForAFlameAndSaysWhenItsFootLeansTooFar()
+    {
+        var moon = new FastCraft3D.Generators.Lithophanes.Moon();
+        var s = moon.Default with { Detail = 3 };
+        var notes = moon.Make(s, Printer.Default).Notes;
+        Assert.Contains(notes, n => n.Contains("LED tea light") && n.Contains("Never a candle"));
+
+        // The opening it asks for is one it no longer remarks on.
+        string lean = notes.Single(n => n.Contains("leans out 64 degrees"));
+        float wider = float.Parse(System.Text.RegularExpressions.Regex.Match(lean, @"opening of (\d+) mm").Groups[1].Value);
+        Assert.DoesNotContain(moon.Make(s with { Opening = wider }, Printer.Default).Notes, n => n.Contains("leans out"));
+    }
+
+    /// <summary>
+    /// With no hole to go by, a gear was turned about the middle of its box, which for an odd count of
+    /// teeth is not its axis: a pair that runs was said to jam a third of the way round.
+    /// </summary>
+    [Theory]
+    [InlineData(GearKind.Gear, 15, 31, 3f)]
+    [InlineData(GearKind.Gear, 17, 23, 3f)]
+    [InlineData(GearKind.Ring, 45, 15, 4f)]
+    [InlineData(GearKind.Rack, 30, 15, 3f)]
+    public void AGearWithNoBoreTurnsAboutItsMiddle(GearKind kind, int teeth, int mate, float module)
+    {
+        var gear = new Gear();
+        var s = gear.Default with { Kind = kind, Teeth = teeth, PartnerTeeth = mate, Module = module, HasPartner = true, Bore = BoreShape.None, MateBore = BoreShape.None };
+        var made = gear.Make(s, Printer.Default);
+        var film = Films.Shoot(made);
+        Assert.True(film.Clear, film.Jam);
+
+        // The same place as with a hole there to mark it.
+        var bored = gear.Make(s with { Bore = BoreShape.Round, MateBore = BoreShape.Round }, Printer.Default);
+        for (int i = 0; i < 2; i++) Assert.True(Vector3.Distance(made.Parts[i].Pivot, bored.Parts[i].Pivot) < 0.05f, $"part {i}: {made.Parts[i].Pivot} and {bored.Parts[i].Pivot}");
+    }
 }
