@@ -721,6 +721,41 @@ public static partial class Gears
             like?.RootArc ?? Math.Max(0, (int)Math.Ceiling(2.0 * Space(root) * root / (0.25 * m)) - 1));
     }
 
+    /// <summary>
+    /// How much room the corners of a ring's teeth have in the spaces of a gear running inside it, in
+    /// millimetres along the tooth; nought or less where they dig in.
+    ///
+    /// Everywhere else the two roll on each other with the backlash between them. But a gear of few
+    /// teeth has no involute near its roots, and the tips of the ring's teeth reach in there: the
+    /// corner is followed through a tooth's worth of rolling, and measured against the space it is in.
+    /// It grows with the module and the backlash does not, so a pair can run at 1 and rub at 3.
+    /// </summary>
+    public static double RoomInRing(double module, int ring, int inside, double pressureAngle, double backlash)
+    {
+        var profile = RingProfile(new GearOptions
+        {
+            Kind = GearKind.Ring, Module = (float)module, Teeth = ring, PressureAngle = (float)pressureAngle, Backlash = (float)backlash
+        }, 0.0, null);
+
+        double tip = profile.Radii[^1], half = profile.Half[^1], pressure = pressureAngle * Math.PI / 180.0;
+        double apart = module * (ring - inside) / 2.0, reach = module * (inside + 2) / 2.0;
+        double room = double.PositiveInfinity;
+
+        for (int i = -400; i <= 400; i++)
+        {
+            // Two teeth of rolling either side of the line between the centres.
+            double turn = i / 400.0 * 4.0 * Math.PI / ring;
+            double x = tip * Math.Cos(turn + half) - apart, y = tip * Math.Sin(turn + half);
+            double rho = Math.Sqrt(x * x + y * y);
+            if (rho >= reach) continue;
+
+            double off = Math.Atan2(y, x) - turn * ring / inside;
+            room = Math.Min(room, (SpaceHalfAngle(module, inside, pressure, backlash, rho) - off) * rho);
+        }
+
+        return room;
+    }
+
     /// <summary>Where a function crosses nought between two radii it has opposite signs at.</summary>
     private static double Bisect(double low, double high, Func<double, double> f)
     {

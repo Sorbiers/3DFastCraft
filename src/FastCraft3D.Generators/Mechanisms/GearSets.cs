@@ -209,15 +209,16 @@ public sealed class Planetary : Generator<Planetary.Settings>
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)
     {
-        if ((s.Sun + Ring(s)) % s.Planets != 0)
-        {
-            int better = Enumerable.Range(8, 60).OrderBy(z => Math.Abs(z - s.Sun)).First(z => (2 * z + 2 * s.Planet) % s.Planets == 0);
-            yield return $"The planets would not all mesh: sun and ring teeth together, {s.Sun + Ring(s)}, have to divide by {s.Planets}. Try a sun of {better}.";
-        }
+        // Whatever is offered instead is tried against every rule first: the nearest sun to share its
+        // teeth out was offered alone, and two times in three the planets then ran into each other.
+        string sun = Nearest(8, 60, s.Sun, z => Runs(s with { Sun = z })) is { } z ? $"Try a sun of {z}." : "Try fewer planets.";
 
-        float apart = Spur.Apart(s.Module, s.Sun, s.Planet);
-        if ((s.Planet + 2) * s.Module >= 2 * apart * MathF.Sin(MathF.PI / s.Planets))
-            yield return "The planets would run into each other. Fewer planets, or a bigger sun.";
+        if (!Shares(s))
+            yield return $"The planets would not all mesh: sun and ring teeth together, {s.Sun + Ring(s)}, have to divide by {s.Planets}. {sun}";
+        if (!Clear(s)) yield return $"The planets would run into each other. {sun}";
+        if (!Rolls(s))
+            yield return $"The ring's teeth would dig into planets of {s.Planet} teeth at this size. "
+                         + (Nearest(8, 60, s.Planet, p => Runs(s with { Planet = p })) is { } planet ? $"Try planets of {planet} teeth, or a smaller module." : "Try a smaller module.");
 
         if (s.Pin + 2 * s.Fit > s.Module * (s.Planet - 2.5f) - 2) yield return "The planets are too small for their pins.";
         if (Hole(s) > s.Module * (s.Sun - 2.5f) - 2) yield return "The sun's bore is wider than its roots allow.";
@@ -225,6 +226,25 @@ public sealed class Planetary : Generator<Planetary.Settings>
             yield return "The sun is too small for a D-shaft: more teeth on the sun, or a larger module.";
         if (s.Demo && s.Rim < 2.5f) yield return "A working model keys the ring into its cup by notches in its rim: a rim of 2.5 mm at least.";
     }
+
+    /// <summary>The least room a ring's tooth is left in a planet's: under it, a printed set grinds.</summary>
+    private const double LeastRoom = 0.02;
+
+    private static bool Shares(Settings s) => (s.Sun + Ring(s)) % s.Planets == 0;
+
+    private static bool Clear(Settings s) =>
+        (s.Planet + 2) * s.Module < 2 * Spur.Apart(s.Module, s.Sun, s.Planet) * MathF.Sin(MathF.PI / s.Planets);
+
+    private static bool Rolls(Settings s)
+    {
+        var gear = new GearOptions();
+        return Gears.RoomInRing(s.Module, Ring(s), s.Planet, gear.PressureAngle, gear.Backlash) >= LeastRoom;
+    }
+
+    private static bool Runs(Settings s) => Shares(s) && Clear(s) && Rolls(s);
+
+    private static int? Nearest(int least, int most, int to, Func<int, bool> works) =>
+        Enumerable.Range(least, most - least + 1).OrderBy(n => Math.Abs(n - to)).Where(works).Select(n => (int?)n).FirstOrDefault();
 
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
     {

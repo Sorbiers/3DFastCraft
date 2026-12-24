@@ -96,8 +96,15 @@ Start with one category, to settle what a guide looks like before making 44 of t
 
 - [ ] Demo videos
 - [ ] Promo shorts
+- [ ] **Sign the app**, so that Windows no longer warns about an unknown publisher when it is first run.
+      To find out first: who gives a certificate to one person, and at what price. Microsoft's own
+      service, Artifact Signing, is said to take no new individuals now, only organizations in some
+      countries.
+- [ ] **Microsoft Store.** Registering is free, with proof of identity. It takes an installer (.exe or
+      .msi) that runs without questions and removes itself cleanly, or an MSIX package; there is neither
+      yet. A signature on an .exe or .msi is recommended there, not required.
 
-The test models and guides of phase 4 are the material.
+The test models and guides of phase 4 are the material for the videos.
 
 ## 6. Then: look at Simply 3D
 

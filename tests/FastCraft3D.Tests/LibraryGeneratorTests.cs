@@ -852,4 +852,98 @@ public class LibraryGeneratorTests
 
         Assert.DoesNotContain(gear.Make(gear.Default with { Kind = GearKind.Ratchet, Backlash = 0 }, Printer.Default).Notes, n => n.StartsWith("Too little"));
     }
+
+    /// <summary>
+    /// Every sun or planet offered in place of one that does not work has to work itself: two in three
+    /// did not, and the panel sent people from one refusal to the next.
+    /// </summary>
+    [Fact]
+    public void WhatAPlanetarySetOffersInsteadIsMade()
+    {
+        var set = new Planetary();
+        int offered = 0;
+        foreach (int sun in new[] { 8, 11, 16, 30 })
+        foreach (int planet in new[] { 8, 10, 13, 24 })
+        foreach (int planets in new[] { 3, 4, 5, 7 })
+        foreach (float module in new[] { 1f, 3f })
+        {
+            var s = set.Default with { Sun = sun, Planet = planet, Planets = planets, Module = module, Bore = 0, Pin = 1.5f };
+            foreach (string problem in set.Problems(s, Printer.Default))
+            {
+                var other = System.Text.RegularExpressions.Regex.Match(problem, @"Try (?:a sun|planets) of (\d+)");
+                if (!other.Success) continue;
+
+                offered++;
+                int teeth = int.Parse(other.Groups[1].Value);
+                var instead = problem.Contains("Try a sun") ? s with { Sun = teeth } : s with { Planet = teeth };
+                Assert.True(set.Problems(instead, Printer.Default).Count == 0, $"{s}: {problem}");
+            }
+        }
+
+        Assert.True(offered > 20, $"only {offered} offered");
+    }
+
+    /// <summary>
+    /// The ring's teeth against a planet's, rolled a tooth's worth and measured between the parts
+    /// themselves: none that is made may touch, and one with few teeth and a large module is not made.
+    /// </summary>
+    [Theory]
+    [InlineData(3f, 8, 8, false)]
+    [InlineData(3f, 10, 10, false)]
+    [InlineData(2f, 10, 8, false)]
+    [InlineData(1f, 8, 8, true)]
+    [InlineData(1.5f, 12, 12, true)]
+    [InlineData(3f, 12, 12, true)]
+    [InlineData(3f, 24, 17, true)]
+    public void APlanetsTeethAreClearOfTheRingsOrTheSetIsRefused(float module, int sun, int planet, bool made)
+    {
+        var set = new Planetary();
+        var s = set.Default with { Module = module, Sun = sun, Planet = planet, Planets = 2, Bore = 0, Pin = 1.5f, Thickness = 3 };
+        var parts = set.Make(s, Printer.Default);
+        Assert.Equal(made, parts.Refusal is null);
+        if (!made)
+        {
+            Assert.Contains("dig into planets", parts.Refusal);
+            return;
+        }
+
+        int ring = Planetary.Ring(s);
+        var at = parts.Motion!.Moving[1].Centre;
+        Mesh Put(GeneratedPart p, double turn, Vector2 about) => MeshTransform.Transformed(p.Mesh, (p.Assembled ?? Matrix4x4.Identity)
+            * Matrix4x4.CreateTranslation(-about.X, -about.Y, 0) * Matrix4x4.CreateRotationZ((float)turn) * Matrix4x4.CreateTranslation(about.X, about.Y, 0));
+
+        for (int k = 0; k < 8; k++)
+        {
+            double turn = k / 8.0 * 2 * Math.PI / ring;
+            var gap = MeshDistance.Between(Put(parts.Parts[1], turn * ring / planet, at), Put(parts.Parts[^2], turn, Vector2.Zero))!.Value.Distance;
+            Assert.True(gap > 0.01f, $"{gap} mm at {k}/8 of a tooth");
+        }
+    }
+
+    /// <summary>A thin pin on a long crank was stepped over the wheel's edge by the check, which then refused a good drive.</summary>
+    [Theory]
+    [InlineData(3, 120f, 2f)]
+    [InlineData(4, 120f, 2f)]
+    [InlineData(6, 120f, 2f)]
+    [InlineData(5, 100f, 2f)]
+    [InlineData(4, 40f, 4f)]
+    public void ALargeGenevaWithAThinPinIsMade(int slots, float distance, float pin)
+    {
+        var geneva = new Geneva();
+        var made = geneva.Make(geneva.Default with { Slots = slots, Distance = distance, Pin = pin }, Printer.Default);
+        Assert.True(made.Refusal is null, made.Refusal);
+    }
+
+    [Fact]
+    public void ALivingHingeShutsAsItComesAndSaysWhatWebWouldShutOneThatDoesNot()
+    {
+        var hinge = new FastCraft3D.Generators.Hinges.LivingHinge();
+        Assert.Contains("It folds shut", hinge.Make(hinge.Default, Printer.Default).Notes[0]);
+
+        var stiff = hinge.Default with { Thickness = 6, WebLength = 6 };
+        string note = hinge.Make(stiff, Printer.Default).Notes[0];
+        float web = float.Parse(System.Text.RegularExpressions.Regex.Match(note, @"a web ([\d.]+) mm").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.StartsWith("It folds 59 degrees", note);
+        Assert.Contains("It folds shut", hinge.Make(stiff with { WebLength = web }, Printer.Default).Notes[0]);
+    }
 }

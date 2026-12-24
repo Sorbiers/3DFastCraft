@@ -124,19 +124,26 @@ public sealed class LivingHinge : Generator<LivingHinge.Settings>
     public override int Version => 1;
     public override string Category => "Hinges";
     public override string Title => "Living hinge";
-    public override string Summary => "Two plates joined by a thin web that bends. PP or PETG; PLA cracks.";
+    public override string Summary => "Two plates joined by a thin web that bends. PP or TPU, or PETG for a few folds; PLA cracks.";
 
     public sealed record Settings(
         [Length("Width", 5, 150, Hint = "Along the fold")] float Width = 40f,
         [Length("Leaf", 5, 100, Hint = "How far each plate reaches from the web")] float Leaf = 20f,
         [Length("Thickness", 1, 6)] float Thickness = 2f,
         [Length("Web", 0.2, 1.2, Hint = "The web's thickness: two or three layers")] float Web = 0.4f,
-        [Length("Web length", 1, 10, Hint = "Across the fold. Longer bends more gently.")] float WebLength = 3f);
+        [Length("Web length", 1, 20, Hint = "Across the fold. To shut flat it has to go round both plates: about three times their thickness.")] float WebLength = 6f);
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)
     {
         if (s.Web >= s.Thickness) yield return "The web is as thick as the plates, so nothing would bend.";
     }
+
+    /// <summary>
+    /// How far it folds, in degrees, toward its stepped side: the web bends in an arc of its own length,
+    /// and the plates' edges meet once that arc is no wider than they are thick.
+    /// </summary>
+    public static double Folds(Settings s) =>
+        Math.Min(180.0, s.WebLength / (s.Thickness - s.Web / 2f) * 180.0 / Math.PI);
 
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
     {
@@ -146,7 +153,14 @@ public sealed class LivingHinge : Generator<LivingHinge.Settings>
             Shapes.Box(-s.Width / 2f, -half, 0, s.Width / 2f, half, s.Web),
             Shapes.Box(-s.Width / 2f, half - 0.01f, 0, s.Width / 2f, half + s.Leaf, s.Thickness));
 
-        var notes = new List<string> { "Print in PP or PETG, with the web's layers along the fold. PLA cracks within a few folds." };
+        double folds = Folds(s);
+        var notes = new List<string>
+        {
+            folds >= 180
+                ? "It folds shut, the stepped sides together."
+                : $"It folds {folds:0} degrees before the plates meet. To shut flat it needs a web {MathF.Ceiling(MathF.PI * (s.Thickness - s.Web / 2f) * 10) / 10:0.#} mm long, or thinner plates.",
+            "Print it flat, as it lies, in PP or TPU; PETG lasts a few folds. PLA cracks."
+        };
         if (s.Web < 2 * printer.Layer) notes.Add($"The web is under two layers of {printer.Layer:0.##} mm, and may not print whole.");
 
         return new Generated([new GeneratedPart("Living hinge", hinge, Role: "hinge")], notes);

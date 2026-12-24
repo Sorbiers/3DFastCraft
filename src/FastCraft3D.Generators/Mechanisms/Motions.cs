@@ -126,7 +126,7 @@ public sealed class Geneva : Generator<Geneva.Settings>
             // other way too. Clockwise, which is the way the wheel's slots are laid to meet the pin.
             Motion = new Mechanism(
                 [new MovingPart(0, Joint.Revolute, Vector2.Zero), new MovingPart(1, Joint.Revolute, new Vector2(s.Distance, 0))],
-                Driver: 0, Layers: [lift + plate + gap + t / 2f], Turns: -1, Step: 1, Reach: 0.3, Riders: riders),
+                Driver: 0, Layers: [lift + plate + gap + t / 2f], Turns: -1, Step: Step(s, p), Reach: 0.3, Riders: riders),
             LaidOut = s.Organise
         };
 
@@ -136,10 +136,18 @@ public sealed class Geneva : Generator<Geneva.Settings>
 
         double stepped = Math.Abs(film.Last(1)) * 180 / Math.PI;
         if (Math.Abs(stepped - 360.0 / s.Slots) > 3)
-            throw new Refusal($"The wheel turned {stepped:0} degrees in a turn of the driver, not {360.0 / s.Slots:0}.");
+            throw new Refusal($"The wheel turned {stepped:0} degrees in a turn of the driver, not {360.0 / s.Slots:0}. Less clearance, or a bigger center distance.");
 
         return keyed is null ? made : made with { Notes = [.. made.Notes, keyed] };
     }
+
+    /// <summary>
+    /// How far the driver is turned at a time, in degrees: a whole one, or a part of one where that
+    /// would carry the pin more than its own radius. What is checked is edges crossing, and a thin pin
+    /// on a long crank went from the slot's mouth to inside the wheel in one step without crossing any.
+    /// </summary>
+    private static double Step(Settings s, Layout p) =>
+        1.0 / Math.Ceiling(Math.Max(1.0, p.Crank * Math.PI / 180 / (s.Pin / 2)));
 
     /// <summary>
     /// Everything within <paramref name="reach"/> of an arc of radius <paramref name="radius"/>
