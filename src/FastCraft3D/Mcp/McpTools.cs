@@ -558,7 +558,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     [McpServerTool(Name = "view", ReadOnly = true), Description(
         "A rendered picture of the parts in their colors, from any direction - to see what a shape looks like, " +
-        "where picture gives a dimensioned drawing. Flat shading, so facets, steps, rings and holes show as they are. " +
+        "where picture gives a dimensioned drawing. Orthographic, with no perspective: parallel edges stay parallel, and near and far " +
+        "parts are to one scale, so sizes and alignment can be compared in it. Flat shading, so facets, steps, rings and holes show as they are. " +
         "azimuth 0 looks from the front, 90 from the right, 180 from the back; elevation 90 from straight above, " +
         "negative from below. The selection when asked, otherwise everything shown.")]
     public async Task<IEnumerable<ContentBlock>> View(

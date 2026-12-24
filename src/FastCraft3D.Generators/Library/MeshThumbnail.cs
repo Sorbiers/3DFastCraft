@@ -55,8 +55,14 @@ public static class MeshThumbnail
         side = side.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(side);
         var above = Vector3.Normalize(Vector3.Cross(side, from));
         var light = Vector3.Normalize(from + 0.6f * above + 0.35f * side);
-        return Png(parts, size, from, light, background);
+        return Png(parts, size, from, light, background, Finer);
     }
+
+    /// <summary>
+    /// Drawn at this many times the size and averaged down. Without it every slope is a staircase, and
+    /// a window's bars or the joints between bricks come and go from one pixel to the next.
+    /// </summary>
+    private const int Finer = 2;
 
     /// <summary>
     /// The parts seen square on from <paramref name="from"/>, with no perspective, on a sheet cut to
@@ -101,8 +107,7 @@ public static class MeshThumbnail
                 high = Vector2.Max(high, new Vector2(p.X, p.Y));
             }
 
-        // Drawn at twice the size and averaged down, or every slope is a staircase.
-        const int fine = 2;
+        const int fine = Finer;
         var reach = high - low;
         float scale = longest * fine * Fills / MathF.Max(MathF.Max(reach.X, reach.Y), 1e-3f);
         int margin = (int)(longest * (1f - Fills) / 2f);
@@ -133,25 +138,17 @@ public static class MeshThumbnail
             Fill(large, depth, across, down, a - aside, b + aside, a + aside, Ink);
         }
 
-        var pixels = new byte[width * height * 4];
-        for (int y = 0; y < height; y++)
-            for (int x = 0; x < width; x++)
-                for (int k = 0; k < 4; k++)
-                {
-                    int first = (y * fine * across + x * fine) * 4 + k, second = first + across * 4;
-                    pixels[(y * width + x) * 4 + k] = (byte)((large[first] + large[first + 4] + large[second] + large[second + 4] + 2) / 4);
-                }
-
-        return Encode(pixels, width, height);
+        return Encode(Averaged(large, width, height, fine), width, height);
 
         Vector3 Eye(Vector3 p) => new(Vector3.Dot(p, right), Vector3.Dot(p, up), -Vector3.Dot(p, from));
         Vector3 Sheet(Vector3 eye) => new(margin * fine + (eye.X - low.X) * scale, margin * fine + (high.Y - eye.Y) * scale, eye.Z);
         static byte Tone(float value) => (byte)Math.Clamp((int)(value * 255f + 0.5f), 0, 255);
     }
 
-    private static byte[]? Png(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size, Vector3 From, Vector3 Light, Vector3? background)
+    private static byte[]? Png(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size, Vector3 From, Vector3 Light, Vector3? background, int finer = 1)
     {
         if (parts.Count == 0 || size < 8) return null;
+        size *= finer;
 
         try
         {
@@ -213,7 +210,7 @@ public static class MeshThumbnail
             foreach (var (a, b, c, colour) in facing)
                 Fill(pixels, depth, size, size, Screen(a), Screen(b), Screen(c), colour);
 
-            return Encode(pixels, size, size);
+            return finer == 1 ? Encode(pixels, size, size) : Encode(Averaged(pixels, size / finer, size / finer, finer), size / finer, size / finer);
 
             Vector3 Eye(Vector3 point)
             {
@@ -228,6 +225,38 @@ public static class MeshThumbnail
             // A picture is a nicety; the file itself matters.
             return null;
         }
+    }
+
+    /// <summary>
+    /// A picture drawn too large, brought down to its size. Colours count for as much as they cover:
+    /// the clear pixels round a part are black underneath, and would give it a dark rim.
+    /// </summary>
+    private static byte[] Averaged(byte[] large, int width, int height, int times)
+    {
+        var pixels = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                int blue = 0, green = 0, red = 0, cover = 0;
+                for (int row = 0; row < times; row++)
+                    for (int column = 0; column < times; column++)
+                    {
+                        int from = ((y * times + row) * width * times + x * times + column) * 4, alpha = large[from + 3];
+                        blue += large[from] * alpha;
+                        green += large[from + 1] * alpha;
+                        red += large[from + 2] * alpha;
+                        cover += alpha;
+                    }
+
+                if (cover == 0) continue;
+                int to = (y * width + x) * 4;
+                pixels[to] = (byte)((blue + cover / 2) / cover);
+                pixels[to + 1] = (byte)((green + cover / 2) / cover);
+                pixels[to + 2] = (byte)((red + cover / 2) / cover);
+                pixels[to + 3] = (byte)((cover + times * times / 2) / (times * times));
+            }
+
+        return pixels;
     }
 
     /// <summary>One triangle into the buffer, nearest to the camera wins.</summary>
