@@ -41,6 +41,24 @@ public class MeshDistanceTests
         Assert.Null(MeshDistance.Between(new Mesh(), Primitives.Box(1, 1, 1)));
 
     /// <summary>
+    /// A hinge's leaves are apart by their clearance. Cut round, they have triangles a few thousandths
+    /// of a millimetre across, and in single precision an edge that came nowhere near one of those was
+    /// found to go through it: every hinge was said to touch.
+    /// </summary>
+    [Theory]
+    [InlineData(0.2f)]
+    [InlineData(0.3f)]
+    [InlineData(0.5f)]
+    public void PartsWithHairThinTrianglesAreAsFarApartAsTheyAre(float clearance)
+    {
+        var hinge = new FastCraft3D.Generators.Hinges.Hinge();
+        var made = hinge.Make(new(Width: 60f, Leaf: 24f, Thickness: 3f, Diameter: 9f, PinDiameter: 3.6f, Clearance: clearance), FastCraft3D.Generators.Printer.Default);
+
+        // A little less than the clearance round the pin, whose circle has corners.
+        Assert.InRange(MeshDistance.Between(made.Parts[0].Mesh, made.Parts[1].Mesh)!.Value.Distance, clearance - 0.03f, clearance + 0.001f);
+    }
+
+    /// <summary>
     /// The boxes within boxes are only there to skip triangles that cannot matter, so trying every
     /// pair has to give the same answer wherever the parts stand.
     /// </summary>
@@ -61,8 +79,8 @@ public class MeshDistanceTests
                     everyPair = MathF.Min(everyPair, MeshDistance.Between(One(a, i), One(b, j))!.Value.Distance);
 
             var found = MeshDistance.Between(a, b)!.Value;
-            Assert.Equal(everyPair, found.Distance, 4);
-            Assert.Equal(found.Distance, Vector3.Distance(found.OnA, found.OnB), 4);
+            Assert.InRange(found.Distance, everyPair - 1e-4f, everyPair + 1e-4f);
+            Assert.InRange(Vector3.Distance(found.OnA, found.OnB), found.Distance - 1e-4f, found.Distance + 1e-4f);
         }
 
         static Mesh One(Mesh from, int i) => new(

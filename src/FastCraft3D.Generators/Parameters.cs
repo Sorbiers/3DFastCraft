@@ -214,14 +214,14 @@ public sealed record GeneratorParameter(
         _ => Default
     };
 
-    /// <summary>"SlidingLid" read as "Sliding lid".</summary>
+    /// <summary>"SlidingLid" read as "Sliding lid". Capitals in a row are a name of their own: PETG, AA.</summary>
     internal static string Words(string name)
     {
         var text = new StringBuilder();
         for (int i = 0; i < name.Length; i++)
         {
             char c = name[i];
-            if (i > 0 && char.IsUpper(c)) text.Append(' ').Append(char.ToLowerInvariant(c));
+            if (i > 0 && char.IsUpper(c) && !char.IsUpper(name[i - 1])) text.Append(' ').Append(char.ToLowerInvariant(c));
             else text.Append(c);
         }
 

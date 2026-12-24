@@ -8322,8 +8322,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// added as a cutter to place and Subtract. With several selected - a lid on its box, plates to
     /// be bolted together - the holes go through all of them at once, lined up, so they join.
     ///
-    /// The red cutter has the handles while the panel is open. It starts at the middle of the part's
-    /// top, pointing down; moved and turned, the holes go wherever it is put - into a side, at an
+    /// The red cutter has the handles while the panel is open. It starts on the part's surface, at its
+    /// middle from above, pointing down; moved and turned, the holes go wherever it is put - into a side, at an
     /// angle - and are cut where it stands. All the way through, each hole is as long as the part is
     /// deep along that hole, found by casting down its axis, so a nut pocket lands in the far face
     /// rather than somewhere past it. The cut is refused rather than kept if the part comes back with
@@ -8352,6 +8352,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         // takes it away as it closes - before the button's answer comes back here - so it has to be
         // read then: read afterwards, there was no cutter left to read, and Cut quietly did nothing.
         TransformState? place = null;
+
+        // The surface there, and not the part's highest point: over the leaf of a hinge the cutter hung
+        // level with the knuckles, and its countersinks cut nothing but air. The highest point is for
+        // where there is no surface, as in the middle of a ring.
+        float TopAt(Bounds reach)
+        {
+            var under = new Vector3(reach.Center.X, reach.Center.Y, reach.Min.Z - 1f);
+            return HoleCutter.FarSide(targetWorld!, under, Vector3.UnitZ) is { } up ? under.Z + up : reach.Max.Z;
+        }
 
         // Each hole's cutter in the preview's own frame, the handles at its origin.
         List<Mesh>? Cutters(HoleOptions options, bool through, TransformState at)
@@ -8412,7 +8421,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 ? TransformState.Capture(shown)
                 : new TransformState(
                     targetBounds is { } reach
-                        ? new Vector3(reach.Center.X, reach.Center.Y, reach.Max.Z)
+                        ? new Vector3(reach.Center.X, reach.Center.Y, TopAt(reach))
                         : Vector3.Zero,
                     Vector3.Zero, Vector3.One);
 

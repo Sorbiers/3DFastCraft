@@ -68,6 +68,43 @@ public class LibraryGeneratorTests
         Assert.Equal((83.5f, 41.5f, 21f), (MathF.Round(size.X, 2), MathF.Round(size.Y, 2), MathF.Round(size.Z, 2)));
     }
 
+    /// <summary>
+    /// A bin standing in its plate has the quarter of a millimetre round it that the system is made
+    /// for. The pocket was as wide as the foot - the bin's own outside taken for the cell's - and a bin
+    /// printed a twentieth fat did not go in; the sizes alone, checked one by one, had looked right.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(3, 2)]
+    public void AGridfinityBinGoesIntoItsBaseplateWithAQuarterMillimetreToSpare(int across, int deep)
+    {
+        var bin = Assert.Single(new GridfinityBin().Make(new GridfinityBin.Settings(across, deep, 3), Printer.Default).Parts).Mesh;
+        var plate = Assert.Single(new GridfinityBaseplate().Make(new GridfinityBaseplate.Settings(across, deep), Printer.Default).Parts).Mesh;
+
+        // Sideways, whichever way it is pushed: under the bin there is only the tenth the system leaves.
+        float Pushed(float x, float y) => MeshDistance.Between(MeshTransform.Transformed(bin, Matrix4x4.CreateTranslation(x, y, 0)), plate)!.Value.Distance;
+        Assert.True(Pushed(0, 0) > 0.08f);
+        foreach (var (x, y) in new[] { (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) })
+        {
+            Assert.True(Pushed(x * 0.24f, y * 0.24f) > 0f);
+            Assert.Equal(0f, Pushed(x * 0.27f, y * 0.27f));
+        }
+        Assert.Equal(across * 42f, plate.ComputeBounds().Size.X, 3);
+
+        // The published pocket: 36.3 mm across at the bottom, 37.7 where it is upright.
+        Assert.Equal([(0f, 36.3f), (0.7f, 37.7f), (2.5f, 37.7f)], GridfinitySpec.Pocket.Take(3).Select(p => (p.Z, p.Width)));
+    }
+
+    /// <summary>PETG came out as "P e t g" and AA as "A a": a name was taken apart at each capital.</summary>
+    [Fact]
+    public void NamesInCapitalsAreLeftWhole()
+    {
+        var labels = GeneratorRegistry.All.SelectMany(g => g.Parameters).SelectMany(p => p.Choices).Select(c => c.Label).ToList();
+
+        Assert.DoesNotContain(labels, l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\w( \w)+$"));
+        Assert.Superset(new HashSet<string> { "PLA", "PETG", "ABS", "AA", "AAA", "Lid and sides", "Hole cutter" }, labels.ToHashSet());
+    }
+
     [Theory]
     [InlineData(12f, 2)]
     [InlineData(50f, 3)]

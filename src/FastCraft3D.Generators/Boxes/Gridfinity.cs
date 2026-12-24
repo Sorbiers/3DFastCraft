@@ -27,13 +27,19 @@ public static class GridfinitySpec
         (4.75f, 41.5f, 3.75f)
     ];
 
-    /// <summary>The baseplate's pocket, bottom up: 0.7 at 45 degrees, 1.8 upright, 2.15 at 45 degrees.</summary>
+    /// <summary>
+    /// The baseplate's pocket, bottom up: 0.7 at 45 degrees, 1.8 upright, 2.15 at 45 degrees. It is
+    /// drawn from the whole cell of 42 mm and the foot from a bin's 41.5, which is all the room there is
+    /// between them: a quarter of a millimetre a side. Published, the pocket is 42 across at the top too,
+    /// and the plate comes to an edge of no width between two cells; 0.2 mm of it is left here, for the
+    /// plate to be a solid, and the bin has its quarter there all the same.
+    /// </summary>
     public static readonly (float Z, float Width, float Radius)[] Pocket =
     [
-        (0f, 35.8f, 0.8f),
-        (0.7f, 37.2f, 1.6f),
-        (2.5f, 37.2f, 1.6f),
-        (4.65f, 41.5f, 3.75f)
+        (0f, 36.3f, 1.15f),
+        (0.7f, 37.7f, 1.85f),
+        (2.5f, 37.7f, 1.85f),
+        (4.65f, 41.8f, 3.9f)
     ];
 
     public const float FootHeight = 4.75f;
@@ -115,7 +121,7 @@ public sealed class GridfinityBin : Generator<GridfinityBin.Settings>
 public sealed class GridfinityBaseplate : Generator<GridfinityBaseplate.Settings>
 {
     public override string Id => "box.gridfinity-baseplate";
-    public override int Version => 1;
+    public override int Version => 2; // 2: pockets half a millimetre wider, so that a bin goes in
     public override string Category => "Boxes";
     public override string Title => "Gridfinity baseplate";
     public override string Summary => "The grid Gridfinity bins stand in, open underneath. Several print side by side to fill a drawer.";

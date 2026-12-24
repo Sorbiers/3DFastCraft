@@ -122,6 +122,15 @@ public class McpTests
             var absent = await Assert.ThrowsAsync<McpException>(() => tools.Make("box.enclosure", new() { ["Opening 1 tall"] = "5" }));
             Assert.Contains("only with other settings", absent.Message);
 
+            // One that cannot be made is refused at once and with the panel's reason. The wait for a part
+            // still being made went on for the whole two minutes, for a button that was never coming on.
+            var since = System.Diagnostics.Stopwatch.StartNew();
+            var cannot = await Assert.ThrowsAsync<McpException>(() => tools.Make("hinge.knuckle", new() { ["Knuckles"] = "4" }));
+            Assert.Contains("odd number of knuckles", cannot.Message);
+            var corner = await Assert.ThrowsAsync<McpException>(() => tools.Make("box.enclosure", new() { ["Opening 1"] = "HDMI", ["Opening 1 along"] = "60" }));
+            Assert.Contains("runs into the corner", corner.Message);
+            Assert.True(since.Elapsed < TimeSpan.FromSeconds(30), $"two refusals took {since.Elapsed.TotalSeconds:0} s");
+
             var wrong = await Assert.ThrowsAsync<McpException>(() => tools.Make("box.open", new() { ["Colour"] = "red" }));
             Assert.Contains("Width", wrong.Message);
             await Assert.ThrowsAsync<McpException>(() => tools.Make("box.nonesuch"));

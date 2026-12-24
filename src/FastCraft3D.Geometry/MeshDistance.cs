@@ -90,9 +90,27 @@ public static class MeshDistance
     private static float Apart(in Node a, in Node b) =>
         Vector3.Max(Vector3.Max(a.Min - b.Max, b.Min - a.Max), Vector3.Zero).LengthSquared();
 
-    private readonly record struct Corner3(Vector3 A, Vector3 B, Vector3 C)
+    /// <summary>
+    /// A point in double precision, for everything between two triangles. A part cut out of round ones
+    /// has triangles some thousandths of a millimetre across, and in single precision what is left of
+    /// such a one's area after the rounding is mostly the rounding: an edge a millimetre off was found to
+    /// go through it, and the two leaves of every hinge were said to touch.
+    /// </summary>
+    private readonly record struct Point(double X, double Y, double Z)
     {
-        public Vector3 this[int i] => i switch { 0 => A, 1 => B, _ => C };
+        public static implicit operator Point(Vector3 v) => new(v.X, v.Y, v.Z);
+        public static explicit operator Vector3(Point p) => new((float)p.X, (float)p.Y, (float)p.Z);
+        public static Point operator +(Point a, Point b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+        public static Point operator -(Point a, Point b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+        public static Point operator *(Point a, double by) => new(a.X * by, a.Y * by, a.Z * by);
+        public static double Dot(Point a, Point b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+        public static Point Cross(Point a, Point b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+        public double LengthSquared() => Dot(this, this);
+    }
+
+    private readonly record struct Corner3(Point A, Point B, Point C)
+    {
+        public Point this[int i] => i switch { 0 => A, 1 => B, _ => C };
     }
 
     /// <summary>
@@ -101,13 +119,13 @@ public static class MeshDistance
     /// </summary>
     private static float Triangles(in Corner3 s, in Corner3 t, out Vector3 onS, out Vector3 onT)
     {
-        float best = float.MaxValue;
-        onS = onT = default;
+        double best = double.MaxValue;
+        Point nearS = default, nearT = default;
 
         for (int i = 0; i < 3; i++)
         {
-            if (Crossing(s[i], s[(i + 1) % 3], t) is { } through) { onS = onT = through; return 0f; }
-            if (Crossing(t[i], t[(i + 1) % 3], s) is { } back) { onS = onT = back; return 0f; }
+            if (Crossing(s[i], s[(i + 1) % 3], t) is { } through) { onS = onT = (Vector3)through; return 0f; }
+            if (Crossing(t[i], t[(i + 1) % 3], s) is { } back) { onS = onT = (Vector3)back; return 0f; }
         }
 
         for (int i = 0; i < 3; i++)
@@ -115,76 +133,81 @@ public static class MeshDistance
             for (int j = 0; j < 3; j++)
             {
                 Segments(s[i], s[(i + 1) % 3], t[j], t[(j + 1) % 3], out var p, out var q);
-                float d = Vector3.DistanceSquared(p, q);
-                if (d < best) (best, onS, onT) = (d, p, q);
+                double d = (p - q).LengthSquared();
+                if (d < best) (best, nearS, nearT) = (d, p, q);
             }
 
             var onFace = OnTriangle(s[i], t);
-            float down = Vector3.DistanceSquared(s[i], onFace);
-            if (down < best) (best, onS, onT) = (down, s[i], onFace);
+            double down = (s[i] - onFace).LengthSquared();
+            if (down < best) (best, nearS, nearT) = (down, s[i], onFace);
 
             onFace = OnTriangle(t[i], s);
-            down = Vector3.DistanceSquared(t[i], onFace);
-            if (down < best) (best, onS, onT) = (down, onFace, t[i]);
+            down = (t[i] - onFace).LengthSquared();
+            if (down < best) (best, nearS, nearT) = (down, onFace, t[i]);
         }
 
-        return best;
+        (onS, onT) = ((Vector3)nearS, (Vector3)nearT);
+        return (float)best;
     }
 
     /// <summary>Where a segment goes through a triangle; one lying in its plane is left to the edges.</summary>
-    private static Vector3? Crossing(Vector3 from, Vector3 to, in Corner3 t)
+    private static Point? Crossing(Point from, Point to, in Corner3 t)
     {
         var way = to - from;
         var ab = t.B - t.A;
         var ac = t.C - t.A;
-        var p = Vector3.Cross(way, ac);
-        float det = Vector3.Dot(ab, p);
-        if (MathF.Abs(det) < 1e-12f) return null;
+        var p = Point.Cross(way, ac);
+        double det = Point.Dot(ab, p);
 
-        float inv = 1f / det;
+        // Against what it could be at most, and not as a number by itself: a sliver's is small however it
+        // is crossed.
+        double most = way.LengthSquared() * Point.Cross(ab, ac).LengthSquared();
+        if (det * det <= 1e-18 * most) return null;
+
+        double inv = 1 / det;
         var s = from - t.A;
-        float u = Vector3.Dot(s, p) * inv;
-        if (u < 0f || u > 1f) return null;
+        double u = Point.Dot(s, p) * inv;
+        if (u < 0 || u > 1) return null;
 
-        var q = Vector3.Cross(s, ab);
-        float v = Vector3.Dot(way, q) * inv;
-        if (v < 0f || u + v > 1f) return null;
+        var q = Point.Cross(s, ab);
+        double v = Point.Dot(way, q) * inv;
+        if (v < 0 || u + v > 1) return null;
 
-        float along = Vector3.Dot(ac, q) * inv;
-        return along is >= 0f and <= 1f ? from + way * along : null;
+        double along = Point.Dot(ac, q) * inv;
+        return along is >= 0 and <= 1 ? from + way * along : null;
     }
 
     /// <summary>The nearest points of two segments; either may be of no length.</summary>
-    private static void Segments(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2, out Vector3 on1, out Vector3 on2)
+    private static void Segments(Point p1, Point q1, Point p2, Point q2, out Point on1, out Point on2)
     {
         var d1 = q1 - p1;
         var d2 = q2 - p2;
         var r = p1 - p2;
-        float a = d1.LengthSquared(), e = d2.LengthSquared(), f = Vector3.Dot(d2, r);
-        float s, t;
+        double a = d1.LengthSquared(), e = d2.LengthSquared(), f = Point.Dot(d2, r);
+        double s, t;
 
-        if (a < 1e-12f)
+        if (a < 1e-12)
         {
-            s = 0f;
-            t = e < 1e-12f ? 0f : Math.Clamp(f / e, 0f, 1f);
+            s = 0;
+            t = e < 1e-12 ? 0 : Math.Clamp(f / e, 0, 1);
         }
         else
         {
-            float c = Vector3.Dot(d1, r);
-            if (e < 1e-12f)
+            double c = Point.Dot(d1, r);
+            if (e < 1e-12)
             {
-                t = 0f;
-                s = Math.Clamp(-c / a, 0f, 1f);
+                t = 0;
+                s = Math.Clamp(-c / a, 0, 1);
             }
             else
             {
-                float b = Vector3.Dot(d1, d2);
-                float denominator = a * e - b * b;
-                s = denominator > 1e-12f ? Math.Clamp((b * f - c * e) / denominator, 0f, 1f) : 0f;
+                double b = Point.Dot(d1, d2);
+                double denominator = a * e - b * b;
+                s = denominator > 1e-12 ? Math.Clamp((b * f - c * e) / denominator, 0, 1) : 0;
                 t = (b * s + f) / e;
 
-                if (t < 0f) { t = 0f; s = Math.Clamp(-c / a, 0f, 1f); }
-                else if (t > 1f) { t = 1f; s = Math.Clamp((b - c) / a, 0f, 1f); }
+                if (t < 0) { t = 0; s = Math.Clamp(-c / a, 0, 1); }
+                else if (t > 1) { t = 1; s = Math.Clamp((b - c) / a, 0, 1); }
             }
         }
 
@@ -192,35 +215,35 @@ public static class MeshDistance
         on2 = p2 + d2 * t;
     }
 
-    private static Vector3 OnTriangle(Vector3 p, in Corner3 t)
+    private static Point OnTriangle(Point p, in Corner3 t)
     {
         var ab = t.B - t.A;
         var ac = t.C - t.A;
         var ap = p - t.A;
-        float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
-        if (d1 <= 0f && d2 <= 0f) return t.A;
+        double d1 = Point.Dot(ab, ap), d2 = Point.Dot(ac, ap);
+        if (d1 <= 0 && d2 <= 0) return t.A;
 
         var bp = p - t.B;
-        float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
-        if (d3 >= 0f && d4 <= d3) return t.B;
+        double d3 = Point.Dot(ab, bp), d4 = Point.Dot(ac, bp);
+        if (d3 >= 0 && d4 <= d3) return t.B;
 
-        float vc = d1 * d4 - d3 * d2;
-        if (vc <= 0f && d1 >= 0f && d3 <= 0f && d1 - d3 > 0f) return t.A + ab * (d1 / (d1 - d3));
+        double vc = d1 * d4 - d3 * d2;
+        if (vc <= 0 && d1 >= 0 && d3 <= 0 && d1 - d3 > 0) return t.A + ab * (d1 / (d1 - d3));
 
         var cp = p - t.C;
-        float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
-        if (d6 >= 0f && d5 <= d6) return t.C;
+        double d5 = Point.Dot(ab, cp), d6 = Point.Dot(ac, cp);
+        if (d6 >= 0 && d5 <= d6) return t.C;
 
-        float vb = d5 * d2 - d1 * d6;
-        if (vb <= 0f && d2 >= 0f && d6 <= 0f && d2 - d6 > 0f) return t.A + ac * (d2 / (d2 - d6));
+        double vb = d5 * d2 - d1 * d6;
+        if (vb <= 0 && d2 >= 0 && d6 <= 0 && d2 - d6 > 0) return t.A + ac * (d2 / (d2 - d6));
 
-        float va = d3 * d6 - d5 * d4;
-        float bc = d4 - d3, cb = d5 - d6;
-        if (va <= 0f && bc >= 0f && cb >= 0f && bc + cb > 0f) return t.B + (t.C - t.B) * (bc / (bc + cb));
+        double va = d3 * d6 - d5 * d4;
+        double bc = d4 - d3, cb = d5 - d6;
+        if (va <= 0 && bc >= 0 && cb >= 0 && bc + cb > 0) return t.B + (t.C - t.B) * (bc / (bc + cb));
 
         // A sliver has no inside to be over; its edges are measured by the caller in any case.
-        float sum = va + vb + vc;
-        return sum > 0f ? t.A + ab * (vb / sum) + ac * (vc / sum) : t.A;
+        double sum = va + vb + vc;
+        return sum > 0 ? t.A + ab * (vb / sum) + ac * (vc / sum) : t.A;
     }
 
     private readonly record struct Node(Vector3 Min, Vector3 Max, int Left, int Right, int Start, int Count)
@@ -248,7 +271,7 @@ public static class MeshDistance
             for (int i = 0; i < middles.Length; i++)
             {
                 var c = Of(i);
-                middles[i] = (c.A + c.B + c.C) / 3f;
+                middles[i] = (Vector3)((c.A + c.B + c.C) * (1 / 3.0));
             }
             Build(0, order.Length);
         }
@@ -269,8 +292,11 @@ public static class MeshDistance
             for (int i = start; i < start + count; i++)
             {
                 var c = Corners(i);
-                min = Vector3.Min(min, Vector3.Min(c.A, Vector3.Min(c.B, c.C)));
-                max = Vector3.Max(max, Vector3.Max(c.A, Vector3.Max(c.B, c.C)));
+                foreach (var corner in (ReadOnlySpan<Vector3>)[(Vector3)c.A, (Vector3)c.B, (Vector3)c.C])
+                {
+                    min = Vector3.Min(min, corner);
+                    max = Vector3.Max(max, corner);
+                }
                 low = Vector3.Min(low, middles[order[i]]);
                 high = Vector3.Max(high, middles[order[i]]);
             }

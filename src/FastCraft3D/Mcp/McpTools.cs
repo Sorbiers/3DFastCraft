@@ -833,16 +833,25 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         // The panel rebuilds the part after each setting and greys Insert out until it is done. A
         // shingled roof takes a second or so, longer than the quiet a request waits for, and was
         // refused as a part that could not be made, with no reason given because there was none.
+        //
+        // Only while the panel says it is at work. A part that cannot be made leaves the button grey for
+        // good, and waited for until the end it kept the model for two minutes, or lost it: a client gives
+        // up on a call sooner than that. Looked at twice, for the panel may be between two things.
+        string Told() => Plain(Fields(state!["tool"]).Where(f => (string?)f["kind"] == "note" && f["value"] is null)
+            .Select(f => (string?)f["label"]).LastOrDefault(l => l?.Contains(' ') == true || l?.StartsWith("Working", StringComparison.Ordinal) == true)) ?? "";
         var waited = System.Diagnostics.Stopwatch.StartNew();
-        while (InsertButton() is { } busy && Greyed(busy) && waited.Elapsed < Longest)
+        for (int idle = 0; idle < 2 && InsertButton() is { } busy && Greyed(busy) && waited.Elapsed < Longest;)
+        {
             await Task.Delay(200);
+            idle = Told().StartsWith("Working", StringComparison.Ordinal) ? 0 : idle + 1;
+        }
 
         var insert = InsertButton() ?? throw new McpException("The part's panel has no Insert button.");
         if (Greyed(insert))
         {
-            var why = Tool();
+            string why = Told();
             await PutDown();
-            throw new McpException($"The part cannot be made like that: {(string?)why["summary"]} {(string?)why["status"]}".Trim());
+            throw new McpException($"The part cannot be made like that, and nothing was made. {why}".Trim());
         }
         bool finished = await Ask("field", new JsonObject { ["id"] = (string?)insert["id"], ["value"] = "" });
         if (state!["tool"] is not null)

@@ -140,6 +140,33 @@ public class ToolFlowTests
         Assert.True(holeRim.Average(p => p.X) is > 19f and < 21f, $"the hole's rim is round X = {holeRim.Average(p => p.X):0.#}");
     });
 
+    /// <summary>
+    /// The cutter starts on the part, not at the height of its highest point: over the leaf of a hinge it
+    /// hung level with the knuckles, and holes said to be countersunk came out with no countersink.
+    /// </summary>
+    [Fact]
+    public void ACountersunkHoleInALowPartOfAnUnevenPartIsCountersunk() => WithModel(model =>
+    {
+        // A plate 4 mm thick with a post 20 mm tall at one end of it.
+        var mesh = FastCraft3D.Geometry.Csg.ManifoldCsg.UnionAll([Primitives.Box(60, 20, 4), MeshTransform.Transformed(Primitives.Box(6, 20, 20), Matrix4x4.CreateTranslation(-27, 0, 8))])!;
+        var step = new SceneObject("Step", mesh) { Position = new Vector3(0, 0, 2) };
+        model.Scene.Objects.Add(step);
+        step.IsSelected = true;
+        model.RefreshSelection();
+        double before = step.ToWorldMesh().ComputeSignedVolume();
+
+        float starts = float.NaN;
+        AnswerPanel(model, "AcceptButton", () => starts = model.Scene.Selection.Single().Position.Z);
+        model.InsertHoleCommand.Execute(null);
+        PumpUntil(() => !model.Scene.Objects.Contains(step) && !model.IsBusy);
+
+        Assert.Equal(4f, starts, 2);
+
+        // The shank alone, 3.6 mm through 4 mm, is 40.7 mm3.
+        Assert.Contains("countersunk", model.Status);
+        Assert.True(before - Assert.Single(model.Scene.Objects).ToWorldMesh().ComputeSignedVolume() > 55);
+    });
+
     [Fact]
     public void ACutterIsAddedWhereItWasPut() => WithModel(model =>
     {
