@@ -8,7 +8,7 @@ namespace FastCraft3D.Generators.Organisers;
 public sealed class Drawers : Generator<Drawers.Settings>
 {
     public override string Id => "organiser.drawers";
-    public override int Version => 1;
+    public override int Version => 2; // 2: the cabinet lies on its back to print
     public override string Category => "Organizers";
     public override string Title => "Drawers and cabinet";
     public override string Summary => "A cabinet and the drawers that slide into it, each with a pull.";
@@ -47,7 +47,15 @@ public sealed class Drawers : Generator<Drawers.Settings>
             .ToList();
 
         token.ThrowIfCancellationRequested();
-        var parts = new List<(string, string, Mesh, Matrix4x4?)> { ("Cabinet", "cabinet", Shapes.Subtract(cabinet, slots), Matrix4x4.Identity) };
+
+        // Printed on its back, the slots open upwards. It was printed standing, and every shelf was a
+        // bridge as wide as the cabinet with nothing under it.
+        var laid = Matrix4x4.CreateRotationX(-MathF.PI / 2f);
+        Matrix4x4.Invert(laid, out var stood);
+        var parts = new List<(string, string, Mesh, Matrix4x4?)>
+        {
+            ("Cabinet", "cabinet", MeshTransform.Transformed(Shapes.Subtract(cabinet, slots), laid), stood)
+        };
 
         float width = slotWidth - 2 * s.Fit;
         float height = slot - s.Fit;
@@ -64,7 +72,7 @@ public sealed class Drawers : Generator<Drawers.Settings>
             parts.Add(($"Drawer {i + 1}", $"drawer {i + 1}", drawer, together));
         }
 
-        return new Generated(Shapes.InARow(parts), [$"{s.Count} drawers, {width:0} x {depth:0} x {height:0} mm each outside."]);
+        return new Generated(Shapes.InARow(parts), [$"{s.Count} drawers, {width:0} x {depth:0} x {height:0} mm each outside.", "The cabinet prints on its back, without supports."]);
 
         float Floor(int i) => s.Wall + i * (slot + s.Wall);
     }

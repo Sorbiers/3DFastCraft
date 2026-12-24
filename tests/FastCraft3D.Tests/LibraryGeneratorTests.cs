@@ -129,6 +129,51 @@ public class LibraryGeneratorTests
         Assert.Equal(2.2f, ((LiddedBox.Settings)chosen).Wall, 3);
     }
 
+    [Theory]
+    [InlineData(3f, 4, 3)]
+    [InlineData(30f, 8, 3)]
+    [InlineData(30f, 12, 10)]
+    public void ATraysDividersStayInsideItsRoundCorners(float radius, int across, int deep)
+    {
+        var tray = Assert.Single(new DividedTray().Make(new DividedTray.Settings(Radius: radius, Columns: across, Rows: deep), Printer.Default).Parts).Mesh;
+        var outline = Shapes.Prism(Shapes.RoundedRect(120.02f, 80.02f, radius + 0.01f), -1, 100);
+
+        double inside = FastCraft3D.Geometry.Csg.ManifoldCsg.Intersect(tray, outline)!.ComputeSignedVolume();
+        Assert.Equal(tray.ComputeSignedVolume(), inside, 0.5);
+        Assert.Single(MeshComponents.Split(tray));
+    }
+
+    /// <summary>
+    /// The way up the cabinet prints there is nothing over air: it was printed standing, each shelf a
+    /// bridge a hand wide. Put together it stands, with each drawer in its slot and clear of it.
+    /// </summary>
+    [Fact]
+    public void ACabinetPrintsWithNoShelfInTheAirAndStandsUpWithItsDrawers()
+    {
+        var made = new Drawers().Make(new Drawers.Settings(), Printer.Default);
+        var cabinet = made.Parts.Single(p => p.Role == "cabinet");
+
+        double over = 0;
+        for (int t = 0; t < cabinet.Mesh.Indices.Count; t += 3)
+        {
+            Vector3 a = cabinet.Mesh.Positions[cabinet.Mesh.Indices[t]], b = cabinet.Mesh.Positions[cabinet.Mesh.Indices[t + 1]], c = cabinet.Mesh.Positions[cabinet.Mesh.Indices[t + 2]];
+            var way = Vector3.Cross(b - a, c - a);
+            if (way.Z < -0.7f * way.Length() && MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) > 0.1f) over += way.Length() / 2;
+        }
+        Assert.Equal(0, over, 1.0);
+
+        Mesh Together(GeneratedPart p) => MeshTransform.Transformed(p.Mesh, p.Assembled ?? Matrix4x4.Identity);
+        var stands = Together(cabinet).ComputeBounds();
+        Assert.Equal((100f, 100f, 90f), (MathF.Round(stands.Size.X, 2), MathF.Round(stands.Size.Y, 2), MathF.Round(stands.Size.Z, 2)));
+        foreach (var drawer in made.Parts.Where(p => p != cabinet))
+        {
+            var at = Together(drawer);
+            Assert.True(at.ComputeBounds().Min.Z > stands.Min.Z && at.ComputeBounds().Max.Z < stands.Max.Z);
+            // Lifted off its shelf by a hair, it touches nothing.
+            Assert.True(MeshDistance.Between(Together(cabinet), MeshTransform.Transformed(at, Matrix4x4.CreateTranslation(0, 0, 0.1f)))!.Value.Distance > 0.05f);
+        }
+    }
+
     /// <summary>A coin as deep as its pocket has no edge to get it out by, and the preset made just that.</summary>
     [Fact]
     public void EveryPresetOfTheBatteryHolderLeavesSomethingToTakeTheCellBy()

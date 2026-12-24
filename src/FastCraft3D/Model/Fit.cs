@@ -31,8 +31,11 @@ public sealed record Fit(Vector3 Overlap, double SharedMm3, MeshDistance.Nearest
         // parts themselves: from the boxes, round parts 2.6 mm apart were said to touch.
         if (high.X > low.X && high.Y > low.Y && high.Z > low.Z)
         {
-            // Through LocalCsg for Manifold first: a torn intersection measures the wrong volume.
-            var shared = LocalCsg.Apply(one, other, BooleanOp.Intersect);
+            // Manifold's own answer, whatever its edges are like: it is only measured here. Two threads in
+            // each other share a hundred slivers that touch at their corners, which is no solid to keep but
+            // has the right volume; held to being one, it was turned down, and the old engine was at the
+            // same question for two minutes with the window frozen. That one is for what Manifold cannot read.
+            var shared = ManifoldCsg.Intersect(one, other) ?? LocalCsg.Apply(one, other, BooleanOp.Intersect);
             double volume = Math.Abs(shared.ComputeSignedVolume());
             if (volume >= 1e-6) return new Fit(shared.ComputeBounds().Size, volume, null);
         }

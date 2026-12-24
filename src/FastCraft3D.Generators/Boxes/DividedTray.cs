@@ -55,16 +55,22 @@ public sealed class DividedTray : Generator<DividedTray.Settings>
         float half = s.Divider / 2f;
 
         // Each reaching halfway into the walls and a little into the floor, so they join rather than touch.
+        // One that comes to a round corner is cut to it: made for a straight wall, its end stood out
+        // through the corner.
+        float straightX = s.Width / 2f - s.Radius, straightY = s.Depth / 2f - s.Radius;
+        Mesh Kept(Mesh divider, bool corner) => !corner ? divider : Shapes.Intersect(divider,
+            Shapes.Prism(Shapes.RoundedRect(s.Width - s.Wall, s.Depth - s.Wall, MathF.Max(s.Radius - s.Wall / 2f, 0)), 0, s.Height));
+
         for (int c = 1; c < s.Columns; c++)
         {
             float x = -innerWidth / 2f + c * innerWidth / s.Columns;
-            pieces.Add(Shapes.Box(x - half, -s.Depth / 2f + s.Wall / 2f, s.Floor / 2f, x + half, s.Depth / 2f - s.Wall / 2f, top));
+            pieces.Add(Kept(Shapes.Box(x - half, -s.Depth / 2f + s.Wall / 2f, s.Floor / 2f, x + half, s.Depth / 2f - s.Wall / 2f, top), MathF.Abs(x) + half > straightX));
         }
 
         for (int r = 1; r < s.Rows; r++)
         {
             float y = -innerDepth / 2f + r * innerDepth / s.Rows;
-            pieces.Add(Shapes.Box(-s.Width / 2f + s.Wall / 2f, y - half, s.Floor / 2f, s.Width / 2f - s.Wall / 2f, y + half, top));
+            pieces.Add(Kept(Shapes.Box(-s.Width / 2f + s.Wall / 2f, y - half, s.Floor / 2f, s.Width / 2f - s.Wall / 2f, y + half, top), MathF.Abs(y) + half > straightY));
         }
 
         token.ThrowIfCancellationRequested();
