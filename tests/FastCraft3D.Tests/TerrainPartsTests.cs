@@ -173,8 +173,9 @@ public class TerrainPartsTests
 
         Assert.Equal([1, 2, 3], laid.Select(o => o.Plate).Distinct().Order());
         Assert.Equal("Village keys", laid.Single(o => o.Plate == 3).Name);
-        Assert.All(laid, o => Assert.Same(laid[0].Assembly, o.Assembly));
-        Assert.NotNull(laid[0].Assembly);
+        // Each kind by its own name, over all the tiles it is on; one on a single tile, and the keys, by themselves.
+        Assert.Equal(["Village ground", "Village roads"], laid.Where(o => o.Assembly is not null).Select(o => o.Assembly!.Name).Distinct().Order());
+        Assert.All(laid.Where(o => o.Assembly is not null), o => Assert.EndsWith(o.Assembly!.Name["Village".Length..], o.Name));
 
         var water = laid.Where(o => o.Name.EndsWith("water")).ToList();
         Assert.Equal(["Village B1 water"], water.Select(o => o.Name));
@@ -183,6 +184,21 @@ public class TerrainPartsTests
         // A road lies in its own tile, wherever that was moved to.
         var tile = laid.Single(o => o.Name == "Village B1 ground").WorldBounds;
         Assert.InRange(water[0].WorldBounds.Center.X, tile.Min.X, tile.Max.X);
+    });
+
+    [Fact]
+    public void ManyKeysGoOnAsManyPlatesAsTheyTakeAndAPlainTileSetIsOneAssembly() => Sta(() =>
+    {
+        var model = new MainViewModel();
+        var set = Made(new TerrainOptions { Width = 1400, Detail = 201, Base = 3, Tile = (180, 180), Keys = true });
+        var laid = model.Laid(set, "Valley", false);
+
+        var keys = laid.Where(o => o.Name.StartsWith("Valley keys")).ToList();
+        Assert.True(set.Keys.Count > 60 && keys.Count > 0, $"{set.Keys.Count} keys");
+        Assert.All(keys, k => Assert.True(k.WorldBounds.Size.X <= model.PlateWidth && k.WorldBounds.Size.Y <= model.PlateDepth, $"{k.WorldBounds.Size}"));
+        Assert.Equal(keys.Count, keys.Select(k => k.Plate).Distinct().Count());
+        Assert.Equal(set.Keys.Sum(k => k.ComputeSignedVolume()), keys.Sum(k => k.Mesh.ComputeSignedVolume()), 1.0);
+        Assert.Equal("Valley", Assert.Single(laid.Where(o => o.Assembly is not null).Select(o => o.Assembly!).Distinct()).Name);
     });
 
     [Fact]

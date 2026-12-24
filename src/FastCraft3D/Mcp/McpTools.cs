@@ -84,7 +84,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           saves it in one call. Choices are given by their names. Settings left out are at their defaults.
         - When something is refused, the reason is in the result's notices or status. Do not repeat
           the same call; change what it says is wrong, or undo.
-        - save_file writes STL, 3MF or OBJ.
+        - save_file writes STL, 3MF or OBJ. photo makes a picture to show the person when the work is done.
         """;
 
     private const string Commands = """
@@ -587,6 +587,33 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             string text = $"{parts.Count} part(s), {triangles:N0} triangles, seen from azimuth {azimuth:0.#} and elevation {elevation:0.#} degrees, {pixels} pixels square. "
                           + "Faces that look away from the camera are not drawn, so a part turned inside out shows as missing. "
                           + Kept(png, "view");
+            return [ImageContentBlock.FromBytes(png, "image/png"), new TextContentBlock { Text = text }];
+        }
+        catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
+        finally { gate.Release(); }
+    }
+
+    [McpServerTool(Name = "photo", ReadOnly = true), Description(
+        "A picture of the model to show the person: in perspective, on a pale floor, with soft light and shadows, like a product photograph. " +
+        "Take one when the work is done, and give them its file. For your own checking use view, which has no perspective and hides nothing in shadow.")]
+    public async Task<IEnumerable<ContentBlock>> Photo(
+        [Description("Degrees round from the front toward the right.")] double azimuth = 32,
+        [Description("Degrees up from level, -90 to 90. Low, 10 to 25, looks like standing before it.")] double elevation = 20,
+        [Description("Pixels across, 320 to 1920.")] int width = 1280,
+        [Description("Pixels down, 320 to 1920.")] int height = 960,
+        bool selected_only = false)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            await Ensure();
+            var parts = await session!.ShownParts(selected_only ? client!.Id : null);
+            if (parts.Count == 0) throw new McpException(selected_only ? "Nothing shown is selected." : "There is nothing on the plate to show.");
+
+            (int across, int down) = (Math.Clamp(width, 320, 1920), Math.Clamp(height, 320, 1920));
+            var png = await Task.Run(() => FastCraft3D.View.StudioShot.Png(parts, across, down, (float)azimuth, (float)elevation))
+                      ?? throw new McpException("The parts could not be drawn.");
+            string text = $"{parts.Count} part(s) from azimuth {azimuth:0.#} and elevation {elevation:0.#} degrees, {across} x {down} pixels. " + Kept(png, "photo");
             return [ImageContentBlock.FromBytes(png, "image/png"), new TextContentBlock { Text = text }];
         }
         catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }

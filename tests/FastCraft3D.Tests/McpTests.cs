@@ -70,6 +70,10 @@ public class McpTests
             Assert.IsType<ImageContentBlock>(picture[0]);
 
             // From behind and below, small: still a picture, and it says what it shows.
+            var photo = (await tools.Photo(width: 400, height: 320)).ToList();
+            Assert.IsType<ModelContextProtocol.Protocol.ImageContentBlock>(photo[0]);
+            Assert.Contains("400 x 320 pixels. Saved as ", ((ModelContextProtocol.Protocol.TextContentBlock)photo[1]).Text);
+
             var view = (await tools.View(azimuth: 180, elevation: -20, size: 300)).ToList();
             Assert.IsType<ImageContentBlock>(view[0]);
             Assert.Contains("1 part(s)", Assert.IsType<TextContentBlock>(view[1]).Text);

@@ -64,7 +64,10 @@ public partial class MainViewModel
     /// <summary>
     /// The parts of a survey as objects: each kind in its color and filament, each tile on a plate of
     /// its own, standing as they go together with a little air at the seams to tell them by. The keys lie
-    /// in front, on the plate after the last.
+    /// in front, on the plates after the last.
+    ///
+    /// In tiles, each kind is an assembly: all the plants are hidden, or the water picked, by one name. As
+    /// one assembly, thirty-six tiles of a valley were a list of 126 parts with nothing to tell them apart by.
     /// </summary>
     internal List<SceneObject> Laid(TerrainSet set, string name, bool separate)
     {
@@ -90,16 +93,34 @@ public partial class MainViewModel
                 new Vector3((p.Column - (set.Columns - 1) / 2f) * air, (p.Row - (set.Rows - 1) / 2f) * air, 0));
         }).ToList();
 
+        // Before the keys: those are for all of it, and stay by themselves.
+        if (tiled && separate)
+            foreach (var kind in kinds)
+                AssembleNew($"{name} {TerrainWords.Of(kind).Name.ToLowerInvariant()}", made.Where((_, i) => set.Parts[i].Matter == kind).ToList());
+        else if (tiled) AssembleNew(name, made);
+
         if (set.Keys.Count > 0)
         {
             float front = made.Min(o => o.WorldBounds.Min.Y), left = made.Min(o => o.WorldBounds.Min.X);
-            var keys = Mesh.Combine(set.Keys);
-            var box = keys.ComputeBounds();
-            made.Add(Made($"{name} keys", keys, separate ? TerrainWords.Of(TerrainMatter.Ground).Colour : plain, 1, set.Columns * set.Rows + 1,
-                new Vector3(left - box.Min.X, front - 10 - box.Max.Y, 0)));
+
+            // As many as go on a plate, and the rest on the next: in one strip, the keys of a large landscape
+            // were half a metre long.
+            var each = set.Keys.Select(k => k.ComputeBounds().Size).Aggregate(Vector3.Max) + new Vector3(4, 4, 0);
+            int across = Math.Max(1, (int)((PlateWidth - 10) / each.X)), deep = Math.Max(1, (int)((PlateDepth - 10) / each.Y));
+            var plates = set.Keys.Chunk(across * deep).ToList();
+            for (int n = 0; n < plates.Count; n++)
+            {
+                var keys = Mesh.Combine(plates[n].Select((k, i) =>
+                {
+                    var box = k.ComputeBounds();
+                    return MeshTransform.Transformed(k, Matrix4x4.CreateTranslation(i % across * each.X - box.Min.X, -(i / across) * each.Y - box.Max.Y, -box.Min.Z));
+                }).ToList());
+                made.Add(Made($"{name} keys{(plates.Count > 1 ? $" {n + 1}" : "")}", keys, separate ? TerrainWords.Of(TerrainMatter.Ground).Colour : plain, 1,
+                    set.Columns * set.Rows + 1 + n, new Vector3(left + n * (PlateWidth + 10), front - 10, 0)));
+            }
         }
 
-        AssembleNew(name, made);
+        if (!tiled) AssembleNew(name, made);
         if (tiled) terrainNote = $". {set.Columns} x {set.Rows} tiles, each on a plate of its own: Export offers One file per plate";
         return made;
     }
