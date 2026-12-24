@@ -3555,13 +3555,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         var target = Scene.Selection.First();
         var world = target.ToWorldMesh();
-        float angle = overhangAngle;
+        float angle = overhangAngle, bridge = overhangBridge;
 
         var token = StartWork($"Weighing up {target.Name}");
         List<StandingChoice> choices;
         try
         {
-            choices = await Task.Run(() => BestFace.Rank(world, RestingFaces.Find(world), angle, token: token), token);
+            choices = await Task.Run(() => BestFace.Rank(world, RestingFaces.Find(world), angle, token: token, bridge: bridge), token);
         }
         catch (Exception abort) when (WasAborted(abort))
         {
@@ -5661,12 +5661,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         if (asItStands < 1.0 || Scene.Shown.Count != 1) return;
 
         var world = Scene.Shown[0].ToWorldMesh();
-        float angle = overhangAngle;
+        float angle = overhangAngle, bridge = overhangBridge;
 
         List<StandingChoice> choices;
         try
         {
-            choices = await Task.Run(() => BestFace.Rank(world, RestingFaces.Find(world), angle));
+            choices = await Task.Run(() => BestFace.Rank(world, RestingFaces.Find(world), angle, bridge: bridge));
         }
         catch
         {
@@ -8990,7 +8990,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 {
                     before[i].ApplyTo(selection[i]);
                     var world = selection[i].ToWorldMesh();
-                    var ranked = BestFace.Rank(world, RestingFaces.Find(world), overhangAngle);
+                    var ranked = BestFace.Rank(world, RestingFaces.Find(world), overhangAngle, bridge: overhangBridge);
                     faces[i] = ranked.Count > 0 ? ranked[0].Normal : null;
                 }
             }
@@ -11603,6 +11603,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Status = triangles > 200_000
                 ? $"Imported {imported.Count} {what}, {triangles:N0} triangles - boolean operations on a mesh this dense will be slow"
                 : $"Imported {imported.Count} {what}, {triangles:N0} triangles";
+            Status += terrainNote;
+            terrainNote = "";
         }
         catch (Exception ex)
         {

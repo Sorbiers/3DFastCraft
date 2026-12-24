@@ -163,4 +163,34 @@ public class TerrainTests
         var made = new FastCraft3D.Generators.Terrain.LidarTerrain().Make(new FastCraft3D.Generators.Terrain.LidarTerrain.Settings(), FastCraft3D.Generators.Printer.Default);
         Assert.All(made.Parts, p => Assert.True(p.Mesh.CheckHealth().IsWatertight));
     }
+
+    /// <summary>A scan of a garden, in metres from its own corner, has numbers as small as degrees and was made hundreds of kilometres wide.</summary>
+    [Theory]
+    [InlineData(0.001, false)]
+    [InlineData(0.0000001, true)]
+    public void ASmallScanInMetresIsNotTakenForDegrees(double scale, bool degrees)
+    {
+        string path = Survey();
+        try
+        {
+            // The same file with its box and its steps made those of a plot 4 by 2 across.
+            var bytes = File.ReadAllBytes(path);
+            var b = bytes.AsSpan();
+            for (int k = 0; k < 2; k++) BinaryPrimitives.WriteDoubleLittleEndian(b[(131 + 8 * k)..], scale);
+            foreach (int k in new[] { 3, 4 }) BinaryPrimitives.WriteDoubleLittleEndian(b[(131 + 8 * k)..], 0);
+            int count = (int)BinaryPrimitives.ReadUInt32LittleEndian(b[107..]), length = BinaryPrimitives.ReadUInt16LittleEndian(b[105..]);
+            for (int n = 0; n < count; n++)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(b[(227 + n * length)..], (int)(n % 100 * 0.04 / scale));
+                BinaryPrimitives.WriteInt32LittleEndian(b[(231 + n * length)..], (int)(n / 100 * 100 / (double)count * 2 / scale));
+            }
+            foreach (int k in new[] { 6, 7, 8, 9 }) BinaryPrimitives.WriteDoubleLittleEndian(b[(131 + 8 * k)..], 0);
+            File.WriteAllBytes(path, bytes);
+
+            var survey = LasFile.Survey(path);
+            Assert.Equal(degrees, survey.Geographic);
+            Assert.Equal(degrees ? 111_320 * 4 : 4, survey.Bounds.Across, degrees ? 10_000 : 0.1);
+        }
+        finally { File.Delete(path); }
+    }
 }

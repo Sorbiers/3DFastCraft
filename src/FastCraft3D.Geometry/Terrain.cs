@@ -29,13 +29,31 @@ public sealed record TerrainBounds(double MinX, double MinY, double MaxX, double
 
 public sealed record TerrainOptions
 {
-    public const float MinWidth = 10f, MaxWidth = 1000f;
-    public const int MinDetail = 20, MaxDetail = 800;
+    public const float MinWidth = 10f, MaxWidth = 3000f;
+    public const int MinDetail = 20, MaxDetail = 1600;
     public const float MinBase = 0.4f, MaxBase = 50f;
     public const float MinExaggeration = 0.1f, MaxExaggeration = 20f;
 
     /// <summary>The longer side, in mm.</summary>
     public float Width { get; init; } = 150f;
+
+    /// <summary>
+    /// The size to come out at, west to east and south to north, where that is not the survey's own shape:
+    /// the ground is cropped round its middle to fit it, and never stretched. Its longer side is <see cref="Width"/>.
+    /// </summary>
+    public (float Across, float Along)? Crop { get; init; }
+
+    /// <summary>A part for each kind of thing the survey tells apart, instead of one solid.</summary>
+    public bool Separate { get; init; }
+
+    /// <summary>The most a tile may be each way, for ground larger than the printer's plate. Null keeps it whole.</summary>
+    public (float Across, float Along)? Tile { get; init; }
+
+    /// <summary>Bow-tie keys let in underneath, across every seam between two tiles.</summary>
+    public bool Keys { get; init; }
+
+    /// <summary>The gap round each key.</summary>
+    public float KeyClearance { get; init; } = 0.2f;
 
     /// <summary>Samples along the longer side.</summary>
     public int Detail { get; init; } = 250;
@@ -66,6 +84,12 @@ public sealed record TerrainOptions
 public sealed record HeightGrid(int Columns, int Rows, double Cell, float[] Heights)
 {
     public float At(int i, int j) => Heights[j * Columns + i];
+
+    /// <summary>What stands at each place, where that was asked for.</summary>
+    public TerrainMatter[]? Matter { get; init; }
+
+    /// <summary>The ground at each place, under whatever stands on it.</summary>
+    public float[]? Under { get; init; }
 }
 
 /// <summary>
@@ -82,7 +106,11 @@ public static class Terrain
     /// <summary>Low and high noise: birds, haze and multipath, never wanted.</summary>
     public static bool IsNoise(byte c) => c is 7 or 18;
 
-    public static bool IsGround(byte c) => c is 2 or 9;
+    /// <summary>
+    /// The land and what lies flat on it. Rail and road were left out, though a survey that marks a road
+    /// marks no ground under it: bare ground came out with its roads filled in from the verges.
+    /// </summary>
+    public static bool IsGround(byte c) => c is 2 or 8 or 9 or 10 or 11;
 
     public static bool IsBuilding(byte c) => c is 6 or 17;
 
@@ -97,11 +125,23 @@ public static class Terrain
     public static (int Columns, int Rows, double Cell) Shape(TerrainBounds bounds, TerrainOptions options)
     {
         var o = options.Sane();
+        bounds = Frame(bounds, o);
         double longer = Math.Max(Math.Max(bounds.Across, bounds.Along), 1e-6);
         double cell = longer / (o.Detail - 1);
         int columns = Math.Max(2, (int)Math.Round(bounds.Across / cell) + 1);
         int rows = Math.Max(2, (int)Math.Round(bounds.Along / cell) + 1);
         return (columns, rows, cell);
+    }
+
+    /// <summary>The part of the survey that is made: all of it, or the most of its middle that has the shape asked for.</summary>
+    public static TerrainBounds Frame(TerrainBounds bounds, TerrainOptions options)
+    {
+        if (options.Crop is not { Across: > 0, Along: > 0 } crop) return bounds;
+
+        double metres = Math.Min(bounds.Across / crop.Across, bounds.Along / crop.Along);   // for each mm
+        double x = metres * crop.Across / bounds.MetresPerX / 2, y = metres * crop.Along / bounds.MetresPerY / 2;
+        double midX = (bounds.MinX + bounds.MaxX) / 2, midY = (bounds.MinY + bounds.MaxY) / 2;
+        return bounds with { MinX = midX - x, MaxX = midX + x, MinY = midY - y, MaxY = midY + y };
     }
 
     /// <summary>Triangles a grid this size makes: the top, the walls and the bottom.</summary>
@@ -117,26 +157,67 @@ public static class Terrain
         var o = options.Sane();
         var (columns, rows, cell) = Shape(bounds, o);
 
+        bounds = Frame(bounds, o);
         var heights = new float[columns * rows];
         Array.Fill(heights, float.NaN);
-        int seen = 0;
+        int seen = 0, kept = 0;
+
+        var matter = o.Separate ? new TerrainMatter[heights.Length] : null;
+        var under = o.Separate ? new float[heights.Length] : null;
+        if (under is not null) Array.Fill(under, float.NaN);
 
         foreach (var p in points)
         {
             if (!Keeps(p.Class, o.Surface)) continue;
             if ((++seen & 0xFFFFF) == 0) token.ThrowIfCancellationRequested();
 
-            int i = Math.Clamp((int)Math.Round((p.X - bounds.MinX) * bounds.MetresPerX / cell), 0, columns - 1);
-            int j = Math.Clamp((int)Math.Round((p.Y - bounds.MinY) * bounds.MetresPerY / cell), 0, rows - 1);
+            double x = (p.X - bounds.MinX) * bounds.MetresPerX / cell, y = (p.Y - bounds.MinY) * bounds.MetresPerY / cell;
+
+            // Outside a crop is left out; a point past the edge of the whole survey is the header's rounding.
+            if (o.Crop is not null && (x < -0.5 || y < -0.5 || x > columns - 0.5 || y > rows - 0.5)) continue;
+            kept++;
+
+            int i = (int)Math.Clamp(Math.Round(x), 0, columns - 1);
+            int j = (int)Math.Clamp(Math.Round(y), 0, rows - 1);
             int k = j * columns + i;
             float z = (float)p.Z;
-            if (float.IsNaN(heights[k]) || z > heights[k]) heights[k] = z;
+            if (float.IsNaN(heights[k]) || z > heights[k])
+            {
+                heights[k] = z;
+                if (matter is not null) matter[k] = TerrainParts.Of(p.Class);
+            }
+
+            if (under is not null && IsGround(p.Class) && (float.IsNaN(under[k]) || z > under[k])) under[k] = z;
         }
 
-        if (seen == 0) return null;
+        if (kept == 0) return null;
 
+        if (matter is not null) Spread(matter, heights, columns, rows);
         Fill(heights, columns, rows);
-        return new HeightGrid(columns, rows, cell, heights);
+        if (under is null) return new HeightGrid(columns, rows, cell, heights);
+
+        if (under.All(float.IsNaN)) under = heights;
+        else Fill(under, columns, rows);
+        return new HeightGrid(columns, rows, cell, heights) { Matter = matter, Under = under };
+    }
+
+    /// <summary>The empty cells taken to be what the nearest one is that is not: a gap in a roof is roof.</summary>
+    private static void Spread(TerrainMatter[] matter, float[] heights, int columns, int rows)
+    {
+        var known = heights.Select(h => !float.IsNaN(h)).ToArray();
+        var next = new Queue<int>(Enumerable.Range(0, known.Length).Where(k => known[k]));
+        while (next.TryDequeue(out int k))
+        {
+            int i = k % columns, j = k / columns;
+            foreach (var (a, b) in new[] { (i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1) })
+            {
+                int m = b * columns + a;
+                if (a < 0 || b < 0 || a >= columns || b >= rows || known[m]) continue;
+                known[m] = true;
+                matter[m] = matter[k];
+                next.Enqueue(m);
+            }
+        }
     }
 
     /// <summary>

@@ -7,7 +7,11 @@ namespace FastCraft3D.Io;
 /// <summary>What the header of a LAS file says, and what a look through its points found.</summary>
 public sealed record LasSurvey(
     string File, string Version, int Format, long Points, TerrainBounds Bounds,
-    double LowestZ, double HighestZ, bool Classified, bool HasGround, bool HasBuildings, bool Geographic);
+    double LowestZ, double HighestZ, bool Classified, bool HasGround, bool HasBuildings, bool Geographic)
+{
+    /// <summary>What its points are marked as, of the kinds that can be made into parts of their own.</summary>
+    public IReadOnlyList<TerrainMatter> Kinds { get; init; } = [];
+}
 
 /// <summary>
 /// Reads LiDAR point clouds in the ASPRS LAS format, versions 1.0 to 1.4, every point format.
@@ -81,6 +85,7 @@ public static class LasFile
         bool ground = false, buildings = false, classified = false;
         double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
         double minZ = double.MaxValue, maxZ = double.MinValue;
+        var kinds = new SortedSet<TerrainMatter>();
 
         using (var handle = File.OpenHandle(path))
             for (long n = 0; n < h.Points; n += step)
@@ -91,6 +96,7 @@ public static class LasFile
                 ground |= Terrain.IsGround(p.Class);
                 buildings |= Terrain.IsBuilding(p.Class);
                 classified |= p.Class > 1;
+                kinds.Add(TerrainParts.Of(p.Class));
                 minX = Math.Min(minX, p.X); maxX = Math.Max(maxX, p.X);
                 minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y);
                 minZ = Math.Min(minZ, p.Z); maxZ = Math.Max(maxZ, p.Z);
@@ -107,15 +113,18 @@ public static class LasFile
             throw new InvalidDataException($"{Path.GetFileName(path)} has all its points in one place, so there is no ground to make.");
 
         // Longitude and latitude in degrees: a box no bigger than a degree or two, inside the
-        // globe's numbers. Projected surveys are in metres or feet and run to thousands.
-        bool geographic = x0 >= -180 && x1 <= 180 && y0 >= -90 && y1 <= 90 && x1 - x0 < 5 && y1 - y0 < 5;
+        // globe's numbers. Projected surveys are in metres or feet and run to thousands. A scan of a
+        // room or a garden has numbers as small, in metres from its own corner, and was laid out
+        // hundreds of kilometres wide and flat as a sheet; what tells them apart is how fine a step
+        // the file counts in, for a hundredth of a degree is a kilometre.
+        bool geographic = h.ScaleX < 1e-5 && h.ScaleY < 1e-5 && x0 >= -180 && x1 <= 180 && y0 >= -90 && y1 <= 90 && x1 - x0 < 5 && y1 - y0 < 5;
         double latitude = (y0 + y1) / 2 * Math.PI / 180;
         var bounds = geographic
             ? new TerrainBounds(x0, y0, x1, y1, 111_320 * Math.Cos(latitude), 110_540)
             : new TerrainBounds(x0, y0, x1, y1);
 
         return new LasSurvey(path, h.Version, h.Format, h.Points, bounds,
-            minZ, maxZ, classified, ground, buildings, geographic);
+            minZ, maxZ, classified, ground, buildings, geographic) { Kinds = classified ? [.. kinds] : [] };
     }
 
     /// <summary>Every point, read through in order, a block at a time.</summary>
