@@ -107,6 +107,21 @@ public class McpTests
             var clip = (await tools.Make("clip.snap-fit", new() { ["Material"] = "PETG" }))!;
             Assert.True((bool)clip["watertight"]!);
 
+            // Settings that are there only once others are set: listed with what brings them out, and
+            // taken whatever order they come in.
+            var takes = (await tools.PartSettings("box.enclosure"))!;
+            Assert.Contains("Front, Back, Left, Right; with Opening 1", (string?)takes["appear_later"]!["Opening 1 side"]);
+            Assert.Contains("with Opening 1 Rectangle", (string?)takes["appear_later"]!["Opening 1 tall"]);
+            Assert.Null(takes["appear_later"]!["Opening 1"]);
+            var cased = (await tools.Make("box.enclosure", new()
+            {
+                ["opening 1 width"] = "6", ["Opening 1 side"] = "Left", ["Opening 1"] = "Round hole", ["Board"] = "Raspberry Pi 5", ["Openings for its sockets"] = "false"
+            }))!;
+            Assert.True((bool)cased["watertight"]!);
+            Assert.Null(cased["not_as_given"]);
+            var absent = await Assert.ThrowsAsync<McpException>(() => tools.Make("box.enclosure", new() { ["Opening 1 tall"] = "5" }));
+            Assert.Contains("only with other settings", absent.Message);
+
             var wrong = await Assert.ThrowsAsync<McpException>(() => tools.Make("box.open", new() { ["Colour"] = "red" }));
             Assert.Contains("Width", wrong.Message);
             await Assert.ThrowsAsync<McpException>(() => tools.Make("box.nonesuch"));

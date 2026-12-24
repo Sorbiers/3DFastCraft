@@ -747,13 +747,52 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             ["about"] = WebSession.Library.FirstOrDefault(g => g.Id == part)?.Summary,
             ["settings"] = settings,
         };
+        if (Later(part, settings.Select(s => (string)s!["label"]!)) is { Count: > 0 } later) answer["appear_later"] = later;
         await PutDown();
         return answer;
     });
 
+    /// <summary>
+    /// The settings a part has that its panel does not show as it opens, each with what it takes and
+    /// what brings it out. Unlisted, a model that wanted an opening on the left could only guess that
+    /// there was a side to set.
+    /// </summary>
+    private static JsonObject Later(string part, IEnumerable<string> shown)
+    {
+        var there = shown.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var later = new JsonObject();
+        if (FastCraft3D.Generators.GeneratorRegistry.Find(part) is not { } made) return later;
+
+        foreach (var p in made.Parameters.Where(p => !there.Contains(p.Label)))
+        {
+            string takes = p.Kind switch
+            {
+                FastCraft3D.Generators.ParameterKind.Choice => string.Join(", ", p.Choices.Select(c => c.Label)),
+                FastCraft3D.Generators.ParameterKind.Toggle => "true or false",
+                _ => $"{p.Min:0.##} to {p.Max:0.##}{(p.Unit is null ? "" : $" {p.Unit}")}"
+            };
+            string with = made.Parameters.FirstOrDefault(o => o.Name == p.ShownWhen) is not { } other ? ""
+                : other.Kind == FastCraft3D.Generators.ParameterKind.Choice && p.ShownFor.Count < other.Choices.Count - 1
+                    ? $"; with {other.Label} {string.Join(" or ", other.Choices.Where(c => p.ShownFor.Contains(c.Value)).Select(c => c.Label))}"
+                    : $"; with {other.Label}";
+            later[p.Label] = takes + with + (Tip(p.Hint) is { Length: > 0 } hint ? $". {hint}" : "");
+        }
+        return later;
+    }
+
+    /// <summary>Why a setting was not taken: it is not one of the part's, or the others as they are leave it out.</summary>
+    private static string Absent(string part, string label, JsonObject tool)
+    {
+        var shown = tool["fields"]!.AsArray().OfType<JsonObject>().Where(IsSetting).Select(f => (string)f["label"]!).ToList();
+        var later = Later(part, shown);
+        return later.FirstOrDefault(l => string.Equals(l.Key, label.Trim(), StringComparison.OrdinalIgnoreCase)) is { Key: { } known, Value: { } takes }
+            ? $"{part} has \"{known}\" only with other settings than these: {takes}"
+            : $"{part} has no setting \"{label}\". It takes: {string.Join(", ", shown.Concat(later.Select(l => l.Key)))}.";
+    }
+
     [McpServerTool(Name = "make"), Description(
         "Makes a Library part to your settings in one call and puts it on the plate: settings by their labels as part_settings " +
-        "lists them, choices by name, ticks true or false; what is left out keeps its value. Says how big it came out and " +
+        "lists them - appear_later too, with what brings them out, in any order - choices by name, ticks true or false; what is left out keeps its value. Says how big it came out and " +
         "whether it is closed, and saves it when given a file (.stl, .3mf or .obj).")]
     public Task<JsonNode?> Make(
         [Description("The part's id, from library().")] string part,
@@ -762,17 +801,24 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     {
         await Ensure();
         var tool = await OpenPart(part);
-        var fields = tool["fields"]!.AsArray().OfType<JsonObject>().ToList();
         var instead = new JsonObject();
-        foreach (var (label, wanted) in settings ?? [])
+        var left = (settings ?? []).ToList();
+        JsonObject? There(string label) => (state!["tool"] as JsonObject)?["fields"]?.AsArray().OfType<JsonObject>().Where(IsSetting)
+            .FirstOrDefault(f => string.Equals((string?)f["label"], label.Trim(), StringComparison.OrdinalIgnoreCase));
+        while (left.Count > 0)
         {
-            var field = fields.Where(IsSetting).FirstOrDefault(f => string.Equals((string?)f["label"], label.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (field is null)
+            // Some are there only once another is set - an opening's side, when it is one - so what is not
+            // there yet is come back to, and the order they are given in need not be known.
+            int next = left.FindIndex(s => There(s.Key) is not null);
+            if (next < 0)
             {
+                string why = Absent(part, left[0].Key, tool);
                 await PutDown();
-                throw new McpException($"{part} has no setting \"{label}\". It takes: " +
-                    string.Join(", ", fields.Where(IsSetting).Select(f => (string?)f["label"])) + ".");
+                throw new McpException(why);
             }
+            var (label, wanted) = left[next];
+            left.RemoveAt(next);
+            var field = There(label)!;
             string value;
             try { value = Given(field, wanted); }
             catch (McpException) { await PutDown(); throw; }

@@ -63,6 +63,15 @@
     ]
   },
   {
+    "id": "pi5-case",
+    "prompt": "A case for my Raspberry Pi 5 with all its ports open and vents in the lid, plus a 6 mm round hole in the back for a cable. Save it as pi5-case.stl.",
+    "file": "pi5-case.stl",
+    "expect": { "parts": 2 },
+    "reference": [
+      { "tool": "make", "args": { "part": "box.enclosure", "settings": { "Board": "Raspberry Pi 5", "Openings for its sockets": "true", "Vents": "Lid", "Opening 1": "Round hole", "Opening 1 side": "Back", "Opening 1 width": "6" }, "file": "pi5-case.stl" } }
+    ]
+  },
+  {
     "id": "m10-bolt",
     "prompt": "Print me an M10 bolt, 40 mm long. Save it as m10-bolt.stl.",
     "file": "m10-bolt.stl",

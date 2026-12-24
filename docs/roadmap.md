@@ -54,7 +54,7 @@ new features in phase 2.
 - [x] **Open in slicer**: export and open the result in the slicer installed here, in one step.
 - [x] **User feedback**: an easy way to report a problem or ask for something, from inside the app.
       Before the videos of phase 5 bring new people in.
-- [ ] **Enclosure cutouts**: USB-C, jacks and vents as settings of the enclosure, so it stays editable.
+- [x] **Enclosure cutouts**: USB-C, jacks and vents as settings of the enclosure, so it stays editable.
 
 ## 3. Then: how it looks and feels
 
