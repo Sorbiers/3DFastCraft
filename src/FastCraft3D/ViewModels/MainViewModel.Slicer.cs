@@ -89,11 +89,21 @@ public sealed partial class MainViewModel
             try
             {
                 var parts = ExportComposer.ComposeForObj(subjects);
+                var standing = subjects.Select(PrintPart.Of).ToList();
+                string whole = SuggestedName();
                 string folder = SlicerFolder;
                 string file = await Task.Run(() =>
                 {
                     SlicerCopies.CleanUp(folder, DateTime.UtcNow);
-                    return SlicerCopies.Write(folder, name, DateTime.UtcNow, path => ThreeMf.Write(path, parts));
+                    var blocks = Touching.Blocks(standing);
+                    var named = blocks.Select(b => (NameOf(b, blocks.Count == 1), (IReadOnlyList<int>)b)).ToList();
+                    return SlicerCopies.Write(folder, name, DateTime.UtcNow, path => ThreeMf.Write(path, parts, blocks: named));
+
+                    // The assembly's name when it is one; the project's when it is all there is; or its largest part's.
+                    string NameOf(List<int> block, bool all) =>
+                        standing[block[0]].Assembly is { } assembly && block.All(i => standing[i].Assembly == assembly) ? assembly.Name
+                        : all ? whole
+                        : standing[block.MaxBy(i => standing[i].Health.VolumeCm3)].Name;
                 });
                 (StartSlicer ?? Start)(slicer.Path, file);
             }

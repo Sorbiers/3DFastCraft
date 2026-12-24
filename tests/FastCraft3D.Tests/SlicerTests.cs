@@ -161,6 +161,50 @@ public sealed class SlicerTests : IDisposable
         Assert.Single(asked);
     });
 
+    /// <summary>
+    /// Bambu Studio puts each object down on the bed by itself, so a roof sent as one would lie beside
+    /// its walls. What is loose stays an object of its own, to be moved about there.
+    /// </summary>
+    [Fact]
+    public void PartsThatTouchGoAsOneObjectWithTheirNamesAndFilaments() => WithModel(async (model, handed, _) =>
+    {
+        Add(model, "Walls", 0);
+        var roof = Add(model, "Roof", 0, bottom: 10);
+        roof.Filament = 2;
+        Add(model, "Loose", 40);
+        var set = new Assembly("Pair");
+        Add(model, "Left", 60).Assembly = set;
+        Add(model, "Right", 85).Assembly = set;
+
+        await model.OpenInSlicer(false, new Slicer("Bambu Studio", "bambu.exe"));
+
+        using var zip = System.IO.Compression.ZipFile.OpenRead(handed[0].File);
+        System.Xml.Linq.XDocument Part(string name)
+        {
+            using var stream = zip.GetEntry(name)!.Open();
+            return System.Xml.Linq.XDocument.Load(stream);
+        }
+        var file = Part("3D/3dmodel.model");
+        var ns = file.Root!.Name.Namespace;
+        var byId = file.Descendants(ns + "object").ToDictionary(o => (string)o.Attribute("id")!);
+        var plate = file.Descendants(ns + "item").Select(i => byId[(string)i.Attribute("objectid")!]).ToList();
+        List<string> Made(System.Xml.Linq.XElement o) => o.Descendants(ns + "component").Select(c => (string)byId[(string)c.Attribute("objectid")!].Attribute("name")!).ToList();
+
+        Assert.Equal(["Loose", "Walls", "Pair"], plate.Select(o => (string)o.Attribute("name")!));
+        Assert.Equal([[], ["Walls", "Roof"], ["Left", "Right"]], plate.Select(Made));
+
+        var settings = Part("Metadata/model_settings.config");
+        string Value(System.Xml.Linq.XElement of, string key) => (string)of.Elements("metadata").Single(m => (string)m.Attribute("key")! == key).Attribute("value")!;
+        Assert.Equal(plate.Select(o => (string)o.Attribute("id")!).Order(), settings.Root!.Elements("object").Select(o => (string)o.Attribute("id")!).Order());
+        Assert.Equal([("Left", "1"), ("Loose", "1"), ("Right", "1"), ("Roof", "2"), ("Walls", "1")],
+            settings.Descendants("part").Select(p => (Value(p, "name"), Value(p, "extruder"))).Order());
+
+        // Read back, each stands where it stood.
+        var back = ThreeMf.Read(handed[0].File);
+        Assert.Equal(20f, back.Single(b => b.Name == "Walls").Mesh.ComputeBounds().Size.Z, 3);
+        Assert.Equal(55f, back.Single(b => b.Name == "Pair").Mesh.ComputeBounds().Min.X, 3);
+    });
+
     [Fact]
     public void OfSeveralPlatesItSendsTheOneChosen() => WithModel(async (model, handed, _) =>
     {

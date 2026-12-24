@@ -62,6 +62,12 @@ public static class ThreeMf
     /// </summary>
     private const string SlicerConfigPath = "Metadata/Slic3r_PE_model.config";
 
+    /// <summary>
+    /// The same for Bambu Studio and OrcaSlicer, which do not read PrusaSlicer's. Written with blocks
+    /// alone: without it the parts of one all go by the block's name.
+    /// </summary>
+    private const string BambuConfigPath = "Metadata/model_settings.config";
+
     // --- reading ---------------------------------------------------------------------------------
 
     /// <summary>One part per item on the build plate, in millimetres, named and coloured if the file says.</summary>
@@ -381,9 +387,18 @@ public static class ThreeMf
     /// </summary>
     /// <param name="extra">Parts of the package beside the model, such as a project's own data:
     /// a slicer passes over what it does not know.</param>
-    public static void Write(string path, IReadOnlyList<ObjObject> parts, IReadOnlyList<(string Name, byte[] Data)>? extra = null)
+    /// <param name="blocks">
+    /// Parts to be written as one object made of several, by number, with a name for it; the rest are
+    /// objects by themselves. For Bambu Studio, which puts each object of a file that is not its own
+    /// down on the bed by itself - a roof beside its walls - and asks whether it is all in inches when
+    /// any one of them is under 8 mm3, as the hands of a clock are.
+    /// </param>
+    public static void Write(string path, IReadOnlyList<ObjObject> parts, IReadOnlyList<(string Name, byte[] Data)>? extra = null,
+                             IReadOnlyList<(string Name, IReadOnlyList<int> Parts)>? blocks = null)
     {
         extra ??= [];
+        var joined = (blocks ?? []).Where(b => b.Parts.Count > 1).ToList();
+        var inBlock = joined.SelectMany(b => b.Parts).ToHashSet();
 
         using var file = File.Create(path);
         using var zip = new ZipArchive(file, ZipArchiveMode.Create);
@@ -415,7 +430,7 @@ public static class ThreeMf
                 w.WriteEndElement();
             }
 
-            if (filaments)
+            if (filaments || joined.Count > 0)
             {
                 w.WriteStartElement("Default");
                 w.WriteAttributeString("Extension", "config");
@@ -541,19 +556,48 @@ public static class ThreeMf
                 w.WriteEndElement(); // object
             }
 
+            // After the parts they are made of, which the format asks for.
+            for (int k = 0; k < joined.Count; k++)
+            {
+                w.WriteStartElement("object", CoreNamespace);
+                w.WriteAttributeString("id", BlockId(k));
+                w.WriteAttributeString("type", "model");
+                w.WriteAttributeString("name", joined[k].Name);
+                w.WriteStartElement("components", CoreNamespace);
+                foreach (int i in joined[k].Parts)
+                {
+                    w.WriteStartElement("component", CoreNamespace);
+                    w.WriteAttributeString("objectid", PartId(i));
+                    w.WriteEndElement();
+                }
+                w.WriteEndElement();
+                w.WriteEndElement();
+            }
+
             w.WriteEndElement(); // resources
 
             w.WriteStartElement("build", CoreNamespace);
-            for (int i = 0; i < parts.Count; i++)
+            foreach (string id in Enumerable.Range(0, parts.Count).Where(i => !inBlock.Contains(i)).Select(PartId)
+                         .Concat(Enumerable.Range(0, joined.Count).Select(BlockId)))
             {
                 w.WriteStartElement("item", CoreNamespace);
-                w.WriteAttributeString("objectid", (i + 2).ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("objectid", id);
                 w.WriteEndElement();
             }
             w.WriteEndElement();
 
             w.WriteEndElement(); // model
         });
+
+        if (joined.Count > 0)
+            WriteEntry(zip, BambuConfigPath, w =>
+            {
+                w.WriteStartElement("config");
+                for (int k = 0; k < joined.Count; k++) BambuObject(w, BlockId(k), joined[k].Name, joined[k].Parts);
+                for (int i = 0; i < parts.Count; i++)
+                    if (!inBlock.Contains(i)) BambuObject(w, PartId(i), parts[i].Name, [i]);
+                w.WriteEndElement();
+            });
 
         if (!filaments) return;
 
@@ -587,6 +631,35 @@ public static class ThreeMf
 
             w.WriteEndElement(); // config
         });
+
+        static string PartId(int i) => (i + 2).ToString(CultureInfo.InvariantCulture);
+        string BlockId(int k) => (parts.Count + 2 + k).ToString(CultureInfo.InvariantCulture);
+
+        void BambuObject(XmlWriter w, string id, string name, IReadOnlyList<int> of)
+        {
+            w.WriteStartElement("object");
+            w.WriteAttributeString("id", id);
+            Pair(w, "name", name);
+            Pair(w, "extruder", of.Min(i => Math.Max(1, parts[i].Filament)).ToString(CultureInfo.InvariantCulture));
+            foreach (int i in of)
+            {
+                w.WriteStartElement("part");
+                w.WriteAttributeString("id", PartId(i));
+                w.WriteAttributeString("subtype", "normal_part");
+                Pair(w, "name", parts[i].Name);
+                Pair(w, "extruder", Math.Max(1, parts[i].Filament).ToString(CultureInfo.InvariantCulture));
+                w.WriteEndElement();
+            }
+            w.WriteEndElement();
+        }
+
+        static void Pair(XmlWriter w, string key, string value)
+        {
+            w.WriteStartElement("metadata");
+            w.WriteAttributeString("key", key);
+            w.WriteAttributeString("value", value);
+            w.WriteEndElement();
+        }
     }
 
     private static void Setting(XmlWriter w, string type, string key, string value)

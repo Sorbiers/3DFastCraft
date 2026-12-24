@@ -30,9 +30,6 @@ public sealed class PrintCheck
     /// <summary>How far off the plate, or past an edge, is still where it should be: the last of a sum of floats.</summary>
     private const float Slack = 0.01f;
 
-    /// <summary>How near two parts are when one rests on the other. Well under a layer.</summary>
-    private const float Resting = 0.05f;
-
     /// <summary>Less overhang than this, in square millimetres, is a rounded edge or a letter, and no printer minds.</summary>
     private const double LeastOverhang = 1.0;
 
@@ -84,24 +81,8 @@ public sealed class PrintCheck
         if (parts.All(p => MathF.Abs(p.Bounds.Min.Z) <= Slack))
             return (new(PrintConcern.OnPlate, PrintState.Good, parts.Count == 1 ? "It stands on the plate." : "Everything stands on the plate.", []), lifts);
 
-        var together = new int[parts.Count];
-        for (int i = 0; i < together.Length; i++) together[i] = i;
-        int Root(int i)
-        {
-            while (together[i] != i) i = together[i] = together[together[i]];
-            return i;
-        }
-
-        var surfaces = worlds.Select(w => new Lazy<MeshDistance.Surface>(() => new MeshDistance.Surface(w.Value))).ToList();
-        for (int i = 0; i < parts.Count; i++)
-            for (int j = i + 1; j < parts.Count; j++)
-            {
-                if (Root(i) == Root(j) || !Near(parts[i].Bounds, parts[j].Bounds)) continue;
-                token.ThrowIfCancellationRequested();
-                if (MeshDistance.Between(surfaces[i].Value, surfaces[j].Value) is { } gap && gap.Distance <= Resting
-                    || Holds(parts[i], worlds[i], parts[j], worlds[j]) || Holds(parts[j], worlds[j], parts[i], worlds[i]))
-                    together[Root(i)] = Root(j);
-            }
+        var together = Touching.Together(parts, worlds, token);
+        int Root(int i) => Touching.Root(together, i);
 
         float Lowest(IEnumerable<int> which) => which.Min(i => parts[i].Bounds.Min.Z);
         var everyone = Enumerable.Range(0, parts.Count).ToList();
@@ -133,19 +114,6 @@ public sealed class PrintCheck
         return (said.Count == 0
             ? new(PrintConcern.OnPlate, PrintState.Good, "Everything stands on the plate, or on something that does.", [])
             : new(PrintConcern.OnPlate, sunk.Count > 0 ? PrintState.Bad : PrintState.Look, string.Join(" ", said), Objects(sunk.Union(hanging))), lifts);
-    }
-
-    private static bool Near(Bounds a, Bounds b) =>
-        a.Min.X <= b.Max.X + Resting && b.Min.X <= a.Max.X + Resting
-        && a.Min.Y <= b.Max.Y + Resting && b.Min.Y <= a.Max.Y + Resting
-        && a.Min.Z <= b.Max.Z + Resting && b.Min.Z <= a.Max.Z + Resting;
-
-    /// <summary>Whether one is wholly in the solid of another, where their surfaces come nowhere near each other.</summary>
-    private static bool Holds(PrintPart outer, Lazy<Mesh> outerWorld, PrintPart inner, Lazy<Mesh> innerWorld)
-    {
-        if (!outer.Health.IsWatertight || inner.Bounds.Min.X < outer.Bounds.Min.X || inner.Bounds.Min.Y < outer.Bounds.Min.Y || inner.Bounds.Min.Z < outer.Bounds.Min.Z
-            || inner.Bounds.Max.X > outer.Bounds.Max.X || inner.Bounds.Max.Y > outer.Bounds.Max.Y || inner.Bounds.Max.Z > outer.Bounds.Max.Z) return false;
-        return new SolidLookup(outerWorld.Value).Contains(innerWorld.Value.Positions[0]);
     }
 
     private static PrintAnswer Fits(IReadOnlyList<PrintPart> parts, Vector3 printer, Func<float, string> length)
