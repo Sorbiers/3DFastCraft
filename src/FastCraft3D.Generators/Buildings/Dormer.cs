@@ -126,7 +126,9 @@ public sealed class Dormer : Generator<Dormer.Settings>
         var notes = new List<string>();
         if (s.Glass)
         {
-            parts.Add(new GeneratedPart("Glass", Mesh.Combine(panes.Select(p => Shapes.Box(p.X0, s.Recess - s.GlassThickness, p.Z0, p.X1, s.Recess, p.Z1))), Role: "glass")
+            // A hair in from the frame all round, as the window's and the door's are. See Glazing.Hair.
+            parts.Add(new GeneratedPart("Glass", Mesh.Combine(panes.Select(p => Shapes.Box(
+                p.X0 + Glazing.Hair, s.Recess - s.GlassThickness, p.Z0 + Glazing.Hair, p.X1 - Glazing.Hair, s.Recess - Glazing.Hair, p.Z1 - Glazing.Hair))), Role: "glass")
             {
                 Filament = Glazing.Filament,
                 Colour = Glazing.Colour

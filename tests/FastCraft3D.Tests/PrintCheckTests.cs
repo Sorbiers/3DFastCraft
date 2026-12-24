@@ -137,6 +137,25 @@ public class PrintCheckTests
         Assert.Equal(PrintState.Look, check.State);
     }
 
+    [Fact]
+    public void AShortBridgeIsGoodAndSaidAndALongOneIsWorthALook()
+    {
+        PrintAnswer Doorway(float wide)
+        {
+            var mesh = FastCraft3D.Generators.Shapes.Subtract(FastCraft3D.Generators.Shapes.Box(-30, -5, 0, 30, 5, 30),
+                FastCraft3D.Generators.Shapes.Box(-wide / 2, -6, -1, wide / 2, 6, 20));
+            return Of(Check(new SceneObject("Gate", mesh)), PrintConcern.Overhangs);
+        }
+
+        var low = Doorway(8);
+        Assert.Equal(PrintState.Good, low.State);
+        Assert.Contains("A bridge of 8 mm is short enough to print", low.Said);
+
+        var wide = Doorway(40);
+        Assert.Equal(PrintState.Look, wide.State);
+        Assert.Contains("The longest bridge is 40 mm, over the 10 mm allowed", wide.Said);
+    }
+
     // --- The panel ---------------------------------------------------------------------------
 
     /// <summary>With the window's thread running, as the check goes away from it and comes back.</summary>

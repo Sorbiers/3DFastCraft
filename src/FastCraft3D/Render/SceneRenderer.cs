@@ -78,12 +78,16 @@ public sealed class SceneRenderer : IDisposable
     private static readonly Matrix4x4 MirrorThroughPlate = Matrix4x4.CreateScale(1f, 1f, -1f);
 
     /// <summary>The faces that overhang, drawn over each object while the overhang view is on.</summary>
-    private readonly Dictionary<SceneObject, MeshGeometryModel3D> overhangs = new();
+    private readonly Dictionary<SceneObject, List<MeshGeometryModel3D>> overhangs = new();
     private readonly HashSet<SceneObject> overhangsStale = new();
     private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private bool overhangsQueued;
     private bool showOverhangs;
     private float overhangAngle = Overhangs.DefaultAngle;
+    private float overhangBridge = Bridges.DefaultSpan;
+
+    /// <summary>What a bridge short enough to print is marked in: a cool colour, as it is not a warning.</summary>
+    private static readonly Vector3 BridgeColour = new(0.18f, 0.55f, 0.95f);
     private Vector3 overhangColour = Palette.WarningSwatches[0].Colour;
 
     /// <summary>Stand-ins for the objects a split is being set up on: what stays, then what goes.</summary>
@@ -870,7 +874,7 @@ public sealed class SceneRenderer : IDisposable
         visual.Visibility = draw ? Visibility.Visible : Visibility.Collapsed;
         visual.IsHitTestVisible = !aside;
 
-        if (overhangs.TryGetValue(o, out var shown)) shown.Visibility = visual.Visibility;
+        if (overhangs.TryGetValue(o, out var marks)) foreach (var mark in marks) mark.Visibility = visual.Visibility;
 
         // The outline is a model of its own rather than part of the solid, so left alone it
         // would hang in the air round an object that is no longer drawn.
@@ -888,12 +892,13 @@ public sealed class SceneRenderer : IDisposable
     /// times a second, and turning a dense scan into world space for every one of them would make
     /// the drag itself stutter. Several changes waiting are done once.
     /// </summary>
-    public void ShowOverhangs(bool on, float angleDegrees, Vector3 colour)
+    public void ShowOverhangs(bool on, float angleDegrees, float bridge, Vector3 colour)
     {
         Invalidate();
 
         showOverhangs = on;
         overhangAngle = angleDegrees;
+        overhangBridge = bridge;
         overhangColour = colour;
 
         foreach (var o in visuals.Keys) MarkOverhangs(o);
@@ -922,42 +927,51 @@ public sealed class SceneRenderer : IDisposable
             RemoveOverhangs(o);
             if (!showOverhangs || !visuals.TryGetValue(o, out var visual)) continue;
 
-            var faces = Overhangs.Faces(o.ToWorldMesh(), overhangAngle);
-            if (faces.TriangleCount == 0) continue;
-
-            var shown = new MeshGeometryModel3D
-            {
-                Geometry = MeshConverter.ToGeometry(faces),
-
-                // An overhanging face is, by definition, tilted past the threshold - which more
-                // often than not means it faces away from the light rather than towards it. Lit
-                // the ordinary way, on diffuse and ambient alone, the colour picked for it read
-                // as a dark, muddy version of itself on exactly the faces it is meant to flag.
-                // Mostly emissive instead, so it reads as the colour chosen wherever it is on
-                // the model; diffuse and ambient only add a little shading on top of that.
-                Material = new PhongMaterial
-                {
-                    EmissiveColor = new SharpDX.Color4(overhangColour.X * 0.75f, overhangColour.Y * 0.75f, overhangColour.Z * 0.75f, 1f),
-                    DiffuseColor = new SharpDX.Color4(overhangColour.X * 0.35f, overhangColour.Y * 0.35f, overhangColour.Z * 0.35f, 1f),
-                    AmbientColor = new SharpDX.Color4(overhangColour.X * 0.2f, overhangColour.Y * 0.2f, overhangColour.Z * 0.2f, 1f),
-                    SpecularColor = new SharpDX.Color4(0, 0, 0, 1)
-                },
-                CullMode = SharpDX.Direct3D11.CullMode.Back,
-                DepthBias = -8,
-                IsHitTestVisible = false,
-                Visibility = visual.Visibility
-            };
+            var found = Overhangs.Sorted(o.ToWorldMesh(), overhangAngle, overhangBridge);
+            var shown = new List<MeshGeometryModel3D>();
+            if (found.Faces.TriangleCount > 0) shown.Add(Marked(found.Faces, overhangColour, visual.Visibility));
+            if (found.Bridged.TriangleCount > 0) shown.Add(Marked(found.Bridged, BridgeColour, visual.Visibility));
+            if (shown.Count == 0) continue;
 
             overhangs[o] = shown;
-            root.Children.Add(shown);
+            foreach (var one in shown) root.Children.Add(one);
+        }
+
+        static MeshGeometryModel3D Marked(Mesh faces, Vector3 colour, System.Windows.Visibility visibility)
+        {
+        return new MeshGeometryModel3D
+        {
+            Geometry = MeshConverter.ToGeometry(faces),
+
+            // An overhanging face is, by definition, tilted past the threshold - which more
+            // often than not means it faces away from the light rather than towards it. Lit
+            // the ordinary way, on diffuse and ambient alone, the colour picked for it read
+            // as a dark, muddy version of itself on exactly the faces it is meant to flag.
+            // Mostly emissive instead, so it reads as the colour chosen wherever it is on
+            // the model; diffuse and ambient only add a little shading on top of that.
+            Material = new PhongMaterial
+            {
+                EmissiveColor = new SharpDX.Color4(colour.X * 0.75f, colour.Y * 0.75f, colour.Z * 0.75f, 1f),
+                DiffuseColor = new SharpDX.Color4(colour.X * 0.35f, colour.Y * 0.35f, colour.Z * 0.35f, 1f),
+                AmbientColor = new SharpDX.Color4(colour.X * 0.2f, colour.Y * 0.2f, colour.Z * 0.2f, 1f),
+                SpecularColor = new SharpDX.Color4(0, 0, 0, 1)
+            },
+            CullMode = SharpDX.Direct3D11.CullMode.Back,
+            DepthBias = -8,
+            IsHitTestVisible = false,
+            Visibility = visibility
+        };
         }
     }
 
     private void RemoveOverhangs(SceneObject o)
     {
         if (!overhangs.Remove(o, out var shown)) return;
-        root.Children.Remove(shown);
-        shown.Dispose();
+        foreach (var one in shown)
+        {
+            root.Children.Remove(one);
+            one.Dispose();
+        }
     }
 
     private GroupModel3D? sketchShown;

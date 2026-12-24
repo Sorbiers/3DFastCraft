@@ -17,7 +17,7 @@ public static class Overhangs
     public const float DefaultAngle = 45f;
 
     /// <summary>How near the bed a face may be and still count as standing on it.</summary>
-    private const float OnTheBed = 0.05f;
+    internal const float OnTheBed = 0.05f;
 
     /// <summary>Whether a world-space triangle overhangs past the angle.</summary>
     public static bool IsOverhang(Vector3 a, Vector3 b, Vector3 c, float angleDegrees, float bedZ = 0f)
@@ -51,6 +51,33 @@ public static class Overhangs
         }
 
         return faces;
+    }
+
+    /// <summary>
+    /// The overhanging faces with the bridges among them told apart: those of at most
+    /// <paramref name="bridge"/> millimetres print as they are, and are left out of what wants support.
+    /// </summary>
+    public static Leaning Sorted(Mesh world, float angleDegrees, float bridge, float bedZ = 0f, float lift = 0.03f, CancellationToken token = default)
+    {
+        var found = bridge > 0 ? Bridges.Find(world, bedZ, token) : [];
+        var spared = found.Where(b => b.Span <= bridge + 1e-3f).SelectMany(b => b.Triangles).ToHashSet();
+        Mesh bridged = new(), faces = new();
+
+        double area = 0;
+        for (int t = 0; t + 2 < world.Indices.Count; t += 3)
+        {
+            Vector3 a = world.Positions[world.Indices[t]], b = world.Positions[world.Indices[t + 1]], c = world.Positions[world.Indices[t + 2]];
+            if (!IsOverhang(a, b, c, angleDegrees, bedZ)) continue;
+
+            var normal = Vector3.Cross(b - a, c - a);
+            var up = Vector3.Normalize(normal) * lift;
+            bool crosses = spared.Contains(t / 3);
+            if (!crosses) area += normal.Length() / 2.0;
+            (crosses ? bridged : faces).AddTriangle(a + up, b + up, c + up);
+        }
+
+        return new(faces, bridged, area,
+            found.Where(b => b.Span <= bridge + 1e-3f).Select(b => b.Span).ToList(), found.Where(b => b.Span > bridge + 1e-3f).Select(b => b.Span).ToList());
     }
 
     /// <summary>

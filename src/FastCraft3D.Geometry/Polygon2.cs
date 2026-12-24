@@ -270,6 +270,12 @@ public static class Polygon2
         // font that produces one should give a poor result rather than hang.
         int guard = loop.Count * loop.Count + 16;
 
+        // A corner lying on an ear's edge keeps the ear from being clipped, until nothing else can be.
+        // The inner corners of a stair are all in one line, and rounding put each on the edge of the ear
+        // before it: none could go, and the stair came out without its sides. Clipped then, the edge
+        // passes along the corner, which leaves the outline closed.
+        bool strict = false;
+
         while (remaining.Count > 3 && guard-- > 0)
         {
             bool clipped = false;
@@ -297,7 +303,7 @@ public static class Polygon2
                     var p = loop[other];
                     if (p == a || p == b || p == c) continue;
 
-                    if (!InTriangle(p, a, b, c)) continue;
+                    if (!(strict ? WellInside(p, a, b, c) : InTriangle(p, a, b, c))) continue;
 
                     clear = false;
                     break;
@@ -313,7 +319,8 @@ public static class Polygon2
                 break;
             }
 
-            if (!clipped) break;
+            if (!clipped && strict) break;
+            strict = !clipped;
         }
 
         if (remaining.Count == 3)
@@ -327,6 +334,13 @@ public static class Polygon2
     }
 
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
+
+    /// <summary>Inside by more than a rounding: a hundredth of a thousandth of the triangle's own height.</summary>
+    private static bool WellInside(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        float least = 1e-5f * Cross(b - a, c - a);
+        return Cross(b - a, p - a) > least && Cross(c - b, p - b) > least && Cross(a - c, p - c) > least;
+    }
 
     /// <summary>Inclusive of the edges, so a point sitting on one is not clipped through.</summary>
     private static bool InTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)

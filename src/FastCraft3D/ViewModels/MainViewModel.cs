@@ -5563,6 +5563,22 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    private float overhangBridge = Bridges.DefaultSpan;
+
+    /// <summary>The longest bridge that is left to print without support, in millimetres; nought to mark them all.</summary>
+    public float OverhangBridge
+    {
+        get => overhangBridge;
+        set
+        {
+            Set(ref overhangBridge, Math.Clamp(value, 0f, 200f));
+            ViewChanged?.Invoke();
+            if (showOverhangs) DescribeOverhangs();
+        }
+    }
+
+    public IReadOnlyList<float> OverhangBridges { get; } = [0f, 5f, 10f, 20f, 40f];
+
     /// <summary>What an overhanging face is marked in. The viewer's own, like the grid: not saved with the project.</summary>
     public Vector3 OverhangColour
     {
@@ -5618,12 +5634,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void DescribeOverhangs()
     {
-        double area = Scene.Shown.Sum(o => Overhangs.Area(o.ToWorldMesh(), overhangAngle));
-        Status = area < 1.0
+        var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
+        var found = worlds.Select(w => Overhangs.Sorted(w, overhangAngle, overhangBridge)).ToList();
+        double area = found.Sum(f => f.Area);
+        var crossed = found.SelectMany(f => f.Short).ToList();
+        string bridges = crossed.Count == 0 ? ""
+            : $" - {crossed.Count} bridge{(crossed.Count == 1 ? "" : "s")} up to {unit.From(crossed.Max()):0.##} {unit.Label} left out";
+        Status = (area < 1.0
             ? $"No overhangs steeper than {overhangAngle:0} degrees - nothing needs support"
-            : $"{area / 100.0:0.#} cm² steeper than {overhangAngle:0} degrees from upright will need support or a bridge";
+            : $"{area / 100.0:0.#} cm² steeper than {overhangAngle:0} degrees from upright will need support") + bridges;
 
-        SayWhatTurningWouldSave(area);
+        // Weighed against other faces with its bridges in, as those are weighed with theirs.
+        SayWhatTurningWouldSave(area < 1.0 ? 0 : worlds.Sum(w => Overhangs.Area(w, overhangAngle)));
     }
 
     /// <summary>

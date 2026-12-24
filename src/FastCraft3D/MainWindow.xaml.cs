@@ -2628,7 +2628,7 @@ public partial class MainWindow : Window
         renderer.ShowEdges = viewModel.ShowOrthographic;
         renderer.ShowReflections = viewModel.ShowReflections;
         RefreshFocus();
-        renderer.ShowOverhangs(viewModel.ShowOverhangs, viewModel.OverhangAngle, viewModel.OverhangColour);
+        renderer.ShowOverhangs(viewModel.ShowOverhangs, viewModel.OverhangAngle, viewModel.OverhangBridge, viewModel.OverhangColour);
 
         if (plateShown != PlateNow()) RebuildPlate();
 

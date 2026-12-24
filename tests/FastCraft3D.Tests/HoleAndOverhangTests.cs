@@ -200,4 +200,71 @@ public class HoleAndOverhangTests
         Assert.Equal(400.0, Overhangs.Area(tipped, 45f), 1);
         Assert.Equal(800.0, Overhangs.Area(tipped, 25f), 1);
     }
+
+    // --- Bridges -----------------------------------------------------------------------
+
+    private static Mesh Slab(float x0, float y0, float z0, float x1, float y1, float z1) => FastCraft3D.Generators.Shapes.Box(x0, y0, z0, x1, y1, z1);
+    private static Mesh Join(params Mesh[] parts) => FastCraft3D.Generators.Shapes.Union(parts);
+    private static Mesh Cut(Mesh solid, params Mesh[] tools) => FastCraft3D.Generators.Shapes.Subtract(solid, tools);
+
+    /// <summary>A block 40 long with a doorway through it.</summary>
+    private static Mesh Doorway(float wide) => Cut(Slab(-20, -5, 0, 20, 5, 30), Slab(-wide / 2, -6, -1, wide / 2, 6, 20));
+
+    [Theory]
+    [InlineData(5f, 10f, true)]
+    [InlineData(10f, 10f, true)]
+    [InlineData(20f, 10f, false)]
+    [InlineData(20f, 20f, true)]
+    [InlineData(5f, 0f, false)]
+    public void TheTopOfADoorwayIsABridgeAndNeedsNoSupportUpToALength(float wide, float allowed, bool spared)
+    {
+        var found = Overhangs.Sorted(Doorway(wide), 45f, allowed);
+
+        Assert.Equal(spared ? 0.0 : wide * 10.0, found.Area, 1);
+        Assert.Equal(spared, found.Bridged.TriangleCount > 0);
+        if (spared) Assert.Equal(wide, Assert.Single(found.Short), 2);
+        else if (allowed > 0) Assert.Equal(wide, Assert.Single(found.Long), 2);
+    }
+
+    /// <summary>Each is as level as a doorway's top, and has somewhere a strand would start or end on nothing.</summary>
+    [Fact]
+    public void AShelfATableAndANutsPocketAreNoBridges()
+    {
+        var shelf = Join(Slab(0, 0, 0, 3, 8, 20), Slab(2, 0, 16, 9, 8, 20));
+        var table = Join(Slab(0, 0, 10, 9, 9, 12), Slab(0, 0, 0, 1, 1, 11), Slab(8, 0, 0, 9, 1, 11), Slab(0, 8, 0, 1, 9, 11), Slab(8, 8, 0, 9, 9, 11));
+        var pocket = Cut(Slab(-10, -10, 0, 10, 10, 10), Slab(-4, -4, -1, 4, 4, 5), FastCraft3D.Generators.Shapes.Cylinder(2f, -1, 11));
+
+        foreach (var mesh in new[] { shelf, table, pocket })
+        {
+            var found = Overhangs.Sorted(mesh, 45f, 10f);
+            Assert.Empty(found.Short);
+            Assert.Empty(found.Long);
+            Assert.Equal(Overhangs.Area(mesh, 45f), found.Area, 3);
+        }
+    }
+
+    /// <summary>The short way across counts, however the part is turned, and only up to the middle is it a wall that holds.</summary>
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(17f)]
+    [InlineData(61f)]
+    public void ASlotIsCrossedTheShortWayWhicheverWayItIsTurned(float degrees)
+    {
+        var slot = Cut(Slab(-30, -10, 0, 30, 10, 12), Slab(-25, -3, -1, 25, 3, 8));
+        var turned = MeshTransform.Transformed(slot, Matrix4x4.CreateRotationZ(degrees * MathF.PI / 180f) * Matrix4x4.CreateTranslation(40, -12, 0));
+
+        Assert.Equal(6f, Assert.Single(Bridges.Find(turned)).Span, 1);
+        Assert.Equal(0.0, Overhangs.Sorted(turned, 45f, 10f).Area, 3);
+    }
+
+    /// <summary>What was marked before is what is marked now, less the bridges: nothing lost and nothing counted twice.</summary>
+    [Fact]
+    public void WhatWantsSupportAndWhatBridgesComeToWhatOverhangs()
+    {
+        var both = Join(Doorway(8f), Slab(19, -5, 24, 30, 5, 30));
+        var found = Overhangs.Sorted(both, 45f, 10f);
+
+        Assert.Equal(100.0, found.Area, 1);
+        Assert.Equal(Overhangs.Faces(both, 45f).TriangleCount, found.Faces.TriangleCount + found.Bridged.TriangleCount);
+    }
 }

@@ -44,7 +44,9 @@ public sealed class PrintCheck
     /// <param name="printer">The printable area: across, back and up.</param>
     /// <param name="angle">How far from upright a face may lean before it wants support.</param>
     /// <param name="length">A length in millimetres as it is to be written.</param>
-    public static PrintCheck Of(IReadOnlyList<PrintPart> parts, Vector3 printer, float angle, Func<float, string> length, CancellationToken token = default)
+    /// <param name="bridge">The longest bridge that prints without support, in millimetres.</param>
+    public static PrintCheck Of(IReadOnlyList<PrintPart> parts, Vector3 printer, float angle, Func<float, string> length, CancellationToken token = default,
+        float bridge = Bridges.DefaultSpan)
     {
         parts = parts.Where(p => p.Mesh.TriangleCount > 0).ToList();
         if (parts.Count == 0) return new PrintCheck { Answers = [], Lifts = new Dictionary<SceneObject, float>() };
@@ -53,7 +55,7 @@ public sealed class PrintCheck
         var (standing, lifts) = Standing(parts, worlds, length, token);
         return new PrintCheck
         {
-            Answers = [Closed(parts), standing, Fits(parts, printer, length), Overhang(parts, worlds, angle, token)],
+            Answers = [Closed(parts), standing, Fits(parts, printer, length), Overhang(parts, worlds, angle, bridge, length, token)],
             Lifts = lifts,
         };
     }
@@ -140,21 +142,34 @@ public sealed class PrintCheck
             : new(PrintConcern.Fits, PrintState.Bad, string.Join(" ", said), Objects(big.Concat(off).Union(high)));
     }
 
-    private static PrintAnswer Overhang(IReadOnlyList<PrintPart> parts, List<Lazy<Mesh>> worlds, float angle, CancellationToken token)
+    private static PrintAnswer Overhang(IReadOnlyList<PrintPart> parts, List<Lazy<Mesh>> worlds, float angle, float bridge, Func<float, string> length, CancellationToken token)
     {
         var leaning = new List<(PrintPart Part, double Area)>();
+        List<float> crossed = [], tooLong = [];
         for (int i = 0; i < parts.Count; i++)
         {
             token.ThrowIfCancellationRequested();
-            double area = Overhangs.Area(worlds[i].Value, angle);
-            if (area >= LeastOverhang) leaning.Add((parts[i], area));
+            var found = Overhangs.Sorted(worlds[i].Value, angle, bridge, token: token);
+            if (found.Area >= LeastOverhang) leaning.Add((parts[i], found.Area));
+            crossed.AddRange(found.Short);
+            tooLong.AddRange(found.Long);
         }
-        if (leaning.Count == 0) return new(PrintConcern.Overhangs, PrintState.Good, $"Nothing leans out past {angle:0}°, so nothing wants support.", []);
+
+        string bridges = crossed.Count switch
+        {
+            0 => "",
+            1 => $"A bridge of {length(crossed[0])} is short enough to print.",
+            _ => $"{crossed.Count} bridges, the longest {length(crossed.Max())}, are short enough to print."
+        };
+        if (leaning.Count == 0)
+            return new(PrintConcern.Overhangs, PrintState.Good,
+                bridges.Length > 0 ? "Nothing wants support. " + bridges : $"Nothing leans out past {angle:0}°, so nothing wants support.", []);
+        if (tooLong.Count > 0) bridges = $"The longest bridge is {length(tooLong.Max())}, over the {length(bridge)} allowed. " + bridges;
 
         var most = leaning.OrderByDescending(l => l.Area).Select(l => l.Part).ToList();
         double total = leaning.Sum(l => l.Area) / 100.0;
         return new(PrintConcern.Overhangs, PrintState.Look,
-            $"{(total < 0.1 ? "Under 0.1" : $"{total:0.#}")} cm² leans out past {angle:0}° and may want support: {Names(most)}.", Objects(most));
+            $"{(total < 0.1 ? "Under 0.1" : $"{total:0.#}")} cm² leans out past {angle:0}° and may want support: {Names(most)}. {bridges}".TrimEnd(), Objects(most));
     }
 
     private static List<SceneObject> Objects(IEnumerable<PrintPart> parts) => parts.Select(p => p.Object).ToList();

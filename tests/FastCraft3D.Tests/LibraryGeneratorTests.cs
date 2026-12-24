@@ -1063,4 +1063,39 @@ public class LibraryGeneratorTests
         Assert.True(made.Refusal is null, made.Refusal);
         Assert.All(made.Parts, p => Assert.True(p.Mesh.Welded().CheckHealth().IsWatertight));
     }
+
+    /// <summary>Filling its opening exactly, a dormer's glass shared the frame's corners, and the two grouped were not a solid.</summary>
+    [Fact]
+    public void ADormerAndItsGlassAreASolidOnceGrouped()
+    {
+        var dormer = new FastCraft3D.Generators.Buildings.Dormer();
+        foreach (var s in dormer.Presets.Select(p => (FastCraft3D.Generators.Buildings.Dormer.Settings)p.Settings))
+        {
+            var made = dormer.Make(s, Printer.Default);
+            Assert.Equal(2, made.Parts.Count);
+            Assert.True(Mesh.Combine(made.Parts.Select(p => p.Mesh)).Welded().CheckHealth().IsWatertight);
+        }
+    }
+
+    /// <summary>
+    /// The inner corners of a straight flight are all in one line, and at some sizes the outline was given
+    /// up half way: the stair came without its sides. The spiral's rail grazed its own posts.
+    /// </summary>
+    [Theory]
+    [InlineData(FastCraft3D.Generators.Buildings.StairKind.Straight, 77.6f, 21.8f, 37.8f, 12, false, 1.7f)]
+    [InlineData(FastCraft3D.Generators.Buildings.StairKind.Straight, 39.8f, 116.2f, 24.8f, 24, true, 4f)]
+    [InlineData(FastCraft3D.Generators.Buildings.StairKind.Straight, 20.5f, 76.3f, 34.4f, 6, false, 2.7f)]
+    [InlineData(FastCraft3D.Generators.Buildings.StairKind.Spiral, 69.5f, 39.3f, 9.2f, 13, false, 1.3f)]
+    public void AStairHasItsSidesAtEverySize(FastCraft3D.Generators.Buildings.StairKind kind, float rise, float run, float width, int steps, bool solid, float soffit)
+    {
+        var stair = new FastCraft3D.Generators.Buildings.Stair();
+        var made = stair.Make(stair.Default with
+        {
+            Kind = kind, Rise = rise, Run = run, Width = width, Steps = steps, Solid = solid, Thickness = soffit, Turn = 207.8f,
+            Handrail = kind == FastCraft3D.Generators.Buildings.StairKind.Spiral ? FastCraft3D.Generators.Buildings.Handrail.Posts : FastCraft3D.Generators.Buildings.Handrail.None
+        }, Printer.Default);
+
+        Assert.True(made.Refusal is null, made.Refusal);
+        Assert.True(made.Parts[0].Mesh.Welded().CheckHealth().IsWatertight);
+    }
 }

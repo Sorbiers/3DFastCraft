@@ -105,7 +105,31 @@ public sealed class Stair : Generator<Stair.Settings>
         else if (s.Porch && !s.Solid)
             notes.Add("The porch is a slab on posts, a bridge between them as it prints.");
 
-        return new([new GeneratedPart("Stair", s.Kind == StairKind.Spiral ? Spiral(s) : Straight(s, token), Role: "stair")], notes);
+        return new([new GeneratedPart("Stair", Raised(s, token), Role: "stair")], notes);
+    }
+
+    /// <summary>
+    /// The stair, built again a hundredth of a millimetre wider where it did not close: a post that
+    /// only grazes the rail, or a rail its own end, leaves points a ten-thousandth apart, and those weld
+    /// into an edge with four faces. One spiral in some hundreds did, and went onto the plate like that.
+    /// </summary>
+    private static Mesh Raised(Settings s, CancellationToken token)
+    {
+        foreach (float nudge in new[] { 0f, 0.011f, 0.023f, -0.017f })
+        {
+            var wider = s with { Width = s.Width + nudge };
+            try
+            {
+                var made = s.Kind == StairKind.Spiral ? Spiral(wider) : Straight(wider, token);
+                if (made.Welded().CheckHealth().IsWatertight) return made;
+            }
+            catch (Refusal)
+            {
+                // Its pieces would not join at this width; the next may do.
+            }
+        }
+
+        throw new Refusal("The pieces of this stair meet in a way that does not close. Another width, or another rail width, will do.");
     }
 
     /// <summary>From a side outline in (along the run, up) to a solid across the width, the run along X.</summary>

@@ -3168,6 +3168,13 @@
                             <ComboBox Width="70" ItemsSource="{Binding OverhangAngles}" SelectedItem="{Binding OverhangAngle, Mode=TwoWay}"
                                       ItemStringFormat="{}{0:0}°" AutomationProperties.AutomationId="OverhangAngle" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="Bridges" Style="{StaticResource FieldLabel}" Width="50"
+                                       ToolTip="A level underside held at both ends, like the top of a doorway, prints without support up to some length. Those up to this one are marked blue and not counted." />
+                            <ComboBox Width="70" ItemsSource="{Binding OverhangBridges}" SelectedItem="{Binding OverhangBridge, Mode=TwoWay}"
+                                      ItemStringFormat="{}{0:0} mm" AutomationProperties.AutomationId="OverhangBridge" />
+                        </StackPanel>
+                        <TextBlock Text="Blue: a bridge that short prints without support." TextWrapping="Wrap" Foreground="#FF5A6470" FontSize="11" Margin="0,0,0,8" />
 
                         <!-- What turning the part over would save. Only when there is one object
                              and something to save by it; worked out away from the window, so it
