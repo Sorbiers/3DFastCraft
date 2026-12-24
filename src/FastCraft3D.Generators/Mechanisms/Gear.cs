@@ -156,6 +156,20 @@ public sealed class Gear : Generator<Gear.Settings>
 
         if (s.HasPartner && s.Module * s.PartnerTeeth > LargestAcross)
             yield return $"The mate would be {s.Module * s.PartnerTeeth:0} mm across, bigger than any printer takes.";
+
+        if (s.Kind == GearKind.Ring && s.HasPartner && !Rolls(s))
+        {
+            int? more = Enumerable.Range(s.PartnerTeeth, Math.Max(0, s.Teeth - 2 - s.PartnerTeeth)).Where(n => Rolls(s with { PartnerTeeth = n })).Select(n => (int?)n).FirstOrDefault();
+            yield return $"The ring's teeth would dig into a mate of {s.PartnerTeeth} teeth at this size. "
+                         + (more is { } n ? $"At least {n} teeth, a smaller module, or more backlash." : "A smaller module, or more backlash.");
+        }
+    }
+
+    /// <summary>Whether a ring's mate has room for the tips of the ring's teeth; see <see cref="Gears.RoomInRing"/>.</summary>
+    private static bool Rolls(Settings s)
+    {
+        var gear = Options(s).Sane();
+        return gear.PartnerTeeth <= 0 || Gears.RoomInRing(gear.Module, gear.Teeth, gear.PartnerTeeth, gear.PressureAngle, gear.Backlash) >= 0.02 * Math.Min(1.0, gear.Backlash / 0.15);
     }
 
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)

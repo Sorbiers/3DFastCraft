@@ -34,9 +34,14 @@ public sealed record MovingPart(int Part, Joint Joint, Vector2 Centre, Vector2 D
 /// or null where the set cannot go. A linkage's coupler both swings and travels, which no part
 /// turning on a fixed centre or sliding along a line can be, and it has a closed form anyway.
 /// </param>
+/// <param name="Meets">
+/// For a scripted set, which two parts run into each other with the driver turned so far, or null.
+/// The script knows only where the parts go: a link was carried straight through the pin it turns
+/// past, and the set was said to turn clear.
+/// </param>
 public sealed record Mechanism(IReadOnlyList<MovingPart> Moving, int Driver, IReadOnlyList<float> Layers,
     double Turns = 1, double Step = 1, double Reach = 0.3, IReadOnlyList<(int Part, int With)>? Riders = null,
-    Func<double, (double Turn, Vector2 Shift)[]?>? Script = null);
+    Func<double, (double Turn, Vector2 Shift)[]?>? Script = null, Func<double, (int A, int B)?>? Meets = null);
 
 /// <summary>A mechanism turned through, pose by pose.</summary>
 /// <param name="Frames">Where each part is at each step: an angle in radians or a slide in millimetres, nought for one that stands still.</param>
@@ -83,6 +88,12 @@ public static class Films
             }
 
             last = pose;
+            if (mechanism.Meets?.Invoke(k * way) is { } met)
+            {
+                yield return new FilmStep(pose, $"It jams {k * mechanism.Step:0} degrees into a turn: {made.Parts[met.A].Name} runs into {made.Parts[met.B].Name}.", met, shifts);
+                yield break;
+            }
+
             yield return new FilmStep(pose, null, null, shifts);
         }
     }

@@ -186,7 +186,9 @@ public sealed class FourBar : Generator<FourBar.Settings>
         }
 
         var notes = new List<string> { Kind(s) };
-        if (reached == 360) notes.Add($"Turned right round, the rocker swings {most - least:0} degrees.");
+        if (reached == 360 && !s.Demo && Enumerable.Range(0, 360).Any(i => Pinned(s, i * Math.PI / 180) is not null))
+            notes.Add("The lengths would let the crank turn right round, but a link runs into the rocker's fixed pin on the way. It swings to and fro, or wants another ground length.");
+        else if (reached == 360) notes.Add($"Turned right round, the rocker swings {most - least:0} degrees.");
         else if (reached > 0) notes.Add($"The crank reaches only {reached} degrees of its turn before the linkage locks.");
 
         if (path.Count > 0)
@@ -200,9 +202,27 @@ public sealed class FourBar : Generator<FourBar.Settings>
         notes.Add("Plain pins: a drop of glue, or a washer melted over each end, keeps them in.");
         return new Generated(Shapes.InARow(parts), notes)
         {
-            Motion = start is { } first ? Moves(s, first, crank: 1, rocker: 3, coupler: 2, parts.Count, [(5, 1), (6, 3)]) : null,
+            Motion = start is { } first
+                ? Moves(s, first, crank: 1, rocker: 3, coupler: 2, parts.Count, [(5, 1), (6, 3)]) with
+                {
+                    Meets = t => Pinned(s, first + t) is { } link ? (link, 7) : null
+                }
+                : null,
             LaidOut = s.Organise
         };
+    }
+
+    /// <summary>
+    /// The link that runs into the rocker's fixed pin with the crank at an angle - the crank, 1, or the
+    /// coupler, 2, as the parts are numbered - or null. The pin stands up through both their layers.
+    /// </summary>
+    private static int? Pinned(Settings s, double theta)
+    {
+        var d = new Vector2(s.Ground, 0);
+        float room = (s.Width + s.Pin) / 2f;
+        var b = Crank(s, theta);
+        if (ToSegment(d, Vector2.Zero, b) < room) return 1;
+        return Rocker(s, theta) is { } c && ToSegment(d, b, c) < room ? 2 : null;
     }
 
     /// <summary>
@@ -338,6 +358,33 @@ public sealed class CrankSlider : Generator<CrankSlider.Settings>
         else if (s.Crank < s.Pin + 2 * s.Fit + 2.4f) yield return "The crank is too short for its two holes: they would run into each other.";
         else if (s.Demo && Travel(s).Least - s.Width - 1f < s.Crank + s.Width / 2f + 1f)
             yield return "The slider's channel would run into the crank: a longer rod, or a shorter crank.";
+        else if (!s.Demo && !Passes(s))
+        {
+            float rod = s.Rod;
+            while (!Passes(s with { Rod = rod })) rod = MathF.Floor(rod) + 1;
+            yield return $"The slider would run into the crank: a rod of at least {rod:0} mm, or a shorter crank.";
+        }
+    }
+
+    /// <summary>
+    /// Whether the slider's block stays clear of the crank all the way round: they are in the same
+    /// layer, and a rod only a little longer than the crank draws the block in under it.
+    /// </summary>
+    private static bool Passes(Settings s)
+    {
+        for (int i = 0; i < 360; i += 2)
+        {
+            var end = Crank(s, i * Math.PI / 180);
+            var at = SliderAt(s, i * Math.PI / 180);
+            for (int k = 0; k <= 20; k++)
+            {
+                // The block is as far either way as the links are wide, square.
+                var away = Vector2.Abs(end * k / 20f - at) - new Vector2(s.Width);
+                if (Vector2.Max(away, Vector2.Zero).Length() < s.Width / 2f + 0.3f) return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>How far along the slider's line the slider's middle goes, least and most.</summary>

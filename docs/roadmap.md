@@ -97,12 +97,14 @@ Start with one category, to settle what a guide looks like before making 44 of t
 - [ ] Demo videos
 - [ ] Promo shorts
 - [ ] **Sign the app**, so that Windows no longer warns about an unknown publisher when it is first run.
-      To find out first: who gives a certificate to one person, and at what price. Microsoft's own
-      service, Artifact Signing, is said to take no new individuals now, only organizations in some
-      countries.
-- [ ] **Microsoft Store.** Registering is free, with proof of identity. It takes an installer (.exe or
-      .msi) that runs without questions and removes itself cleanly, or an MSIX package; there is neither
-      yet. A signature on an .exe or .msi is recommended there, not required.
+      Microsoft's own service, Artifact Signing, takes individuals in the USA and Canada only. An OV
+      certificate costs 150 to 300 dollars a year. Neither ends the warning at once: it goes as
+      downloads add up, and stays gone for later versions signed by the same name.
+      [Microsoft's table](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options).
+- [ ] **Microsoft Store**, as an MSIX package. Registering is free, with proof of identity, and
+      Microsoft signs the package itself, so an app from the Store gives no warning at all and needs no
+      certificate. An .exe or .msi would have to be signed first. To be worked out: what the package
+      changes for a portable app - where settings go, and how an AI client starts `--mcp`.
 
 The test models and guides of phase 4 are the material for the videos.
 

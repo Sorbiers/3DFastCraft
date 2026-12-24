@@ -946,4 +946,69 @@ public class LibraryGeneratorTests
         Assert.StartsWith("It folds 59 degrees", note);
         Assert.Contains("It folds shut", hinge.Make(stiff with { WebLength = web }, Printer.Default).Notes[0]);
     }
+
+    /// <summary>
+    /// The links are put where a formula says, and went through whatever was there: a double crank's crank
+    /// passed the rocker's fixed pin on every turn, and Turn it said it ran clear.
+    /// </summary>
+    [Fact]
+    public void ALinkThatWouldGoThroughTheFixedPinIsAJamAndIsSaid()
+    {
+        var bars = new FourBar();
+        var through = bars.Make(bars.Default with { Ground = 20, Crank = 60, Coupler = 70, Rocker = 70 }, Printer.Default);
+        var film = Films.Shoot(through);
+        Assert.Contains("runs into Pin 4", film.Jam);
+        Assert.Contains(through.Notes, n => n.Contains("runs into the rocker's fixed pin"));
+        Assert.DoesNotContain(through.Notes, n => n.StartsWith("Turned right round"));
+
+        // Checked against the parts themselves, a little before the jam and at it.
+        var pin = through.Parts[7];
+        double at = film.Last(1);
+        Mesh Crank(double turn) => MeshTransform.Transformed(through.Parts[1].Mesh, through.Parts[1].Assembled!.Value * Matrix4x4.CreateRotationZ((float)turn));
+        var post = MeshTransform.Transformed(pin.Mesh, pin.Assembled!.Value);
+        Assert.Equal(0f, MeshDistance.Between(Crank(at), post)!.Value.Distance, 0.05f);
+        Assert.True(MeshDistance.Between(Crank(at - Math.Sign(at) * 0.1), post)!.Value.Distance > 0.5f);
+
+        var clear = bars.Make(bars.Default, Printer.Default);
+        Assert.True(Films.Shoot(clear).Clear);
+        Assert.Contains(clear.Notes, n => n.StartsWith("Turned right round"));
+    }
+
+    [Theory]
+    [InlineData(20f, 0f)]
+    [InlineData(40f, 0f)]
+    [InlineData(20f, 10f)]
+    public void ASliderIsNotDrawnIntoItsCrankOrTheRodItWantsIsSaid(float crank, float offset)
+    {
+        var slider = new CrankSlider();
+        var tight = slider.Default with { Crank = crank, Offset = offset, Rod = crank + offset + 2 };
+        string refusal = slider.Make(tight, Printer.Default).Refusal!;
+        Assert.StartsWith("The slider would run into the crank", refusal);
+
+        float rod = float.Parse(System.Text.RegularExpressions.Regex.Match(refusal, @"at least (\d+)").Groups[1].Value);
+        Assert.NotNull(slider.Make(tight with { Rod = rod - 1 }, Printer.Default).Refusal);
+        var made = slider.Make(tight with { Rod = rod }, Printer.Default);
+        Assert.True(made.Refusal is null, made.Refusal);
+
+        foreach (var pose in Films.Shoot(made).Frames.Where((_, i) => i % 10 == 0))
+        {
+            Mesh At(int part, Matrix4x4 moved) => MeshTransform.Transformed(made.Parts[part].Mesh, made.Parts[part].Assembled!.Value * moved);
+            Assert.True(MeshDistance.Between(At(0, Matrix4x4.CreateRotationZ((float)pose[0])), At(2, Matrix4x4.CreateTranslation((float)pose[2], 0, 0)))!.Value.Distance > 0.1f);
+        }
+    }
+
+    [Fact]
+    public void AMateTooSmallForItsRingIsRefusedAsAPlanetIs()
+    {
+        var gear = new Gear();
+        var pair = gear.Default with { Kind = GearKind.Ring, HasPartner = true, Bore = BoreShape.None, MateBoreSize = 2, MateBoreFlat = 1.8f };
+
+        Assert.Contains("dig into a mate of 8", gear.Make(pair with { Teeth = 24, PartnerTeeth = 8, Module = 3 }, Printer.Default).Refusal);
+        foreach (var s in new[] { pair with { Teeth = 24, PartnerTeeth = 8, Module = 1 }, pair with { Teeth = 48, PartnerTeeth = 16, Module = 3 } })
+        {
+            var made = gear.Make(s, Printer.Default);
+            Assert.True(made.Refusal is null, made.Refusal);
+            Assert.True(Films.Shoot(made).Clear);
+        }
+    }
 }
