@@ -736,7 +736,70 @@ public class LibraryGeneratorTests
         var washer = new Washer();
         var after = (Washer.Settings)washer.Adjusted(washer.Default, washer.Default with { Size = WasherSize.M5 }, "Size");
 
-        Assert.Equal((5.3f, 10f, 1f), (after.Inside, after.Outside, after.Thickness));
+        Assert.Equal((5.4f, 10f, 1f), (after.Inside, after.Outside, after.Thickness));
+    }
+
+    /// <summary>A printed washer has to go over its own screw: M3 came with a hole for punched steel, 0.2 mm over it.</summary>
+    [Fact]
+    public void EveryWasherSizeGoesOverItsScrewAsPrinted()
+    {
+        var washer = new Washer();
+        foreach (var size in Enum.GetValues<WasherSize>())
+        {
+            // From another size, as choosing the one already chosen changes nothing.
+            var chosen = (Washer.Settings)washer.Adjusted(washer.Default, washer.Default with { Size = size }, "Size");
+            float screw = float.Parse(size.ToString()[1..], System.Globalization.CultureInfo.InvariantCulture);
+            Assert.True(chosen.Inside >= screw + 2 * Printer.Default.HoleClearance - 1e-3f, $"{size}: {chosen.Inside}");
+        }
+    }
+
+    [Fact]
+    public void AKnobPrintsAsItLiesWithNothingInTheAir()
+    {
+        var knob = new Knob();
+        foreach (var s in knob.Presets.Select(p => (Knob.Settings)p.Settings).Append(knob.Default))
+        {
+            var mesh = knob.Make(s, Printer.Default).Parts[0].Mesh;
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                Vector3 a = mesh.Positions[mesh.Indices[i]], b = mesh.Positions[mesh.Indices[i + 1]], c = mesh.Positions[mesh.Indices[i + 2]];
+                var facing = Vector3.Cross(b - a, c - a);
+                if (facing.Length() > 1e-5f && facing.Z / facing.Length() < -0.5f) Assert.True(MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) < 0.01f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The hollows between a knob's lobes come in on the nut's corners: refused until there is plastic
+    /// between them, and made at the size the refusal gives.
+    /// </summary>
+    [Fact]
+    public void AKnobKeepsPlasticRoundItsNutOrSaysHowBigItWouldHaveToBe()
+    {
+        var knob = new Knob();
+        foreach (var size in Enum.GetValues<KnobSize>())
+        foreach (int lobes in new[] { 0, 1, 2, 3, 5, 6, 8, 12 })
+        foreach (float fit in new[] { 0.05f, 0.2f, 1f })
+        {
+            var s = knob.Default with { Size = size, Lobes = lobes, Fit = fit, Height = 20, Diameter = 10 };
+            string refusal = knob.Make(s, Printer.Default).Refusal!;
+            Assert.StartsWith("Too small round an M", refusal);
+            float least = float.Parse(System.Text.RegularExpressions.Regex.Match(refusal, @"at least (\d+)").Groups[1].Value);
+
+            Assert.NotNull(knob.Make(s with { Diameter = least - 1 }, Printer.Default).Refusal);
+            var made = knob.Make(s with { Diameter = least }, Printer.Default);
+            Assert.True(made.Refusal is null, made.Refusal);
+
+            // The pocket is only in the top face; the edge is the same all the way up.
+            var points = made.Parts[0].Mesh.Positions.Select(p => new Vector2(p.X, p.Y)).ToList();
+            float across = Threads.Metric.First(m => m.Name == size.ToString()).AcrossFlats + 2 * fit;
+            var edge = points.Where(p => p.Length() > across / MathF.Sqrt(3f) + 0.05f).ToList();
+            foreach (var corner in Enumerable.Range(0, 6).Select(k => MathF.PI / 6 + k * MathF.PI / 3))
+            {
+                var at = across / MathF.Sqrt(3f) * new Vector2(MathF.Cos(corner), MathF.Sin(corner));
+                Assert.True(edge.Min(p => Vector2.Distance(p, at)) > 1.05f, $"{size}, {lobes} lobes, fit {fit}");
+            }
+        }
     }
 
     /// <summary>

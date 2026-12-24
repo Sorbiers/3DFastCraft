@@ -114,6 +114,13 @@ Not decided, and not to be started without deciding.
 - **Scripts from a model.** Blender's MCP server lets a model run any Python in it, which reaches what
   no list of tools does. The question is safety: such code can do anything the person can, so it would
   need a language of our own or a sandbox, and the person's yes.
+- **Checks that stay in the project.** "This wall is at least 2 mm", "the lid clears the box by 0.2":
+  written down once, saved with the project, and measured again after every change, with a mark on the
+  one that no longer holds. A person and a model working through MCP would trust the same list. From
+  [3DCraft](https://github.com/johancoppens/3dcraft), which has them; the measuring is here already.
+- **Notes pinned to the model.** "2 mm thicker here" left on a face; asked to, a model working through
+  MCP goes through them, changes what they ask and answers on each. Also from 3DCraft. A note in a file
+  can come from anybody, so it may ask for a change to the model and for nothing else.
 - **Editing with Profile open.** Parts the plane does not touch could be moved and changed while the
   rest is cut open; those it cuts or hides stay locked. Profile would have to be a view that stays on,
   as Overhangs is, and no longer a tool, and close when Split opens.
