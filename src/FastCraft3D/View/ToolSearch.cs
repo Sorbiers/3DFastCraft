@@ -117,6 +117,7 @@ public static class ToolSearch
         ["More tools/Kit sprue"] = ("model kit, frame, runner, snap off", null),
         ["More tools/Corner tabs"] = ("warping, corners lift, brim, mouse ears, adhesion, stick to the bed", null),
 
+        ["File/Feedback"] = ("report a bug, bug report, something is wrong, it crashed, suggest, idea, feature request, ask, contact, support, complain", null),
         ["File/New"] = ("empty, start again, clear everything", "New project"),
         ["File/Open"] = ("load, project", "Open a project"),
         ["File/Pin"] = ("favourite, favorite, star, keep", "Pin to the start page"),

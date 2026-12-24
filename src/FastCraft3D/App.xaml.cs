@@ -140,8 +140,7 @@ public partial class App : Application
 
         // Written down whole, since the box shows only the message - and some exceptions carry
         // none, which left "Something went wrong:" and nothing to go on.
-        string log = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft", "crash.log");
+        string log = Feedback.CrashLog;
         try
         {
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(log)!);

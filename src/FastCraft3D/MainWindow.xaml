@@ -1149,6 +1149,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Printer profile" Tag="{StaticResource IconPrinter}"
                             Command="{Binding OpenSettingsCommand}" MinWidth="90" AutomationProperties.AutomationId="Settings"
                             ToolTip="Printer profiles: nozzle, layer and the fits the tools start from, with a test print for them" />
+                    <Button Style="{StaticResource ToolButton}" Content="Feedback" Tag="{StaticResource IconFeedback}"
+                            Click="OnFeedback" MinWidth="70" AutomationProperties.AutomationId="Feedback"
+                            ToolTip="Report a problem, suggest something or ask. It opens a page in your browser; the app sends nothing." />
                     <Button Style="{StaticResource ToolButton}" Content="About" Tag="{StaticResource IconAbout}"
                             Click="OnAbout" ToolTip="Version, license and where the source lives" />
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Shortcuts" Tag="{StaticResource IconKeyboard}"
@@ -1478,7 +1481,7 @@
                                 Click="OnClassicWebLink" Visibility="Collapsed"
                                 ToolTip="The links that open this scene and the web projects in a browser on another computer" />
                         <Button Style="{StaticResource MenuRowButton}" Content="Feedback" Tag="{StaticResource IconFeedback}"
-                                Click="OnClassicFeedback" ToolTip="Questions, ideas and problems, on GitHub" />
+                                Click="OnClassicFeedback" ToolTip="Report a problem, suggest something or ask" />
                         <ToggleButton x:Name="ClassicSettingsToggle" Style="{StaticResource MenuRowButton}" Content="Settings"
                                       Tag="{StaticResource IconSettings}" ToolTip="Units, snapping and collision" />
                         <Button Style="{StaticResource MenuRowButton}" Content="About" Tag="{StaticResource IconAbout}"

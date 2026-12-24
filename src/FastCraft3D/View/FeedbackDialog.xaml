@@ -1,0 +1,35 @@
+<Window x:Class="FastCraft3D.View.FeedbackDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Feedback" SizeToContent="Height" Width="500"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False" Background="#FFF7F7F8">
+    <StackPanel Margin="18,14,18,14">
+        <Border Background="White" BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3" Padding="12,9" Margin="0,0,0,14">
+            <TextBlock TextWrapping="Wrap" Foreground="#FF33383F">
+                <Run FontWeight="SemiBold" Text="First choice: GitHub." />
+                <Run Text="Others can see it there and answer. Problems go to " /><Hyperlink NavigateUri="https://github.com/Sorbiers/3DFastCraft/issues" RequestNavigate="OnNavigate">Issues</Hyperlink><Run Text=", ideas and questions to " /><Hyperlink NavigateUri="https://github.com/Sorbiers/3DFastCraft/discussions" RequestNavigate="OnNavigate">Discussions</Hyperlink><Run Text=". It needs a free account." />
+            </TextBlock>
+        </Border>
+
+        <TextBlock Text="Or write on our own page, without an account" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,0,0,8" />
+        <RadioButton x:Name="Problem" Content="Report a problem" IsChecked="True" Margin="0,0,0,5" AutomationProperties.AutomationId="FeedbackProblem" />
+        <RadioButton x:Name="Idea" Content="Suggest an idea" Margin="0,0,0,5" AutomationProperties.AutomationId="FeedbackIdea" />
+        <RadioButton x:Name="Question" Content="Ask a question" AutomationProperties.AutomationId="FeedbackQuestion" />
+
+        <StackPanel x:Name="CrashPart" Margin="0,12,0,0">
+            <CheckBox x:Name="WithCrash" Content="Copy the details of the last crash, to paste on the page"
+                      AutomationProperties.AutomationId="FeedbackCrash" />
+            <TextBox x:Name="CrashText" IsReadOnly="True" Height="130" Margin="0,6,0,0" FontFamily="Consolas" FontSize="11"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     AutomationProperties.Name="Details of the last crash" />
+        </StackPanel>
+
+        <TextBlock x:Name="AddedLine" TextWrapping="Wrap" Foreground="#FF7A8088" Margin="0,14,0,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Open the page" IsDefault="True" Click="OnOpen" MinWidth="110" Padding="10,6" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="FeedbackOpen" />
+            <Button Content="Cancel" IsCancel="True" MinWidth="80" Padding="10,6" />
+        </StackPanel>
+    </StackPanel>
+</Window>

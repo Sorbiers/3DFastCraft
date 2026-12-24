@@ -69,6 +69,8 @@ public class ToolSearchTests
     [InlineData("arrange", "Align/Distribute")]
     [InlineData("pattern of copies", "Edit/Repeat")]
     [InlineData("slicer", "File/Open in slicer")]
+    [InlineData("report a bug", "File/Feedback")]
+    [InlineData("contact", "File/Feedback")]
     [InlineData("send to printer", "File/Open in slicer")]
     [InlineData("save stl", "File/Export STL / OBJ")]
     [InlineData("bed size", "View/Scene")]

@@ -444,7 +444,10 @@ public partial class MainWindow : Window
         {
             // Not asked and not saved with --no-start-page: it is asked on the next start a person makes.
             if (firstRun && !App.NoStartPage) AskForMode();
-            if (OfferRecovery()) return;
+            bool recovered = OfferRecovery();
+            // The work first, and then what became of it. Never where a script or a browser is waiting.
+            if (!App.NoStartPage && App.Web is null) OfferCrashFeedback();
+            if (recovered) return;
 
             if (opening.Count > 0) OpenOnStartup(opening);
             else if (StartPage.ShowAtStartup && !App.NoStartPage) ShowStartPage();
@@ -3588,7 +3591,18 @@ public partial class MainWindow : Window
     private void OnClassicFeedback(object sender, RoutedEventArgs e)
     {
         ClassicMenu.IsOpen = false;
-        OpenInBrowser("https://github.com/Sorbiers/3DFastCraft/discussions");
+        OnFeedback(sender, e);
+    }
+
+    private void OnFeedback(object sender, RoutedEventArgs e) => new FeedbackDialog(viewModel.UiLevel.ToString()) { Owner = this }.ShowDialog();
+
+    /// <summary>After a crash, once, on the next start: whoever saw it is the only one who can say what they were doing.</summary>
+    private void OfferCrashFeedback()
+    {
+        if (!Feedback.AskAboutCrash(Feedback.CrashLog, DateTime.UtcNow)) return;
+        if (Prompt.Show("3DFastCraft stopped with an error the last time. Would you like to report it? You will see everything before it goes.",
+                "Feedback", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            new FeedbackDialog(viewModel.UiLevel.ToString(), aboutCrash: true) { Owner = this }.ShowDialog();
     }
 
     private void OnUserGuide(object sender, RoutedEventArgs e) => OpenInBrowser("https://3dfastcraft.com/#guides");
