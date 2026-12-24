@@ -23,6 +23,7 @@ public sealed class BatteryHolder : Generator<BatteryHolder.Settings>
     public override string Category => "Organizers";
     public override string Title => "Battery holder";
     public override string Summary => "A block with a pocket for every cell, in rows and columns.";
+    public override bool IsBeta => false;
 
     /// <summary>Diameter and length, in millimetres. A coin cell's length is its thickness.</summary>
     public static (float Diameter, float Length) Size(Cell cell) => cell switch

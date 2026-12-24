@@ -481,7 +481,7 @@ public sealed class GeneratorView : UserControl
 
             var (_, mine, settings) = presets[presetList.SelectedIndex];
             forgetPreset.Visibility = mine is null ? Visibility.Collapsed : Visibility.Visible;
-            if (settings() is { } chosen) Apply(chosen);
+            if (settings() is { } chosen) Apply(chosen, mine is null ? generator.FromPrinter(generator.Presets[presetList.SelectedIndex]) : null);
         };
         outer.Children.Add(Labelled(label, presetList, default));
 
@@ -549,7 +549,7 @@ public sealed class GeneratorView : UserControl
     private void FillPresets(string? mine)
     {
         presets = generator.Presets
-            .Select(p => (p.Name, (string?)null, (Func<object?>)(() => p.Settings)))
+            .Select(p => (p.Name, (string?)null, (Func<object?>)(() => generator.Settings(p, printer))))
             .Concat((context.Memory?.PresetNames(generator.Id) ?? [])
                 .Select(n => ($"{n} (mine)", (string?)n, (Func<object?>)(() => context.Memory!.Preset(generator, n)))))
             .ToList();
@@ -569,7 +569,8 @@ public sealed class GeneratorView : UserControl
     internal void ChoosePreset(string label) => presetList.SelectedIndex = presets.FindIndex(p => p.Label == label);
 
     /// <summary>Every box filled from these settings at once, then one rebuild.</summary>
-    private void Apply(object settings)
+    /// <param name="follows">Which of them are the printer's numbers, and change with it.</param>
+    private void Apply(object settings, bool[]? follows = null)
     {
         var chosen = generator.Shape.Values(generator.Shape.Sane(settings));
 
@@ -579,7 +580,7 @@ public sealed class GeneratorView : UserControl
             row.Set(chosen[row.Index]);
             values[row.Index] = chosen[row.Index];
             faults[row.Index] = null;
-            fromPrinter[row.Index] = false;
+            fromPrinter[row.Index] = follows?[row.Index] ?? false;
         }
 
         reading = false;

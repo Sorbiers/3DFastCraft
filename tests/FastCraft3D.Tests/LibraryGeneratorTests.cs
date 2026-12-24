@@ -783,7 +783,7 @@ public class LibraryGeneratorTests
         {
             var s = knob.Default with { Size = size, Lobes = lobes, Fit = fit, Height = 20, Diameter = 10 };
             string refusal = knob.Make(s, Printer.Default).Refusal!;
-            Assert.StartsWith("Too small round an M", refusal);
+            Assert.StartsWith("Too small round a", refusal);
             float least = float.Parse(System.Text.RegularExpressions.Regex.Match(refusal, @"at least (\d+)").Groups[1].Value);
 
             Assert.NotNull(knob.Make(s with { Diameter = least - 1 }, Printer.Default).Refusal);
@@ -792,7 +792,7 @@ public class LibraryGeneratorTests
 
             // The pocket is only in the top face; the edge is the same all the way up.
             var points = made.Parts[0].Mesh.Positions.Select(p => new Vector2(p.X, p.Y)).ToList();
-            float across = Threads.Metric.First(m => m.Name == size.ToString()).AcrossFlats + 2 * fit;
+            float across = Knob.Nut(size).AcrossFlats + 2 * fit;
             var edge = points.Where(p => p.Length() > across / MathF.Sqrt(3f) + 0.05f).ToList();
             foreach (var corner in Enumerable.Range(0, 6).Select(k => MathF.PI / 6 + k * MathF.PI / 3))
             {
@@ -918,6 +918,86 @@ public class LibraryGeneratorTests
             var gap = MeshDistance.Between(Put(parts.Parts[1], turn * ring / planet, at), Put(parts.Parts[^2], turn, Vector2.Zero))!.Value.Distance;
             Assert.True(gap > 0.01f, $"{gap} mm at {k}/8 of a tooth");
         }
+    }
+
+    /// <summary>A preset says the sizes it is for; the clearances it does not speak of are this printer's.</summary>
+    [Fact]
+    public void APresetTakesTheClearancesItDoesNotSayFromThePrinter()
+    {
+        var loose = Printer.Default with { XyClearance = 0.35f };
+        var knob = new Knob();
+        foreach (var preset in knob.Presets) Assert.Equal(0.35f, ((Knob.Settings)knob.Settings(preset, loose)).Fit);
+        Assert.All(knob.Presets, p => Assert.Equal(p.Settings, knob.Settings(p, Printer.Default)));
+
+        // One that does say, and the sizes, stand as they were shipped.
+        var said = new Preset("Tight", knob.Default with { Diameter = 40, Fit = 0.1f });
+        Assert.Equal(said.Settings, knob.Settings(said, loose));
+    }
+
+    /// <summary>The hinge and the bearing are printed inside themselves, and started with a lid's clearance under a hint asking for more.</summary>
+    [Fact]
+    public void WhatIsPrintedInPlaceStartsLooserThanWhatSlides()
+    {
+        var printer = Printer.Default with { XyClearance = 0.25f };
+        Assert.Equal(0.35f, ((FastCraft3D.Generators.Hinges.Hinge.Settings)new FastCraft3D.Generators.Hinges.Hinge().Defaults(printer)).Clearance, 4);
+        Assert.Equal(0.4f, ((Bearing.Settings)new Bearing().Defaults(printer)).Clearance, 4);
+        Assert.Equal(0.25f, ((LiddedBox.Settings)new LiddedBox().Defaults(printer)).Fit, 4);
+    }
+
+    [Fact]
+    public void ASpacerIsMadeForItsScrewUntilItsHoleIsTyped()
+    {
+        var spacer = new Spacer();
+        foreach (var size in Enum.GetValues<SpacerSize>().Where(z => z != SpacerSize.Custom))
+        {
+            var other = spacer.Default with { Size = SpacerSize.Custom, Length = 25 };
+            var chosen = (Spacer.Settings)spacer.Adjusted(other, other with { Size = size }, "Size");
+            Assert.Equal(Spacer.For(size)!.Value.Inside, chosen.Inside);
+            Assert.Equal(25, chosen.Length);
+            Assert.Null(spacer.Make(chosen, Printer.Default).Refusal);
+            Assert.Equal(SpacerSize.Custom, ((Spacer.Settings)spacer.Adjusted(chosen, chosen with { Inside = 10 }, "Inside")).Size);
+        }
+
+        // One saved before there was a list is what it was, and not said to be for an M3.
+        var old = (Spacer.Settings)Recipes.Read(spacer, """{"Inside":8.4,"Outside":14,"Length":10,"Hexagonal":false}""");
+        Assert.Equal((SpacerSize.Custom, 8.4f), (old.Size, old.Inside));
+    }
+
+    /// <summary>The slow turn of a planetary set had nothing to take it off by.</summary>
+    [Theory]
+    [InlineData(1.5f, 12, 12, 5f)]
+    [InlineData(1.5f, 12, 12, 3f)]
+    [InlineData(1f, 24, 24, 12f)]
+    [InlineData(2f, 18, 15, 20f)]
+    public void APlanetaryOutputShaftGoesIntoItsCarrierAndTurnsWithIt(float module, int sun, int planet, float output)
+    {
+        var set = new Planetary();
+        var s = set.Default with { Module = module, Sun = sun, Planet = planet, Output = output };
+        var made = set.Make(s, Printer.Default);
+        Assert.True(made.Refusal is null, made.Refusal);
+        Assert.All(made.Parts, p => Assert.True(p.Mesh.CheckHealth().IsWatertight, p.Name));
+
+        Mesh Put(string role, float turn = 0) => MeshTransform.Transformed(made.Parts.First(p => p.Role == role) is var p ? p.Mesh : new(),
+            p.Assembled!.Value * Matrix4x4.CreateRotationZ(turn));
+        var carrier = Put("carrier");
+        var shaft = Put("output");
+
+        // A little under the fit, where one is a corner of its circle and the other a side.
+        Assert.InRange(MeshDistance.Between(carrier, shaft)!.Value.Distance, 0.7f * s.ShaftFit, s.ShaftFit + 0.001f);
+        Assert.Equal(s.OutputLength, shaft.ComputeBounds().Max.Z - carrier.ComputeBounds().Max.Z, 2);
+        Assert.Equal(carrier.ComputeBounds().Max.Z - MathF.Max(3, 0.8f * output), shaft.ComputeBounds().Min.Z, 2);
+        Assert.True(MeshDistance.Between(carrier, Put("output", 0.6f))!.Value.Distance < 1e-4, "the shaft turns in the carrier by itself");
+    }
+
+    [Fact]
+    public void APlanetaryOutputShaftTooWideSaysWhatFitsAndThatIsMade()
+    {
+        var set = new Planetary();
+        string refusal = set.Make(set.Default with { Module = 1, Output = 20 }, Printer.Default).Refusal!;
+        float most = float.Parse(System.Text.RegularExpressions.Regex.Match(refusal, @"to ([\d.]+) mm").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Null(set.Make(set.Default with { Module = 1, Output = most }, Printer.Default).Refusal);
+        Assert.Null(set.Make(set.Default with { Output = 20, Demo = true }, Printer.Default).Refusal);
+        Assert.Equal(set.Make(set.Default, Printer.Default).Parts.Count + 1, set.Make(set.Default with { Output = 6 }, Printer.Default).Parts.Count);
     }
 
     /// <summary>A thin pin on a long crank was stepped over the wheel's edge by the check, which then refused a good drive.</summary>

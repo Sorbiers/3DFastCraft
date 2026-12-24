@@ -240,6 +240,21 @@ public abstract class Generator
     public object Defaults(Printer printer) =>
         Shape.From(Parameters.Select(p => p.DefaultFor(printer)).ToArray());
 
+    /// <summary>Which of a preset's settings are the printer's to say: a wall or a clearance it leaves at the generator's own.</summary>
+    public bool[] FromPrinter(Preset preset) =>
+        Shape.Values(preset.Settings).Zip(Parameters, (value, p) => p.FromPrinter && Equals(value, p.Default)).ToArray();
+
+    /// <summary>
+    /// A preset for this printer. It is written as what differs from the defaults, so a clearance it does
+    /// not speak of is this printer's, as it is with no preset chosen: taken as they were shipped, they
+    /// put back the 0.2 of a printer that is not the one in the room.
+    /// </summary>
+    public object Settings(Preset preset, Printer printer)
+    {
+        var follows = FromPrinter(preset);
+        return Shape.From(Shape.Values(preset.Settings).Select((value, i) => follows[i] ? Parameters[i].DefaultFor(printer) : value).ToArray());
+    }
+
     /// <summary>Why these settings cannot be made; empty when they can.</summary>
     public abstract IReadOnlyList<string> Problems(object settings, Printer printer);
 

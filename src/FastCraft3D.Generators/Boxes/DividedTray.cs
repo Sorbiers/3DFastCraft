@@ -10,6 +10,7 @@ public sealed class DividedTray : Generator<DividedTray.Settings>
     public override string Category => "Boxes";
     public override string Title => "Divided tray";
     public override string Summary => "An open tray split into a grid of compartments, for screws, beads or anything sorted.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Length("Width", 20, 200, Group = "Size", Size = SizeAxis.X)] float Width = 120f,

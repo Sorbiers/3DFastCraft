@@ -40,10 +40,24 @@ internal static class WebPanel
     /// </summary>
     public sealed class Stage : IDisposable
     {
-        private readonly HwndSource window = new(new HwndSourceParameters("3DFastCraft web panel", 360, 4000) { WindowStyle = 0 });
+        private readonly HwndSource window = new(new HwndSourceParameters("3DFastCraft web panel", 360, 4000) { WindowStyle = 0, ExtendedWindowStyle = NoActivate });
         private readonly Border floor = new();
 
-        public Stage() => window.RootVisual = floor;
+        /// <summary>WS_EX_NOACTIVATE: never the window in front.</summary>
+        private const int NoActivate = 0x08000000;
+
+        /// <summary>
+        /// A panel puts the caret in its first box as it opens, and here that made this window, which
+        /// nobody sees, the one being typed in: a person writing a letter while a model made a part lost
+        /// the letter's next words, and a space among them stood in the part's first box. A panel read
+        /// for a client has no use for the caret, so it is never given it.
+        /// </summary>
+        public Stage()
+        {
+            floor.AddHandler(System.Windows.Input.Keyboard.PreviewGotKeyboardFocusEvent,
+                new System.Windows.Input.KeyboardFocusChangedEventHandler((_, e) => e.Handled = true), true);
+            window.RootVisual = floor;
+        }
 
         public void Show(ToolPanel? panel)
         {

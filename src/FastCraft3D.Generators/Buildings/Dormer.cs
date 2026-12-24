@@ -16,6 +16,7 @@ public sealed class Dormer : Generator<Dormer.Settings>
     public override string Category => "Buildings";
     public override string Title => "Dormer";
     public override string Summary => "A gabled dormer with a window, its underside cut to the roof's pitch, to stand on a roof and Merge.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Length("Width", 4, 100, Group = "Size", Hint = "Across the front", Size = SizeAxis.X)] float Width = 14f,

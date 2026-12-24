@@ -32,6 +32,7 @@ public sealed class RetractionTest : Generator<RetractionTest.Settings>
     public override string Category => "Calibration";
     public override string Title => "Retraction test";
     public override string Summary => "Two towers in numbered bands, for the slicer to retract more in each: the least that leaves no strings wins.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Number("First retraction", 0, 10, UnitText = "mm", Hint = "For the bottom band")] float From = 0.4f,
@@ -114,6 +115,7 @@ public sealed class TemperatureTower : Generator<TemperatureTower.Settings>
     public override string Category => "Calibration";
     public override string Title => "Temperature and speed tower";
     public override string Summary => "Bands of walls, bridge, overhang and flat top, one temperature to a band, and a tower for each speed.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Number("First temperature", 150, 320, UnitText = "°C", Hint = "For the bottom band")] float From = 230f,

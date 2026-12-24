@@ -62,4 +62,29 @@ public class CalibrationTests
         Assert.True(Volume(all with { Pegs = false }) < Volume(all));
         Assert.True(Volume(all with { Sideways = false }) < Volume(all));
     }
+
+    /// <summary>
+    /// The profile's own number is always one of the samples, whatever the step and however many there are.
+    /// Seven samples of the thread ended at it, and a wide step went past it.
+    /// </summary>
+    [Fact]
+    public void TheProfileTestTriesTheProfilesOwnNumbersAndMoreThanThem()
+    {
+        var test = new ProfileTest();
+        var printer = Printer.Default;
+        foreach (int samples in new[] { 3, 4, 5, 7 })
+        foreach (float step in new[] { 0.02f, 0.05f, 0.1f, 0.15f, 0.2f })
+        {
+            var made = test.Make(test.Default with { Samples = samples, Step = step }, printer);
+            Assert.True(made.Refusal is null, made.Refusal);
+            float[] Row(string start) => made.Parts.Where(p => p.Name.StartsWith(start))
+                .Select(p => float.Parse(p.Name[start.Length..], System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+
+            foreach (var (row, own) in new[] { (Row("Threads: M6 bolt "), printer.ThreadClearance), (Row("Bricks: Fit test "), printer.BrickFit) })
+            {
+                Assert.Contains(row, v => MathF.Abs(v - own) < 0.006f);
+                Assert.True(row.Max() > own + 0.01f, $"{samples} samples, step {step}: up to {row.Max()} for {own}");
+            }
+        }
+    }
 }

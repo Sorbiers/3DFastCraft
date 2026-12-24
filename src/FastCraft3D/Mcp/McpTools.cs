@@ -725,7 +725,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     }
 
     [McpServerTool(Name = "part_settings", ReadOnly = true), Description(
-        "What a Library part is made to: each setting's label, kind, value now, unit, range and choices. Read it before make.")]
+        "What a Library part is made to: each setting's label, kind, default, unit, range and choices. Read it before make.")]
     public Task<JsonNode?> PartSettings([Description("The part's id, from library().")] string part) => Do(async () =>
     {
         await Ensure();
@@ -805,7 +805,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     [McpServerTool(Name = "make"), Description(
         "Makes a Library part to your settings in one call and puts it on the plate: settings by their labels as part_settings " +
-        "lists them - appear_later too, with what brings them out, in any order - choices by name, ticks true or false; what is left out keeps its value. Says how big it came out and " +
+        "lists them - appear_later too, with what brings them out, in any order - choices by name, ticks true or false; what is left out is at its default, whatever was made before. Says how big it came out and " +
         "whether it is closed, and saves it when given a file (.stl, .3mf or .obj).")]
     public Task<JsonNode?> Make(
         [Description("The part's id, from library().")] string part,
@@ -1138,7 +1138,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         if (state!["tool"] is not null) await PutDown();
         if (part == OfAPicture)
             foreach (var file in pictures ?? [Blank()]) await session!.Offer(file);
-        await Ask("run", new JsonObject { ["cmd"] = "library", ["arg"] = part });
+        await Ask("run", new JsonObject { ["cmd"] = "library", ["arg"] = part, ["fresh"] = true });
         // The panel opens once the part's first preview is made, which can take a moment.
         for (int i = 0; i < 100 && state!["tool"] is null; i++) await Task.Delay(100);
         return state!["tool"] as JsonObject ?? throw new McpException($"The {part} panel did not open. " + Said().ToJsonString());

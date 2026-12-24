@@ -100,6 +100,12 @@ public sealed class ClearanceAttribute(string label, double min, double max) : L
     /// settings opened again must give the part that was saved, not one with looser holes.
     /// </summary>
     public double WhenMissing { get; set; } = double.NaN;
+
+    /// <summary>
+    /// How much more than that fit it starts from: parts printed inside one another want more room than
+    /// two printed apart, since nobody can take the first layer's spread off them.
+    /// </summary>
+    public double More { get; set; }
 }
 
 public sealed class AngleAttribute(string label, double min, double max) : FieldAttribute(label)
@@ -135,6 +141,9 @@ public sealed class CountAttribute(string label, int min, int max) : FieldAttrib
 public sealed class ChoiceAttribute(string label) : FieldAttribute(label)
 {
     internal override ParameterKind Kind => ParameterKind.Choice;
+
+    /// <summary>What a part saved before it had this choice is shown with, where that is not the default.</summary>
+    public object? WhenMissing { get; set; }
 }
 
 public sealed class ToggleAttribute(string label) : FieldAttribute(label)
@@ -184,6 +193,9 @@ public sealed record GeneratorParameter(
     /// <summary>For a clearance, which of the printer's fits it starts from.</summary>
     public PrinterFit Fit { get; init; }
 
+    /// <summary>For a clearance, how much more than that fit it starts from.</summary>
+    public float More { get; init; }
+
     /// <summary>What a part saved without this setting has for it: its default, unless the setting says.</summary>
     public object WhenMissing { get; init; } = Default;
 
@@ -218,7 +230,7 @@ public sealed record GeneratorParameter(
     /// </summary>
     public object DefaultFor(Printer printer) => Kind switch
     {
-        ParameterKind.Clearance => Clamp(printer.FitFor(Fit)),
+        ParameterKind.Clearance => Clamp(MathF.Round(printer.FitFor(Fit) + More, 4)),
         ParameterKind.Wall => Clamp(MathF.Ceiling((float)Default / printer.Nozzle - 1e-3f) * printer.Nozzle),
         _ => Default
     };
@@ -320,7 +332,9 @@ public sealed class SettingsShape
                 field.Min, field.Max, field.Unit, value, show?.Parameter, show?.Values ?? [])
             {
                 Fit = (field as ClearanceAttribute)?.Fit ?? PrinterFit.Sliding,
-                WhenMissing = field is ClearanceAttribute { WhenMissing: var missing } && !double.IsNaN(missing) ? (float)missing : value,
+                More = (float)((field as ClearanceAttribute)?.More ?? 0),
+                WhenMissing = field is ClearanceAttribute { WhenMissing: var missing } && !double.IsNaN(missing) ? (float)missing
+                    : (field as ChoiceAttribute)?.WhenMissing ?? value,
                 Size = field.Size
             };
 

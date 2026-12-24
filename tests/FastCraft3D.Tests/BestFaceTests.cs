@@ -124,4 +124,23 @@ public class BestFaceTests
         Assert.True(firmest.TipDegrees > wobbliest.TipDegrees,
             $"a face that tips at {firmest.TipDegrees:0} deg was put above one at {wobbliest.TipDegrees:0} deg");
     }
+
+    /// <summary>
+    /// A frame standing up bridges the top of its opening. Counted as support, that sent a part to be
+    /// turned over for something the printer crosses by itself - as far as it is said to cross.
+    /// </summary>
+    [Fact]
+    public void AShortBridgeIsNotCountedAsSupport()
+    {
+        var gate = LocalCsg.Subtract(At(Primitives.Box(30, 20, 20), 0, 0, 10), At(Primitives.Box(8, 40, 12), 0, 0, 6));
+        double Standing(float bridge) => BestFace.Rank(gate, RestingFaces.Find(gate), Overhangs.DefaultAngle, bridge: bridge)
+            .Single(c => c.IsCurrent).SupportMm2;
+
+        Assert.Equal(160, Standing(0), 0);
+        Assert.Equal(160, Standing(5), 0);
+        Assert.Equal(0, Standing(10), 0);
+
+        // On its side the same opening has a roof held at one end, which is no bridge and wants support.
+        Assert.Contains(BestFace.Rank(gate, RestingFaces.Find(gate)), c => c.SupportMm2 > 200);
+    }
 }

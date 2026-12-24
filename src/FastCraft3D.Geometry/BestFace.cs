@@ -83,7 +83,8 @@ public static class BestFace
         IReadOnlyList<RestingFace> faces,
         float angleDegrees = Overhangs.DefaultAngle,
         FaceChoice favour = FaceChoice.LessSupport,
-        CancellationToken token = default)
+        CancellationToken token = default,
+        float bridge = Bridges.DefaultSpan)
     {
         if (world.TriangleCount == 0 || faces.Count == 0) return [];
 
@@ -96,7 +97,7 @@ public static class BestFace
 
             measured.Add(new StandingChoice(
                 face.Normal,
-                Overhangs.AreaFacing(world, face.Normal, angleDegrees),
+                Support(world, face.Normal, angleDegrees, bridge, token),
                 Overhangs.HeightFacing(world, face.Normal),
                 face.Area,
                 TipDegrees(face, weight),
@@ -115,7 +116,7 @@ public static class BestFace
 
                 measured.Add(new StandingChoice(
                     face.Normal,
-                    Overhangs.AreaFacing(world, face.Normal, angleDegrees),
+                    Support(world, face.Normal, angleDegrees, bridge, token),
                     Overhangs.HeightFacing(world, face.Normal),
                     face.Area,
                     TipDegrees(face, weight),
@@ -126,6 +127,20 @@ public static class BestFace
         }
 
         return Order(Fold(measured), favour);
+    }
+
+    /// <summary>
+    /// How much would want support, less the bridges the printer crosses without: a frame lying as it
+    /// prints was put down as needing support over every window. The part is turned over only where
+    /// something leans, since a bridge is told by what stands under its ends.
+    /// </summary>
+    private static double Support(Mesh world, Vector3 down, float angleDegrees, float bridge, CancellationToken token)
+    {
+        double leaning = Overhangs.AreaFacing(world, down, angleDegrees);
+        if (bridge <= 0 || leaning < 1.0) return leaning;
+
+        var turned = MeshTransform.Transformed(world, MeshTransform.TurnFromTo(Vector3.Normalize(down), -Vector3.UnitZ));
+        return Overhangs.Sorted(turned, angleDegrees, bridge, turned.ComputeBounds().Min.Z, token: token).Area;
     }
 
     /// <summary>

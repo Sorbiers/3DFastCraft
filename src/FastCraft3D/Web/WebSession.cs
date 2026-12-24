@@ -780,7 +780,13 @@ internal sealed class WebSession
                 // closes, and what closes it is the same client's next message.
                 string command = Text(m, "cmd") ?? "";
                 string? argument = Text(m, "arg");
-                thread.BeginInvoke(() => Try(() => As(client, () => Run(client, command, argument))));
+                bool fresh = m.TryGetProperty("fresh", out var asked) && asked.ValueKind == JsonValueKind.True;
+                thread.BeginInvoke(() => Try(() => As(client, () =>
+                {
+                    model.NextPartFresh = fresh;
+                    try { Run(client, command, argument); }
+                    finally { model.NextPartFresh = false; }
+                })));
                 break;
             case "move": Move(client, m); break;
             case "drag": PassOn(client, m); break;

@@ -104,6 +104,13 @@ public class McpTests
 
             var settings = (await tools.PartSettings("clip.snap-fit"))!["settings"]!.AsArray();
             Assert.Contains(settings, s => (string?)s!["label"] == "Material");
+
+            // What is left out is at its default and not at what the last one was made with, which nothing said.
+            string? Width() => (string?)((JsonNode?)tools.PartSettings("box.lidded").Result)!["settings"]!.AsArray().First(s => (string?)s!["label"] == "Width")!["value"];
+            string? usual = await Task.Run(Width);
+            Assert.NotEqual("100", usual);
+            var plain = (await tools.Make("box.lidded"))!;
+            Assert.NotEqual(box["size"]!.ToJsonString(), plain["size"]!.ToJsonString());
             var clip = (await tools.Make("clip.snap-fit", new() { ["Material"] = "PETG" }))!;
             Assert.True((bool)clip["watertight"]!);
 

@@ -21,6 +21,7 @@ public sealed class OpenBox : Generator<OpenBox.Settings>
     public override string Category => "Boxes";
     public override string Title => "Open box";
     public override string Summary => "A box with no lid, sized from the outside, with walls and floor as one solid.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Length("Width", 5, 200, Hint = "Outside, left to right", Group = "Size", Size = SizeAxis.X)] float Width = 60f,

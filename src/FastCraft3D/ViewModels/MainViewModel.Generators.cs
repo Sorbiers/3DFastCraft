@@ -25,6 +25,12 @@ public sealed partial class MainViewModel
     /// <summary>What each generator was last left at this session, so the next starts from it.</summary>
     private readonly Dictionary<string, object> lastGenerated = [];
 
+    /// <summary>
+    /// The next part opened starts from its defaults, and what it is left at is not kept: for a model
+    /// that says all it wants, and a person in the same window whose own numbers are to be there after.
+    /// </summary>
+    internal bool NextPartFresh { get; set; }
+
     public IReadOnlyList<Generator> Generators => GeneratorRegistry.All;
 
     /// <summary>Opens the catalogue in the side panel, and the generator chosen from it.</summary>
@@ -207,7 +213,10 @@ public sealed partial class MainViewModel
             }
         }
 
-        lastGenerated.TryGetValue(generator.Id, out var start);
+        bool fresh = NextPartFresh;
+        NextPartFresh = false;
+        object? start = null;
+        if (!fresh) lastGenerated.TryGetValue(generator.Id, out start);
 
         // While the panel is open, a click on a flat face of the part places the cutter on it.
         if (target is not null)
@@ -305,7 +314,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        lastGenerated[generator.Id] = settings;
+        if (!fresh) lastGenerated[generator.Id] = settings;
         LibraryMemory.Shared.Used(generator.Id);
 
         string? set = result.Parts.Count > 1 ? Guid.NewGuid().ToString("N") : null;

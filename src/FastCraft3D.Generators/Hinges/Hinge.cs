@@ -36,7 +36,7 @@ public sealed class Hinge : Generator<Hinge.Settings>
         [Count("Knuckles", 3, 11, Hint = "Odd, so the same leaf has both ends")] int Knuckles = 5,
         [Length("Knuckle diameter", 4, 20)] float Diameter = 8f,
         [Length("Pin diameter", 1.5, 12)] float PinDiameter = 3.4f,
-        [Clearance("Clearance", 0.1, 1, Hint = "Round the pin and between the knuckles. If the leaves fuse, raise it.")] float Clearance = 0.3f);
+        [Clearance("Clearance", 0.1, 1, More = 0.1, Hint = "Round the pin and between the knuckles. If the leaves fuse, raise it.")] float Clearance = 0.3f);
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)
     {

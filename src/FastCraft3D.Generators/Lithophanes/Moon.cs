@@ -32,6 +32,7 @@ public sealed class Moon : Generator<Moon.Settings>
     public override string Category => "Lithophanes";
     public override string Title => "Moon lamp";
     public override string Summary => "A hollow moon with craters and seas in its wall, to light from inside.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Choice("Surface", Hint = "Craters made up from a seed, or the real moon from NASA's photographs")] MoonSurface Surface = MoonSurface.MadeUp,

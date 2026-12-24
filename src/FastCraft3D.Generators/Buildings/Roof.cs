@@ -49,6 +49,7 @@ public sealed class Roof : Generator<Roof.Settings>
     public override string Category => "Buildings";
     public override string Title => "Roof";
     public override string Summary => "A roof to sit on the walls - gable, hip, gambrel, mansard and more - tiled, slated or sheeted in relief.";
+    public override bool IsBeta => false;
 
     /// <summary>
     /// Stretched up or down, the ridge goes to that height and the pitch follows: a roof's height

@@ -136,7 +136,7 @@ internal sealed class Demo
     public Mesh KeyHole(Vector2 at, float z0, float z1) => Shapes.Prism(D(Size / 2f + Grip, Flat + Grip, at), z0, z1);
 
     /// <summary>A circle less the part beyond a flat square to plus X, anticlockwise.</summary>
-    private static List<Vector2> D(float radius, float flat, Vector2 at)
+    internal static List<Vector2> D(float radius, float flat, Vector2 at)
     {
         float from = MathF.Acos(Math.Clamp(flat / radius, -1f, 1f));
         int n = Shapes.Sides(radius);

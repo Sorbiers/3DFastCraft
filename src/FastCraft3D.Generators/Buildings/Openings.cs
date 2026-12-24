@@ -218,6 +218,7 @@ public sealed partial class Window : Generator<Window.Settings>
     public override string Category => "Buildings";
     public override string Title => "Window";
     public override string Summary => "A window frame - square, arched, half round or round - with glazing bars, a sill, and glass to print in clear filament.";
+    public override bool IsBeta => false;
 
     /// <summary>
     /// Its height runs up it standing and front to back laid flat to print, and its depth the
@@ -636,8 +637,8 @@ public sealed class Door : Generator<Door.Settings>
     public override int Version => 1;
     public override string Category => "Buildings";
     public override string Title => "Door";
-    public override bool IsBeta => false;
     public override string Summary => "A door in its frame - single, double, French or Dutch, square or arched - plain, panelled or glazed, with glass to print in clear filament.";
+    public override bool IsBeta => false;
 
     /// <summary>
     /// Its height runs up it standing and front to back laid flat to print, and its depth the

@@ -16,6 +16,7 @@ public sealed class ClearanceTest : Generator<ClearanceTest.Settings>
     public override string Category => "Calibration";
     public override string Title => "Clearance test";
     public override string Summary => "Pins printed in place in holes, a wider gap round each: the first that pushes free is your printer's clearance.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Number("First gap", 0.05, 1, UnitText = "mm", Hint = "Round the first pin, each side")] float From = 0.1f,
@@ -93,6 +94,7 @@ public sealed class BridgeTest : Generator<BridgeTest.Settings>
     public override string Category => "Calibration";
     public override string Title => "Bridge ladder";
     public override string Summary => "Bridges of growing span side by side: the longest that does not sag is how far you can bridge.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Length("First span", 5, 60)] float From = 10f,
@@ -166,6 +168,7 @@ public sealed class CalibrationCube : Generator<CalibrationCube.Settings>
     public override string Category => "Calibration";
     public override string Title => "Calibration cube";
     public override string Summary => "The 20 mm cube with X, Y and Z on its faces, to measure the printer's scale each way.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Length("Size", 10, 100, Size = SizeAxis.XYZ)] float Size = 20f,

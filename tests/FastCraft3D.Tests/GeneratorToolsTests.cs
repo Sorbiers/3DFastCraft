@@ -196,6 +196,7 @@ public class GeneratorToolsTests
         Assert.False(Flight.IsBeta);
         Assert.False(Threaded.IsBeta);
         Assert.False(Toothed.IsBeta);
-        Assert.True(new OpenBox().IsBeta);
+        Assert.False(new OpenBox().IsBeta);
+        Assert.True(new FastCraft3D.Generators.Mechanisms.Bearing().IsBeta);
     }
 }

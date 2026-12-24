@@ -197,13 +197,28 @@ public sealed class Planetary : Generator<Planetary.Settings>
         [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Length("Planet pins", 1.5, 8, Hint = "The carrier's pins, and the planets' bores round them")] float Pin = 3f,
         [Clearance("Fit", 0.05, 1, Hint = "Round each planet's pin, and under the carrier")] float Fit = 0.25f,
+        [Length("Output shaft", 0, 20, Group = "Output", Hint = "The diameter of a shaft out of the carrier, to take the slow turn off by: a D-shaped hole through the carrier and the shaft that goes in it. Nought for none.")] float Output = 0f,
+        [Length("Output length", 5, 100, Group = "Output", Hint = "How far the shaft stands out of the carrier")] float OutputLength = 20f,
         [Toggle("Working model", Group = "Working model", Hint = "A model to turn by hand: the ring held in a cup on a base, the sun on a D-shaft with a crank, the carrier turning over the planets")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
 
     private static float Hole(Settings s) => s.Bore > 0 ? s.Bore + 2 * s.ShaftFit : 0;
 
-    protected override bool Shows(Settings s, string parameter) =>
-        parameter != nameof(Settings.ShaftFit) || s.Bore > 0 && !s.Demo;
+    protected override bool Shows(Settings s, string parameter) => parameter switch
+    {
+        nameof(Settings.ShaftFit) => (s.Bore > 0 || s.Output > 0) && !s.Demo,
+        // The working model's crank comes up through the carrier, where the shaft would be.
+        nameof(Settings.Output) => !s.Demo,
+        nameof(Settings.OutputLength) => s.Output > 0 && !s.Demo,
+        _ => true
+    };
+
+    /// <summary>The thinnest shaft that is not a wire, and how near to the middle its flat is, as the working models' shafts have it.</summary>
+    private const float LeastOutput = 3f, OutputFlat = 0.35f;
+
+    /// <summary>The widest output shaft that leaves the carrier 1.6 mm between its hole and the planets' pins.</summary>
+    private static float WidestOutput(Settings s) =>
+        MathF.Floor(2f * (2f * (Spur.Apart(s.Module, s.Sun, s.Planet) - s.Pin / 2f - 1.6f - s.ShaftFit))) / 2f;
 
     public static int Ring(Settings s) => s.Sun + 2 * s.Planet;
 
@@ -221,6 +236,9 @@ public sealed class Planetary : Generator<Planetary.Settings>
                          + (Nearest(8, 60, s.Planet, p => Runs(s with { Planet = p })) is { } planet ? $"Try planets of {planet} teeth, or a smaller module." : "Try a smaller module.");
 
         if (s.Pin + 2 * s.Fit > s.Module * (s.Planet - 2.5f) - 2) yield return "The planets are too small for their pins.";
+        if (s.Output > 0 && !s.Demo && (s.Output < LeastOutput || s.Output > WidestOutput(s)))
+            yield return WidestOutput(s) < LeastOutput ? "There is no room between the planets' pins for an output shaft: a larger module, or more teeth."
+                : $"An output shaft here is from {LeastOutput:0.#} to {MathF.Min(20f, WidestOutput(s)):0.#} mm.";
         if (Hole(s) > s.Module * (s.Sun - 2.5f) - 2) yield return "The sun's bore is wider than its roots allow.";
         if (s.Demo && new Demo(printer, s.Bore).HoleRadius * 2 > s.Module * (s.Sun - 2.5f) - 2)
             yield return "The sun is too small for a D-shaft: more teeth on the sun, or a larger module.";
@@ -278,12 +296,17 @@ public sealed class Planetary : Generator<Planetary.Settings>
         parts.Add(("Ring", "ring", Shapes.Turned(ringGear.Parts[0].Mesh, ringTurn), Matrix4x4.Identity));
 
         // The carrier: a disc over the planets, their pins hanging from it. Printed disc down.
-        const float disc = 3f;
+        // Thicker with a shaft in it, which has that much to turn it by.
+        bool output = s.Output > 0 && !s.Demo;
+        float disc = output ? MathF.Max(3f, 0.8f * s.Output) : 3f;
         float lift = t + s.Fit;
         // In a demo the sun's shaft runs up through the carrier to the crank, so the carrier's middle clears it.
         var demo = s.Demo ? new Demo(printer, s.Bore) : null;
         float middle = demo is null ? Hole(s) / 2f + 1f : demo.HoleRadius;
-        var carrierPieces = new List<Mesh> { Shapes.Tube(apart + s.Pin + 2f, middle, 0, disc) };
+        var carrierPieces = new List<Mesh>
+        {
+            output ? Shapes.Cylinder(apart + s.Pin + 2f, 0, disc) : Shapes.Tube(apart + s.Pin + 2f, middle, 0, disc)
+        };
         for (int i = 0; i < s.Planets; i++)
         {
             float angle = 2f * MathF.PI * i / s.Planets;
@@ -291,11 +314,17 @@ public sealed class Planetary : Generator<Planetary.Settings>
         }
 
         var carrier = Shapes.Union(carrierPieces);
+        if (output)
+            carrier = Shapes.Subtract(carrier, Shapes.Prism(Demo.D(s.Output / 2f + s.ShaftFit, OutputFlat * s.Output + s.ShaftFit, default), -1, disc + 1));
 
         // A pointer cut through the disc, to watch the carrier go round by.
         if (demo is not null)
             carrier = Shapes.Subtract(carrier, Shapes.Prism([new(apart + s.Pin / 2f + 0.5f, -1.5f), new(apart + s.Pin / 2f + 0.5f, 1.5f), new(apart + s.Pin + 1.5f, 0)], -1, disc + 1));
         parts.Add(("Carrier", "carrier", carrier, Matrix4x4.CreateRotationX(MathF.PI) * Matrix4x4.CreateTranslation(0, 0, lift + disc)));
+
+        // Turned over about X the carrier's D keeps its flat on the same side, so the shaft goes in as it is.
+        if (output)
+            parts.Add(("Output shaft", "output", Shapes.Prism(Demo.D(s.Output / 2f, OutputFlat * s.Output, default), 0, disc + s.OutputLength), Matrix4x4.CreateTranslation(0, 0, lift)));
 
         double reduction = 1.0 + (double)ring / s.Sun;
 
@@ -314,7 +343,11 @@ public sealed class Planetary : Generator<Planetary.Settings>
         var said = $"Ring {ring} teeth. Ring held, sun driving: the carrier turns once for every {reduction:0.##} turns of the sun.";
         if (demo is not null) return Demonstrate(s, demo, parts, said, token);
 
-        return new Generated(Shapes.InARow(parts), [said])
+        var notes = new List<string> { said };
+        if (output)
+            notes.Add($"The output shaft presses into the carrier until its end is level with the underside. The sun's own shaft has to come from the other side and stop level with the sun, as the carrier is closed over it.");
+
+        return new Generated(Shapes.InARow(parts), notes)
         {
             Motion = new Mechanism(moving, 0, [t / 2f]),
             LaidOut = s.Organise

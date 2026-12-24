@@ -21,6 +21,7 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
     public override string Category => "Calibration";
     public override string Title => "Printer profile test";
     public override string Summary => "Every fit in the printer profile on one plate, a few samples either side of its number: what fits best goes into Settings.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Toggle("Sliding clearance", Group = "Tests", Hint = "Pins printed in place in their holes: the first that turns free")] bool Sliding = true,
@@ -34,8 +35,8 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
 
     protected override IEnumerable<(string Name, Settings Settings)> Shipped =>
     [
-        ("All four, fine", Default),
-        ("All four, coarse", Default with { Step = 0.1f }),
+        ("All five, fine", Default),
+        ("All five, coarse", Default with { Step = 0.1f }),
         ("Clearances only", Default with { Bricks = false, Threads = false })
     ];
 
@@ -47,9 +48,14 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
         if (!s.Sliding && !s.Holes && !s.Press && !s.Bricks && !s.Threads) yield return "Pick at least one test.";
     }
 
-    /// <summary>The first sample: either side of a number, or from as low as it may go.</summary>
-    private static float First(Settings s, float middle, float least, bool fromNought = true) =>
-        s.FromNought && fromNought ? least : MathF.Max(least, middle - (s.Samples - 1) / 2 * s.Step);
+    /// <summary>
+    /// The first sample: either side of a number, or from as low as it may go. Whole steps down from the
+    /// number, so that it is always one of the samples. Stopped at the least instead, a wide step went
+    /// 0.05, 0.25 and passed over the profile's own 0.2.
+    /// </summary>
+    private static float First(Settings s, float middle, float least, int samples, float step, bool fromNought = true) =>
+        s.FromNought && fromNought ? least
+        : middle - Math.Clamp((int)MathF.Floor((middle - least) / step + 1e-3f), 0, (samples - 1) / 2) * step;
 
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
     {
@@ -59,7 +65,7 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
         if (s.Sliding)
         {
             var made = new ClearanceTest().Make(new ClearanceTest.Settings(
-                From: First(s, printer.XyClearance, 0.05f), Step: s.Step, Pins: s.Samples, Diameter: 6f, Thickness: 5f), printer, token);
+                From: First(s, printer.XyClearance, 0.05f, s.Samples, s.Step), Step: s.Step, Pins: s.Samples, Diameter: 6f, Thickness: 5f), printer, token);
             rows.Add(("Sliding", made.Parts));
             notes.Add("Sliding clearance: push each pin; the smallest gap that turns free is the profile's Sliding clearance.");
         }
@@ -82,7 +88,7 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
         {
             token.ThrowIfCancellationRequested();
             var made = new FitTest().Make(new FitTest.Settings(
-                From: First(s, printer.BrickFit, -0.5f, fromNought: false), Step: s.Step, Plates: s.Samples), printer, token);
+                From: First(s, printer.BrickFit, -0.5f, s.Samples, s.Step, fromNought: false), Step: s.Step, Plates: s.Samples), printer, token);
             rows.Add(("Bricks", made.Parts));
             notes.Add("Brick fit: print the row twice and press each plate onto its twin; the one that grips and still comes apart is the profile's Brick fit.");
         }
@@ -90,8 +96,12 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
         if (s.Threads)
         {
             token.ThrowIfCancellationRequested();
+            // Fewer pairs than the other tests have samples, and no finer than a thread shows: counted from
+            // those numbers and not the row's, or seven samples ended at the profile's own number.
+            int pairs = Math.Min(s.Samples, 4);
+            float step = MathF.Max(s.Step, 0.05f);
             var made = new ThreadFitTest().Make(new ThreadFitTest.Settings(
-                Size: ThreadSize.M6, From: First(s, printer.ThreadClearance, 0f), Step: MathF.Max(s.Step, 0.05f), Pairs: Math.Min(s.Samples, 4)), printer, token);
+                Size: ThreadSize.M6, From: First(s, printer.ThreadClearance, 0f, pairs, step), Step: step, Pairs: pairs), printer, token);
             rows.Add(("Threads", made.Parts));
             notes.Add("Thread clearance: screw each nut on its bolt; the smallest that turns by hand without wobble is the profile's Thread clearance.");
         }
@@ -131,7 +141,7 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
     /// </summary>
     private static List<GeneratedPart> HoleRow(Settings s, float middle)
     {
-        float first = First(s, middle, 0f);
+        float first = First(s, middle, 0f, s.Samples, s.Step);
         float[] gaps = Enumerable.Range(0, s.Samples).Select(i => MathF.Round(first + i * s.Step, 3)).ToArray();
 
         float pitch = Peg + 2 * gaps[^1] + 5f, t = 4f;

@@ -17,6 +17,7 @@ public sealed class HoleGauge : Generator<HoleGauge.Settings>
     public override string Category => "Calibration";
     public override string Title => "Hole and peg gauge";
     public override string Summary => "Holes and pegs at the same sizes, upright and on their side: how far off true this printer makes them.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Length("Smallest", 2, 20)] float From = 3f,
@@ -85,6 +86,7 @@ public sealed class ThreadFitTest : Generator<ThreadFitTest.Settings>
     public override string Category => "Calibration";
     public override string Title => "Thread fit test";
     public override string Summary => "Bolt and nut pairs at a run of thread clearances: the pair that screws together cleanly sets Thread's clearance.";
+    public override bool IsBeta => false;
 
     public sealed record Settings(
         [Choice("Size")] ThreadSize Size = ThreadSize.M8,

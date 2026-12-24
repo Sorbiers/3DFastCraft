@@ -553,7 +553,7 @@ public sealed class Bearing : Generator<Bearing.Settings>
         [Length("Bore", 3, 60, Hint = "The shaft's diameter")] float Bore = 8f,
         [Length("Outside", 15, 120)] float Outside = 30f,
         [Length("Width", 5, 30)] float Width = 9f,
-        [Clearance("Clearance", 0.1, 1, Hint = "Round each ball. Print-in-place wants a little more than a sliding fit: raise it if the balls fuse.")] float Clearance = 0.35f,
+        [Clearance("Clearance", 0.1, 1, More = 0.15, Hint = "Round each ball. Print-in-place wants a little more than a sliding fit: raise it if the balls fuse.")] float Clearance = 0.35f,
         [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Toggle("Working model", Group = "Working model", Hint = "A stand the inner race presses onto, and a spinner that grips the outer race, with a knob to turn it by")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);

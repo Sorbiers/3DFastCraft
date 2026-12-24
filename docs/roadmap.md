@@ -77,20 +77,22 @@ For each part:
 - [ ] what it is for: a few real uses
 - [ ] a guide, step by step with screenshots
 
+Tested and written up by 24 December 2026; the panels are left for phase 3. Nothing has been printed yet.
+
 Start with one category, to settle what a guide looks like before making 44 of them.
 
 | Category | Parts | Done |
 |---|---|---|
-| Mechanisms | 9 | |
-| Calibration | 9 | |
-| Boxes | 7 | |
-| Buildings | 5 | |
-| Fasteners | 4 | |
-| Organizers | 3 | |
-| Clips | 2 | |
-| Hinges | 2 | |
-| Lithophanes | 2 | |
-| Maps and terrain | 1 | |
+| Mechanisms | 9 | tested, guide written |
+| Calibration | 9 | tested, guide written |
+| Boxes | 7 | tested, guide written |
+| Buildings | 5 | tested, guide written |
+| Fasteners | 4 | tested, guide written |
+| Organizers | 3 | tested, guide written |
+| Clips | 2 | tested, guide written |
+| Hinges | 2 | tested, guide written |
+| Lithophanes | 2 | tested, guide written |
+| Maps and terrain | 1 | tested, guide written |
 
 ## 5. Then: show it
 
@@ -137,6 +139,10 @@ Not decided, and not to be started without deciding.
   floor - and look round with the mouse, walk with WASD, Esc to go back. For houses, rooms, scenery and
   terrain, and for the videos. Only a camera: no collisions, gravity or stairs at first. Its keys must
   not clash with the shortcuts.
+- **Shapes out of a point cloud.** Find a simple algorithm that turns points into clean outlines and flat
+  faces - a house as walls and a roof, rather than a grid of heights with ragged edges - and build it in.
+  For LiDAR surveys first, scans of objects after. To look at: planes found by RANSAC or region growing,
+  and building footprints traced and squared up. It has to be small, offline and free to ship.
 - **VR headset (WebXR)**, in the browser version, after Walk view if at all. Headsets allow it only on a
   secure (https) page, which a link from one's own PC is not, and it needs a very high frame rate and a
   headset to test with.

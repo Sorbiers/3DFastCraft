@@ -23,6 +23,7 @@ public sealed class PictureLithophane : Generator<PictureLithophane.Settings>, I
     public override string Category => "Lithophanes";
     public override string Title => "Picture lithophane";
     public override string Summary => "A photograph as a thin plate that shows when lit from behind: flat, curved, or a lamp of three to twelve sides.";
+    public override bool IsBeta => false;
 
     public string Tool => "lithophane";
 

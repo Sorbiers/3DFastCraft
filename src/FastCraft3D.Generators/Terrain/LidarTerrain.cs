@@ -15,6 +15,7 @@ public sealed class LidarTerrain : Generator<LidarTerrain.Settings>, IOpensTool
     public override string Category => "Maps and terrain";
     public override string Title => "Terrain from LiDAR";
     public override string Summary => "A LiDAR point cloud (.las) as a solid tile of ground to print: bare ground, or with its buildings and trees.";
+    public override bool IsBeta => false;
 
     public string Tool => "terrain";
 
