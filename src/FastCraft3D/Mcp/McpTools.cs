@@ -11,7 +11,7 @@ using ModelContextProtocol.Server;
 namespace FastCraft3D.Mcp;
 
 /// <summary>
-/// What a model can do, as MCP tools. Twenty rather than one for each command: every tool
+/// What a model can do, as MCP tools. Two dozen rather than one for each command: every tool
 /// described to a model costs it context on every turn, and a model does better choosing a
 /// command by name from a list it is given than picking among a hundred tools.
 ///
@@ -45,14 +45,21 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           that the part is still closed (watertight), distance(a, b) for the true gap or overlap of two parts.
         - Many plain shapes - battlements, posts, steps - go in with one add_shapes call, each sized and placed,
           rather than an insert and a set_object for every one.
+        - faces(id) lists a part's flat faces, round ones and holes, each with where it is and a point and
+          normal to click it by. Never work those out by hand.
         - Simple changes are one command: run("insert", "Cube"), run("duplicate"), run("delete"),
           run("mirror", "X"), run("boolean", "Union"), run("undo"). Commands work on the selection,
           so select([...ids]) first: it selects exactly those, the last being a subtraction's cutter.
         - Size, place, name and color exactly with set_object(id, size=..., position=..., rotation=...,
           name=..., colour=...): position is where the middle of its box goes. It needs no selection.
           Resting it on the plate: run("settle") with it selected.
-        - Tools with settings (split, subtract, hollow, emboss, text, round, the Library...) open a
-          panel: run the command, read get_tool, set_field each setting - it answers with what that
+        - Tools with settings (split, subtract, hollow, emboss, text, round...) go in one call:
+          use_tool("hollow", {"Wall": "2"}, ids=[id]) selects, opens, sets, applies and checks what came
+          out; faces=[{"id": id, "face": "top"}] for a tool that wants one clicked. Refused, it changes
+          nothing and says what the panel takes.
+        - Several steps that belong together go in one batch: if one fails, all are taken back. "$1" in a
+          later step stands for what step 1 made.
+        - Step by step instead, to look at a panel first: run the command, read get_tool, set_field each setting - it answers with what that
           altered in the panel, so there is no need to read get_tool again - then run("apply"), or
           run("cancel") to put it down. One tool is open at a time. Some panels (Hollow, Round, Text,
           the Library...) carry their own buttons, listed among the fields as kind "button": press one
@@ -138,34 +145,33 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     /// </summary>
     public McpRequestFilter<CallToolRequestParams, CallToolResult> Arguments()
     {
-        var takes = GetType().GetMethods()
-            .Where(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name is not null)
-            .ToDictionary(m => m.GetCustomAttribute<McpServerToolAttribute>()!.Name!, m => m.GetParameters());
-
         return next => async (context, token) =>
+            context.Params is { } call && Misnamed(call.Name, call.Arguments?.Keys ?? []) is { } wrong
+                ? new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = wrong }] }
+                : await next(context, token);
+    }
+
+    private static readonly Dictionary<string, MethodInfo> Tools = typeof(McpTools).GetMethods()
+        .Where(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name is not null)
+        .ToDictionary(m => m.GetCustomAttribute<McpServerToolAttribute>()!.Name!);
+
+    /// <summary>What is wrong with the names of the arguments a tool was given; null when nothing is.</summary>
+    private static string? Misnamed(string tool, IEnumerable<string> arguments)
+    {
+        if (!Tools.TryGetValue(tool, out var method)) return null;
+
+        var parameters = method.GetParameters();
+        var given = arguments.ToList();
+        var unknown = given.Where(g => parameters.All(p => p.Name != g)).ToList();
+        var missing = parameters.Where(p => !p.HasDefaultValue && !given.Contains(p.Name!)).Select(p => p.Name!).ToList();
+        if (unknown.Count == 0 && missing.Count == 0) return null;
+
+        string wrong = string.Join(" ", new[]
         {
-            if (context.Params is { } call && takes.TryGetValue(call.Name, out var parameters))
-            {
-                var given = call.Arguments?.Keys.ToList() ?? [];
-                var unknown = given.Where(g => parameters.All(p => p.Name != g)).ToList();
-                var missing = parameters.Where(p => !p.HasDefaultValue && !given.Contains(p.Name!)).Select(p => p.Name!).ToList();
-                if (unknown.Count > 0 || missing.Count > 0)
-                {
-                    string wrong = string.Join(" ", new[]
-                    {
-                        unknown.Count > 0 ? $"It has no {string.Join(", ", unknown)}." : "",
-                        missing.Count > 0 ? $"It needs {string.Join(", ", missing)}." : "",
-                    }.Where(s => s.Length > 0));
-                    string all = string.Join(", ", parameters.Select(p => p.HasDefaultValue ? p.Name + " (optional)" : p.Name));
-                    return new CallToolResult
-                    {
-                        IsError = true,
-                        Content = [new TextContentBlock { Text = $"{wrong} {call.Name} takes: {all}." }],
-                    };
-                }
-            }
-            return await next(context, token);
-        };
+            unknown.Count > 0 ? $"It has no {string.Join(", ", unknown)}." : "",
+            missing.Count > 0 ? $"It needs {string.Join(", ", missing)}." : "",
+        }.Where(s => s.Length > 0));
+        return $"{wrong} {tool} takes: {string.Join(", ", parameters.Select(p => p.HasDefaultValue ? p.Name + " (optional)" : p.Name))}.";
     }
 
     /// <summary>Every tool, for the server's list.</summary>
@@ -259,16 +265,24 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     {
         await Ensure();
         var wanted = ids.Select(Full).Distinct().ToList();
-        var answer = Summary(await Ask("select", new JsonObject { ["ids"] = new JsonArray(wanted.Select(i => (JsonNode?)i).ToArray()) }), changes: false);
+        var (finished, left) = await Choose(wanted);
+        var answer = Summary(finished, changes: false);
+        if (left.Count > 0) answer["not_selected"] = left;
+        return answer;
+    });
+
+    /// <summary>Selects exactly these, and says of any that would not be why.</summary>
+    private async Task<(bool Finished, JsonObject Left)> Choose(List<string> wanted)
+    {
+        bool finished = await Ask("select", new JsonObject { ["ids"] = new JsonArray(wanted.Select(i => (JsonNode?)i).ToArray()) });
 
         // Left out without a word, a locked part was thought to be selected and the next command missed it.
         var picked = state!["picks"]!.AsArray().Select(p => (string?)p).ToHashSet();
         var left = new JsonObject();
         foreach (var o in wanted.Where(id => !picked.Contains(id)).Select(Object))
             left[Short((string)o["id"]!)] = (bool)o["hidden"]! ? "hidden" : (bool)o["locked"]! ? "locked" : "it cannot be selected now";
-        if (left.Count > 0) answer["not_selected"] = left;
-        return answer;
-    });
+        return (finished, left);
+    }
 
     [McpServerTool(Name = "set_object"), Description(
         "Sets one object's properties by its id, without selecting it; each change is a step to undo. " +
@@ -412,24 +426,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     {
         await Ensure();
         id = Full(id);
-        var message = new JsonObject { ["id"] = id };
-        if (face.Trim().Length > 0)
-        {
-            if (!WebSession.Sides.ContainsKey(face.Trim())) throw new McpException("face is one of top, bottom, front, back, left or right.");
-            message["side"] = face.Trim();
-        }
-        else if (point is { Length: 3 } && normal is { Length: 3 })
-        {
-            Three("point", point);
-            Three("normal", normal);
-            // Any length will do for a way to look, but the app takes it for one unit long.
-            double length = Math.Sqrt(normal.Sum(n => n * n));
-            if (length < 1e-6) throw new McpException("normal is the way the face looks, and cannot be [0, 0, 0].");
-            message["point"] = Numbers(point);
-            message["normal"] = Numbers(normal.Select(n => n / length));
-        }
-        else throw new McpException("Name a face, or give a point and a normal of three numbers each.");
-        if (add) message["add"] = true;
+        var message = FaceOf(id, face, point, normal, add);
 
         if (state!["tool"] is not JsonObject was) throw new McpException("No tool is open that wants a face. Run one first, e.g. run(\"split\").");
         bool finished = await Ask("face", message);
@@ -441,6 +438,62 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         if (same && !state["picks"]!.AsArray().Any(p => (string?)p == id))
             answer["next"] = "The part clicked is not selected, and this tool works on the selection: cancel, select it, and run the tool again.";
         if (!finished) answer["running"] = StillRunning;
+        return answer;
+    });
+
+    /// <summary>The click that means a face, named by its side or given by a point and the way it looks.</summary>
+    private static JsonObject FaceOf(string id, string? face, double[]? point, double[]? normal, bool add)
+    {
+        var message = new JsonObject { ["id"] = id };
+        if (face?.Trim() is { Length: > 0 } side)
+        {
+            if (!WebSession.Sides.ContainsKey(side)) throw new McpException("face is one of top, bottom, front, back, left or right.");
+            message["side"] = side;
+        }
+        else if (point is { Length: 3 } && normal is { Length: 3 })
+        {
+            Three("point", point);
+            Three("normal", normal);
+            // Any length will do for a way to look, but the app takes it for one unit long.
+            double length = Math.Sqrt(normal.Sum(n => n * n));
+            if (length < 1e-6) throw new McpException("normal is the way the face looks, and cannot be [0, 0, 0].");
+            message["point"] = Numbers(point);
+            message["normal"] = Numbers(normal.Select(n => n / length));
+        }
+        else throw new McpException("Name a face, or give a point and a normal of three numbers each. faces(id) lists them.");
+        if (add) message["add"] = true;
+        return message;
+    }
+
+    [McpServerTool(Name = "faces", ReadOnly = true), Description(
+        "What one object has on it, so no coordinate is worked out by hand: its flat faces, biggest first, its round faces " +
+        "(pins, barrels, holes across something round) and its holes and pockets - where each is, its size, and the way it " +
+        "looks. A face's point (its middle, unless one is given) and normal are what click and use_tool take; for a " +
+        "hole, to edit it, its wall's.")]
+    public Task<JsonNode?> Faces(string id,
+        [Description("The most of each to list, 1 to 200.")] int most = 12) => Do(async () =>
+    {
+        await Ensure();
+        Whole("most", most, 200);
+        id = Full(id);
+        var found = JsonSerializer.SerializeToNode(await session!.Surfaces(Guid.Parse(id), most), WebSession.Json) as JsonObject
+                    ?? throw new McpException("It is not there any more. get_scene lists what is.");
+
+        var answer = new JsonObject { ["id"] = Short(id) };
+        foreach (var (key, value) in found)
+        {
+            if (key is "more" or "notAllLookedAt") continue;
+            // Null for what does not go for this one, and there are many of them.
+            if (value is JsonArray list)
+                foreach (var one in list.OfType<JsonObject>())
+                    foreach (string none in one.Where(p => p.Value is null).Select(p => p.Key).ToList()) one.Remove(none);
+            answer[key] = value?.DeepClone();
+        }
+        var more = new JsonObject();
+        foreach (var (key, count) in found["more"]!.AsObject())
+            if ((int)count! > 0) more[key] = (int)count!;
+        if (more.Count > 0) answer["not_listed"] = more;
+        if ((bool)found["notAllLookedAt"]!) answer["note"] = "There is more cut into it than was looked at, as engraving or a texture has; not every small hole is listed.";
         return answer;
     });
 
@@ -819,6 +872,13 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     /// <summary>One call at a time: the client may send several at once, and each waits on the scene settling.</summary>
     private async Task<JsonNode?> Do(Func<Task<JsonNode?>> work)
     {
+        // A batch's own steps, which it holds the gate for.
+        if (inBatch.Value)
+        {
+            try { return await work(); }
+            catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
+        }
+
         await gate.WaitAsync();
         try { return await work(); }
         catch (Exception ex) when (ex is not McpException) { throw Fault(ex); }
@@ -900,8 +960,16 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     }
 
     /// <summary>
-    /// Sends a request and waits until it has been dealt with and the scene has stayed still for a
-    /// moment. False when it is still running after <see cref="Longest"/>.
+    /// Commands that are over once they have been done: no panel, nothing worked out off the scene's
+    /// thread. The state that says they were dealt with is already the whole result, and waiting
+    /// for quiet after each was most of the time a long job took.
+    /// </summary>
+    private static readonly HashSet<string> AtOnce =
+        ["insert", "duplicate", "delete", "mirror", "settle", "align", "colour", "plate", "filament", "selectall", "deselect", "invert"];
+
+    /// <summary>
+    /// Sends a request and waits until it has been dealt with and, unless it is over at once, the scene
+    /// has stayed still for a moment. False when it is still running after <see cref="Longest"/>.
     /// </summary>
     private async Task<bool> Ask(string command, JsonObject? more)
     {
@@ -909,18 +977,22 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         message["c"] = command;
         message["n"] = ++sent;
         int number = sent;
+        bool atOnce = command is "select" or "set" or "shapes" or "name" || command == "run" && AtOnce.Contains((string?)message["cmd"] ?? "");
         await session!.Handle(client!, JsonSerializer.SerializeToElement(message));
 
         var until = DateTime.UtcNow + Longest;
         while (DateTime.UtcNow < until)
         {
             var waiting = changed.Task;
+            if (atOnce && Settled(number)) return true;
             if (await Task.WhenAny(waiting, Task.Delay(Quiet)) == waiting) continue;
-            if (state is { } s && (int)s["done"]! >= number && s["busy"] is null) return true;
+            if (Settled(number)) return true;
         }
         unfinished = true;
         return false;
     }
+
+    private bool Settled(int number) => state is { } s && (int)s["done"]! >= number && s["busy"] is null;
 
     private async Task<JsonObject> Write(string path, bool selectedOnly)
     {

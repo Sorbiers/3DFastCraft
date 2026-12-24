@@ -190,6 +190,14 @@ internal sealed class WebSession
     /// <summary>Whose request is being done, to ask for a file if it turns out to want one.</summary>
     private WebClient? asker;
 
+    /// <summary>
+    /// Whose request is being done just now, until it has settled. What is done meanwhile by a hand at
+    /// the app's window is nobody's here - see <see cref="TakeBack"/>.
+    /// </summary>
+    private WebClient? doing;
+    private int within;
+    private Trail? trail;
+
     /// <summary>Where a tool's panel is opened for a scene that has no window to open it in.</summary>
     private WebPanel.Stage? stage;
 
@@ -207,6 +215,8 @@ internal sealed class WebSession
         model.PropertyChanged += OnModelChanged;
         model.SelectionChanged += Changed;
         model.Undo.Changed += () => { Unsaved(); Changed(); };
+        model.Undo.Executed += step => { if (trail is { } kept && doing == kept.Client) kept.Steps.Add(step); };
+        model.Undo.Trimmed += () => { if (trail is { Steps: [var first, ..] } kept && !model.Undo.History.Contains(first)) kept.Lost = true; };
         model.Scene.Objects.CollectionChanged += (_, _) => { Watch(); Changed(); };
         Watch();
         reading.Tick += (_, _) => ReadPanel();
@@ -603,6 +613,7 @@ internal sealed class WebSession
         clients.Remove(client);
         Count();
         if (worker == client) worker = null;
+        if (trail?.Client == client) trail = null;
         if (toolOwner == client && !model.IsBusy) PutToolDown();
         if (clients.Count == 0)
         {
@@ -618,9 +629,121 @@ internal sealed class WebSession
 
     public Task Handle(WebClient client, JsonElement message) => On(() =>
     {
-        Try(() => Do(client, message));
+        Try(() => As(client, () => Do(client, message)));
         return true;
     });
+
+    /// <summary>
+    /// Does something as a client's doing. A tool's panel is waited on in here, and by then what is done
+    /// is no longer its doing until its next request - Tell sees to that - or the person pressing the
+    /// panel's button for it would have their part taken back with the client's.
+    /// </summary>
+    private void As(WebClient client, Action work)
+    {
+        doing = client;
+        within++;
+        try { work(); }
+        finally
+        {
+            // Work that has gone off this thread is still its own; Tell lets go when that is done.
+            if (--within == 0 && !model.IsBusy) doing = null;
+        }
+    }
+
+    // --- Several requests that stand or fall together --------------------------------------------
+
+    /// <summary>What a client has done since it asked for it to be kept track of.</summary>
+    private sealed class Trail(WebClient client)
+    {
+        public WebClient Client { get; } = client;
+        public List<Guid> Picks { get; } = [.. client.Picks];
+        public List<IUndoableCommand> Steps { get; } = [];
+
+        /// <summary>Names, eyes and locks, which are no steps to undo: as each was, and as it was left.</summary>
+        public Dictionary<SceneObject, (Marks Was, Marks Left)> Marked { get; } = [];
+
+        /// <summary>The first of them has gone from the end of the history, which is only so long.</summary>
+        public bool Lost { get; set; }
+    }
+
+    private readonly record struct Marks(string Name, bool Hidden, bool Locked)
+    {
+        public static Marks Of(SceneObject o) => new(o.Name, o.IsHidden, o.IsLocked);
+    }
+
+    /// <summary>Keeps track of what a client does from now on, to be taken back as one. Says why when it cannot start.</summary>
+    public Task<string?> Follow(WebClient client) => On(() =>
+    {
+        if (Held(client) is { } why) return why;
+        if (trail is not null && trail.Client != client) return $"{trail.Client.Name} is in the middle of something that is not to be mixed with.";
+        trail = new Trail(client);
+        return null;
+    });
+
+    public Task Unfollow(WebClient client) => On(() =>
+    {
+        if (trail?.Client == client) trail = null;
+        return true;
+    });
+
+    /// <summary>
+    /// Takes back all a client has done since <see cref="Follow"/>, or none of it and says why.
+    ///
+    /// The history is one line, and there may be a person at the window working on it too. A step of
+    /// theirs on top of the client's cannot be stepped over, and must not be undone with them, so then
+    /// everything stays: half of it gone would be worse than either.
+    /// </summary>
+    public Task<string?> TakeBack(WebClient client) => On(() =>
+    {
+        if (trail is not { } kept || kept.Client != client) return "nothing was kept track of";
+        if (model.IsBusy) return "it is still running";
+        if (model.IsToolInHand) return "a tool is open";
+        if (kept.Lost) return "it is more than the history holds";
+
+        var history = model.Undo.History;
+        var mine = kept.Steps.ToHashSet<IUndoableCommand>(ReferenceEqualityComparer.Instance);
+        // Fewer than were made when somebody has undone some of them already.
+        int left = history.Count(mine.Contains);
+        if (history.Skip(history.Count - left).FirstOrDefault(step => !mine.Contains(step)) is { } theirs)
+            return $"something else was done in the scene since (\"{theirs.Label}\"), and undoing would take that back too";
+
+        for (int i = 0; i < left; i++) model.Undo.Undo();
+
+        foreach (var (o, (was, set)) in kept.Marked)
+        {
+            if (!model.Scene.Objects.Contains(o)) continue;
+            // Only what still is as the client left it: changed since, it is somebody else's.
+            var now = Marks.Of(o);
+            if (now.Name == set.Name) o.Name = was.Name;
+            if (now.Hidden == set.Hidden && now.Hidden != was.Hidden) model.ToggleHiddenCommand.Execute(o);
+            if (now.Locked == set.Locked && now.Locked != was.Locked) model.ToggleLockedCommand.Execute(o);
+        }
+
+        model.RefreshSelection();
+        if (!OfWindow) client.Picks = [.. kept.Picks];
+        DropWhatCannotBePicked();
+        trail = new Trail(client);
+        Unsaved();
+        Changed();
+        return null;
+    });
+
+    /// <summary>Notes what a client does to names, eyes and locks, while it is being kept track of.</summary>
+    private void Marking(WebClient client, Action work)
+    {
+        if (trail is not { } kept || kept.Client != client)
+        {
+            work();
+            return;
+        }
+        var before = model.Scene.Objects.ToDictionary(o => o, Marks.Of);
+        work();
+        foreach (var (o, was) in before)
+        {
+            var now = Marks.Of(o);
+            if (now != was) kept.Marked[o] = (kept.Marked.TryGetValue(o, out var earlier) ? earlier.Was : was, now);
+        }
+    }
 
     /// <summary>Nothing a browser sends is worth a crash, and a half-made request is not worth an answer.</summary>
     private static void Try(Action work)
@@ -650,14 +773,14 @@ internal sealed class WebSession
                 break;
             case "pick": Pick(client, m); break;
             case "select": Select(client, m); break;
-            case "set": SetObject(client, m); break;
+            case "set": Marking(client, () => SetObject(client, m)); break;
             case "shapes": AddShapes(client, m); break;
             case "run":
                 // Posted, not done here: a command that opens a panel comes back only when the panel
                 // closes, and what closes it is the same client's next message.
                 string command = Text(m, "cmd") ?? "";
                 string? argument = Text(m, "arg");
-                thread.BeginInvoke(() => Try(() => Run(client, command, argument)));
+                thread.BeginInvoke(() => Try(() => As(client, () => Run(client, command, argument))));
                 break;
             case "move": Move(client, m); break;
             case "drag": PassOn(client, m); break;
@@ -684,13 +807,13 @@ internal sealed class WebSession
                 if (toolOwner != client || model.IsBusy) break;
                 string field = Text(m, "id") ?? "", value = Text(m, "value") ?? "";
                 // A button on a panel can do anything its command can, waiting on another panel among them.
-                thread.BeginInvoke(() => Try(() =>
+                thread.BeginInvoke(() => Try(() => As(client, () =>
                 {
                     For(client, () => WebTools.Set(ToolInHand(), field, value));
                     // A button may have made something, and left it selected.
                     if (!OfWindow && !model.IsToolInHand) Learn(client);
                     Changed();
-                }));
+                })));
                 break;
             case "sketch":
                 if (toolOwner == client && model.IsSketchMode) Draw(client, m);
@@ -1022,7 +1145,8 @@ internal sealed class WebSession
         // Before it begins rather than after: one with a panel does not come back until it is closed.
         toolOwner = client;
         // Only this one asks for a file before its panel opens - see For.
-        if (name == "lithophane" || !OfWindow) For(client, () => command.Execute(parameter));
+        if (HideOrLock.Contains(name)) Marking(client, () => command.Execute(parameter));
+        else if (name == "lithophane" || !OfWindow) For(client, () => command.Execute(parameter));
         else command.Execute(parameter);
         if (!model.IsToolInHand && toolOwner == client) toolOwner = null;
         if (HideOrLock.Contains(name))
@@ -1385,6 +1509,63 @@ internal sealed class WebSession
         };
     });
 
+    /// <summary>
+    /// What an object has on it - flat faces, round ones and holes - as a script has to name them: by
+    /// a point and the way they look. Null when it is not there.
+    /// </summary>
+    /// <param name="most">The most of each to list.</param>
+    public async Task<object?> Surfaces(Guid id, int most)
+    {
+        var part = await On(() => Find(id) is { } o ? (o.Name, World: o.ToWorldMesh()) : ((string Name, Mesh World)?)null);
+        if (part is not { } found) return null;
+
+        // Off the scene's thread: a scan of half a million triangles takes a moment to go over.
+        var list = await Task.Run(() => SurfaceList.Of(found.World));
+
+        static float R(float v) => MathF.Round(v, 3) + 0f;
+        static float[] Point(Vector3 v) => [R(v.X), R(v.Y), R(v.Z)];
+        static float[] Size(Vector2 v) => [R(v.X), R(v.Y)];
+        static string? Side(Vector3 normal) => Sides.Where(s => Vector3.Dot(s.Value, normal) > 0.9999f).Select(s => s.Key).FirstOrDefault();
+
+        return new
+        {
+            name = found.Name,
+            faces = list.Faces.Take(most).Select(f => new
+            {
+                side = Side(f.Normal),
+                normal = Point(f.Normal),
+                middle = Point(f.Middle),
+                point = Vector3.Distance(f.On, f.Middle) > 0.001f ? Point(f.On) : null,
+                size = Size(f.Size),
+                areaMm2 = MathF.Round(f.Area, 1),
+            }),
+            round = list.Rounds.Take(most).Select(r => new
+            {
+                diameter = R(r.Diameter),
+                length = R(r.Length),
+                middle = Point(r.Middle),
+                axis = Point(r.Axis),
+                hole = r.IsHole ? true : (bool?)null,
+                point = Point(r.On),
+                normal = Point(r.Normal),
+            }),
+            holes = list.Holes.Take(most).Select(h => new
+            {
+                diameter = h.Diameter > 0 ? R(h.Diameter) : (float?)null,
+                narrowsTo = h.Bore > 0 ? R(h.Bore) : (float?)null,
+                size = h.Diameter > 0 ? null : Size(h.Size),
+                depth = R(h.Depth),
+                through = h.IsThrough,
+                side = Side(h.Normal),
+                middle = Point(h.Centre),
+                normal = Point(h.Normal),
+                wall = new { point = Point(h.On), normal = Point(h.OnNormal) },
+            }),
+            more = new { faces = Math.Max(0, list.Faces.Count - most), round = Math.Max(0, list.Rounds.Count - most), holes = Math.Max(0, list.Holes.Count - most) },
+            notAllLookedAt = list.More,
+        };
+    }
+
     // --- Versions kept in the project's file, as File > Save version and Versions do in the app ---
 
     /// <summary>The file the versions are kept in: the window's project, or this scene's among the web projects once written.</summary>
@@ -1657,7 +1838,7 @@ internal sealed class WebSession
     {
         if (clients.FirstOrDefault(c => c.Id == client) is not { } by || !MayStart(by) || model.IsToolInHand) return false;
 
-        model.ImportFiles([path]);
+        As(by, () => model.ImportFiles([path]));
         Learn(by);
         Changed();
         return true;
@@ -1759,6 +1940,7 @@ internal sealed class WebSession
             worker = null;
         }
         if (!model.IsToolInHand) toolOwner = null;
+        if (!model.IsBusy) doing = null;
         if (OfWindow) foreach (var client in clients) Learn(client);
         // What its tool is showing is selected, with the handles on it.
         else if (toolOwner is not null && worker is null) Learn(toolOwner);

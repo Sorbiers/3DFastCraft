@@ -111,6 +111,8 @@ The app sends this to the model when it connects; it is here to be read and impr
 - **Look as you go**: `get_scene` for each object's size and box, `picture` when the shape matters,
   `check(id)` after a boolean or a cut to see that the part is still closed (watertight) and how
   much plastic it takes, and `distance(a, b)` for the true gap or overlap of two parts.
+- **What a part has on it**: `faces(id)` lists its flat faces, round ones and holes, each with where
+  it is, its size and the point and normal to click it by, so no coordinate is worked out by hand.
 - **Simple changes are one command**, on the selection: `select([...])`, then
   `run("duplicate")`, `run("mirror", "X")`, `run("boolean", "Union")`, `run("undo")`...
   `run`'s description lists every command.
@@ -118,7 +120,14 @@ The app sends this to the model when it connects; it is here to be read and impr
   `set_object(id, size=[w, d, h], position=[x, y, z], rotation=[x, y, z], name=..., colour="#RRGGBB")`.
   Position is where the middle of its box goes. `run("settle")` rests the selection on the plate.
 - **`select([ids])` selects exactly those**, in that order: the last is a subtraction's cutter.
-- **Tools with settings** open a panel: `run("split")`, read `get_tool`, `set_field` each setting
+- **A tool with settings goes in one call**: `use_tool("hollow", {"Wall": "2"}, ids=[id])` selects,
+  opens the panel, sets it, applies it and checks what came out. `faces=[{"id": id, "face": "top"}]`
+  for one that wants a face clicked. When it is refused nothing has changed, and it says why.
+- **Steps that belong together go in one `batch`**: a list of `{"tool": ..., "args": {...}}`. If one
+  fails, those before it are taken back. `"$1"` stands for what step 1 made, `"$1.2"` for the second
+  of several. In a shared window, what the person did meanwhile is never undone: then the steps stay,
+  and the answer says so.
+- **Step by step**, a tool opens a panel: `run("split")`, read `get_tool`, `set_field` each setting
   by its label or id, then `run("apply")` - or `run("cancel")`. One tool is open at a time.
   `set_field` answers with that setting and whatever else in the panel it altered, so `get_tool`
   need not be read again.
@@ -173,7 +182,7 @@ fails says what to teach - or which tool to make simpler. Try a model on it befo
 
 ## What it is, and what it is not yet
 
-- **Twenty tools**, not one per command: every tool described costs the model context on every
+- **Two dozen tools**, not one per command: every tool described costs the model context on every
   turn, and choosing a command by name from a list works better than choosing among a hundred tools.
 - **It works as the web interface does.** Underneath, each request is one of the web interface's
   messages, so the model can do what a person in a browser can and is refused what they would be.

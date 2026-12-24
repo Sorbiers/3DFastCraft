@@ -41,12 +41,12 @@ new features in phase 2.
 - [x] **The Library in Beginner mode.** It was left out because Beginner is "the tools 3D Builder had",
       but it is the easiest way for a newcomer to make something useful. The mode's own description
       changes with it. Classic stays as it is.
-- [ ] **MCP speed**
-  - [ ] One call that opens a tool, sets its fields, applies it and checks the result, as `make`
+- [x] **MCP speed**
+  - [x] One call that opens a tool, sets its fields, applies it and checks the result, as `make`
         does for Library parts.
-  - [ ] A batch call that goes back to where it started if a step fails. In a shared window it must
+  - [x] A batch call that goes back to where it started if a step fails. In a shared window it must
         never undo what the person did meanwhile.
-  - [ ] List an object's faces and holes, so nobody works out coordinates by hand.
+  - [x] List an object's faces and holes, so nobody works out coordinates by hand.
 - [ ] **Print check panel**: closed, on the plate, fits the printer, overhangs - all in one place. The
       checks are there already.
 - [ ] **Cross-section view**

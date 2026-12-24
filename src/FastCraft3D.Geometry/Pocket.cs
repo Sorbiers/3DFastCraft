@@ -26,14 +26,13 @@ internal sealed class Pocket
     private const float OffPlane = 0.02f;
 
     /// <summary>One flat run of triangles: a wall, a floor, a facet of a cylinder, a face of the part.</summary>
-    private sealed record Patch(List<int> Triangles, Vector3 Normal)
+    internal sealed record Patch(List<int> Triangles, Vector3 Normal)
     {
-        public List<Outline>? Outlines;
-        public bool IsMouth;
+        internal List<Outline>? Outlines;
     }
 
     /// <summary>One closed edge of a patch. Its own way round, an outline cut in it runs backwards.</summary>
-    private sealed record Outline(HashSet<(int, int)> Edges, bool IsInside, Vector2 Min, Vector2 Max);
+    internal sealed record Outline(HashSet<(int, int)> Edges, bool IsInside, Vector2 Min, Vector2 Max);
 
     /// <summary>An end the hole opens at: its rim, in the order that faces out of the part, and that way.</summary>
     internal sealed record Opening(List<int> Rim, Vector3 Normal);
@@ -42,11 +41,15 @@ internal sealed class Pocket
     private readonly Vector3[] normals;
     private readonly int[] corner;
     private readonly IReadOnlyDictionary<(int, int), List<int>> edges;
-    private readonly Dictionary<int, Patch> patchOf = [];
+    private readonly Dictionary<int, Patch> patchOf;
 
-    private Pocket(Mesh mesh)
+    /// <summary>The flat faces it was found to open from. By reference: a patch is no two alike, and big to compare.</summary>
+    private readonly HashSet<Patch> mouths = new(ReferenceEqualityComparer.Instance);
+
+    private Pocket(Mesh mesh, Dictionary<int, Patch>? known = null)
     {
         this.mesh = mesh;
+        patchOf = known ?? [];
         (corner, edges, normals) = RoundSurface.Joined(mesh);
     }
 
@@ -83,6 +86,41 @@ internal sealed class Pocket
 
         refusal = answer.Refusal;
         return answer.Found;
+    }
+
+    /// <summary>
+    /// Every hole that opens on a flat face, and the flat runs of triangles the part is made of.
+    /// Looked for from the faces rather than the walls: a miss walks over the whole part, and a part
+    /// has a great many more walls than it has faces with something cut in them.
+    /// </summary>
+    /// <param name="most">The most places to look into.</param>
+    internal static (List<Patch> Patches, List<Pocket> Holes, bool More) All(Mesh mesh, int most)
+    {
+        var known = new Dictionary<int, Patch>();
+        var look = new Pocket(mesh, known);
+        var patches = new List<Patch>();
+        for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
+            if (look.normals[t / 3] != Vector3.Zero && !known.ContainsKey(t)) patches.Add(look.PatchAt(t));
+
+        var holes = new List<Pocket>();
+        var taken = new HashSet<int>();
+        int looked = 0;
+
+        // The fewest triangles a face with something cut in it can have is six, a triangle in a triangle.
+        foreach (var patch in patches.Where(p => p.Triangles.Count >= 6).OrderByDescending(p => p.Triangles.Count))
+            foreach (var outline in look.OutlinesOf(patch).Where(o => o.IsInside))
+            {
+                var (a, b) = outline.Edges.First();
+                int across = look.edges[Key(a, b)].FirstOrDefault(t => !ReferenceEquals(look.PatchAt(t), patch), -1);
+                if (across < 0 || taken.Contains(across) || !look.FoldsDownInto(patch, outline) || look.IsLedge(patch, outline)) continue;
+                if (looked++ >= most) return (patches, holes, true);
+
+                var pocket = new Pocket(mesh, known);
+                if (pocket.Grow(across) is not null) continue;
+                holes.Add(pocket);
+                taken.UnionWith(pocket.Triangles);
+            }
+        return (patches, holes, false);
     }
 
     private int Corner(int index) => corner[mesh.Indices[index]];
@@ -125,13 +163,14 @@ internal sealed class Pocket
 
                     if (outline.IsInside && FoldsDownInto(patch, outline) && !IsLedge(patch, outline))
                     {
-                        patch.IsMouth = opens = true;
+                        mouths.Add(patch);
+                        opens = true;
                         continue;
                     }
 
                     // Round to a face it opens from by that face's own edge: the walls lead out to
                     // the outside of the part.
-                    if (patch.IsMouth) return opens ? NotAlone : missed;
+                    if (mouths.Contains(patch)) return opens ? NotAlone : missed;
                     Take(patch);
                 }
         }
