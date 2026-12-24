@@ -1,5 +1,6 @@
 using System.Numerics;
 using FastCraft3D.Generators;
+using FastCraft3D.Generators.Organisers;
 using FastCraft3D.Generators.Boxes;
 using FastCraft3D.Generators.Clips;
 using FastCraft3D.Generators.Fasteners;
@@ -93,6 +94,47 @@ public class LibraryGeneratorTests
 
         // The published pocket: 36.3 mm across at the bottom, 37.7 where it is upright.
         Assert.Equal([(0f, 36.3f), (0.7f, 37.7f), (2.5f, 37.7f)], GridfinitySpec.Pocket.Take(3).Select(p => (p.Z, p.Width)));
+    }
+
+    /// <summary>
+    /// Pushed over to one side, a sliding lid is still in the groove on the other: lifted there it meets
+    /// the wall. With a wall of 0.8 mm, or a fit of 0.4, it came straight out, and nothing was said.
+    /// </summary>
+    [Fact]
+    public void ASlidingLidIsHeldHoweverItIsPushedOrIsRefusedWithTheWallItWants()
+    {
+        var maker = new LiddedBox();
+        LiddedBox.Settings Sliding(float wall, float fit) => new(Wall: wall, Fit: fit, Lid: LidKind.Sliding);
+
+        foreach (var s in new[] { Sliding(1.4f, 0.2f), Sliding(1.6f, 0.2f), Sliding(2.2f, 0.4f), Sliding(0.8f, 0.05f) })
+        {
+            var made = maker.Make(s, Printer.Default);
+            Assert.True(made.Refusal is null, made.Refusal);
+            Mesh Put(GeneratedPart p, float x, float z) =>
+                MeshTransform.Transformed(p.Mesh, (p.Assembled ?? Matrix4x4.Identity) * Matrix4x4.CreateTranslation(x, 0, z));
+
+            var box = Put(made.Parts[0], 0, 0);
+            Assert.True(MeshDistance.Between(box, Put(made.Parts[1], s.Fit * 0.95f, 0))!.Value.Distance > 0);
+            Assert.Equal(0f, MeshDistance.Between(box, Put(made.Parts[1], s.Fit * 0.95f, s.Fit + 0.3f))!.Value.Distance);
+        }
+
+        Assert.Contains("1.4 mm or more", maker.Make(Sliding(0.8f, 0.2f), Printer.Default).Refusal);
+        Assert.Contains("2.2 mm or more", maker.Make(Sliding(1.6f, 0.4f), Printer.Default).Refusal);
+
+        // Chosen in the panel, it brings the wall with it, whatever fit the printer has given the box.
+        var loose = new Printer(0.4f, 0.2f, 0.4f);
+        var start = maker.Defaults(loose);
+        var chosen = maker.Adjusted(start, maker.Shape.With(start, "Lid", LidKind.Sliding), "Lid");
+        Assert.Null(maker.Make(chosen, loose).Refusal);
+        Assert.Equal(2.2f, ((LiddedBox.Settings)chosen).Wall, 3);
+    }
+
+    /// <summary>A coin as deep as its pocket has no edge to get it out by, and the preset made just that.</summary>
+    [Fact]
+    public void EveryPresetOfTheBatteryHolderLeavesSomethingToTakeTheCellBy()
+    {
+        foreach (var s in new BatteryHolder().Presets.Select(p => (BatteryHolder.Settings)p.Settings))
+            Assert.True(BatteryHolder.Size(s.Cell).Length * (1 - s.Depth / 100f) >= 1f, $"{s.Cell} at {s.Depth}%");
     }
 
     /// <summary>PETG came out as "P e t g" and AA as "A a": a name was taken apart at each capital.</summary>

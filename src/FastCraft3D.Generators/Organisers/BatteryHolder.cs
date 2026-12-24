@@ -41,7 +41,7 @@ public sealed class BatteryHolder : Generator<BatteryHolder.Settings>
         [Choice("Cells")] Cell Cell = Cell.AA,
         [Count("Across", 1, 12)] int Columns = 4,
         [Count("Rows", 1, 12)] int Rows = 2,
-        [Number("Pocket depth", 20, 100, UnitText = "% of the cell", Hint = "How much of each cell sits in the block")] float Depth = 50f,
+        [Number("Pocket depth", 20, 100, UnitText = "% of the cell", Hint = "How much of each cell sits in the block. Leave some of it out to take it by.")] float Depth = 50f,
         [Wall("Between", 0.8, 6, Hint = "The wall between pockets and round the outside")] float Wall = 1.6f,
         [Length("Floor", 0.6, 5)] float Floor = 1.2f,
         [Clearance("Fit", 0.05, 1, Hint = "The gap round each cell")] float Fit = 0.2f);
@@ -50,7 +50,8 @@ public sealed class BatteryHolder : Generator<BatteryHolder.Settings>
     [
         ("Eight AA", Default with { Columns = 4, Rows = 2 }),
         ("Twelve AAA", Default with { Cell = Cell.AAA, Columns = 6, Rows = 2 }),
-        ("Coin cells", Default with { Cell = Cell.CR2032, Columns = 5, Rows = 2, Depth = 100 })
+        // Not the whole depth of the coin: flush with the block there was no edge to get it out by.
+        ("Coin cells", Default with { Cell = Cell.CR2032, Columns = 5, Rows = 2, Depth = 60 })
     ];
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)

@@ -780,6 +780,13 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         return later;
     }
 
+    /// <summary>Every setting of a part by its label, whether its panel showed it as it opened or not.</summary>
+    private static HashSet<string> SettingsOf(string part, JsonObject tool)
+    {
+        var shown = tool["fields"]!.AsArray().OfType<JsonObject>().Where(IsSetting).Select(f => (string)f["label"]!).ToList();
+        return new HashSet<string>(shown.Concat(Later(part, shown).Select(l => l.Key)), StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Why a setting was not taken: it is not one of the part's, or the others as they are leave it out.</summary>
     private static string Absent(string part, string label, JsonObject tool)
     {
@@ -803,6 +810,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         var tool = await OpenPart(part);
         var instead = new JsonObject();
         var left = (settings ?? []).ToList();
+        HashSet<string>? opened = null;
         JsonObject? There(string label) => (state!["tool"] as JsonObject)?["fields"]?.AsArray().OfType<JsonObject>().Where(IsSetting)
             .FirstOrDefault(f => string.Equals((string?)f["label"], label.Trim(), StringComparison.OrdinalIgnoreCase));
         while (left.Count > 0)
@@ -810,6 +818,14 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             // Some are there only once another is set - an opening's side, when it is one - so what is not
             // there yet is come back to, and the order they are given in need not be known.
             int next = left.FindIndex(s => There(s.Key) is not null);
+
+            // One the part does have may only not be there for the moment, while the panel lays itself out
+            // again: on a busy computer it was refused, with its own name among those the part takes.
+            for (var since = System.Diagnostics.Stopwatch.StartNew(); next < 0 && since.Elapsed < TimeSpan.FromSeconds(1.5) && (opened ??= SettingsOf(part, tool)).Overlaps(left.Select(s => s.Key.Trim()));)
+            {
+                await Task.Delay(100);
+                next = left.FindIndex(s => There(s.Key) is not null);
+            }
             if (next < 0)
             {
                 string why = Absent(part, left[0].Key, tool);

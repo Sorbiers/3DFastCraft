@@ -59,8 +59,24 @@ public sealed class LiddedBox : Generator<LiddedBox.Settings>
         {
             if (s.Height - s.Floor < s.Wall + s.LidThickness + 2 * s.Fit + 2)
                 yield return "The box is too shallow for a sliding lid of that thickness.";
+
+            if (s.Wall < WallFor(s.Fit) - 1e-3f)
+                yield return $"The lid would drop out of its grooves. With a fit of {s.Fit:0.##} mm a sliding lid wants walls of {WallFor(s.Fit):0.##} mm or more.";
         }
     }
+
+    /// <summary>
+    /// The least wall that holds a sliding lid. The groove is half the wall deep, and a lid pushed over
+    /// to one side stands out of the other groove by the fit twice: with thin walls or a loose fit there
+    /// was nothing left in it, and the lid fell into the box. Three tenths are left in it at the worst.
+    /// </summary>
+    private static float WallFor(float fit) => 2 * (2 * fit + 0.3f);
+
+    /// <summary>A lid made to slide brings the wall it needs, so that choosing it from the start never only refuses.</summary>
+    protected override Settings Adjust(Settings before, Settings after, string changed) =>
+        changed == nameof(Settings.Lid) && after.Lid == LidKind.Sliding && after.Wall < WallFor(after.Fit)
+            ? after with { Wall = MathF.Ceiling(WallFor(after.Fit) * 10 - 1e-3f) / 10 }
+            : after;
 
     /// <summary>
     /// A sliding lid's grooves run into the corners, and would break through ones rounder than
