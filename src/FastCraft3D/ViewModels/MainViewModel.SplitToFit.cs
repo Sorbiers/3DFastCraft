@@ -111,7 +111,7 @@ public sealed partial class MainViewModel
     /// an assembly, at home where they go together: Reassemble puts the part back up, to see it or to know
     /// which piece is which. The first plate is the one in view, and the others follow it to the right.
     /// </summary>
-    private void LayOut(SceneObject source, FitResult made, FitPieces options)
+    internal void LayOut(SceneObject source, FitResult made, FitPieces options)
     {
         string At(FitPiece p) => $"{(char)('A' + p.Column % 26)}{p.Row + 1}{(made.Pieces.Any(q => q.Level > 0) ? $" level {p.Level + 1}" : "")}";
         SceneObject Made(string name, Mesh mesh) =>
@@ -134,6 +134,8 @@ public sealed partial class MainViewModel
         }
 
         Undo.Execute(new ReplaceObjectsCommand("Split to fit", [source], parts));
+        // By its name, which is what Reassemble works on.
+        if (parts[0].Assembly is { } whole) Scene.SelectAssembly(whole);
         RefreshSelection();
         ZoomExtentsRequested?.Invoke();
 

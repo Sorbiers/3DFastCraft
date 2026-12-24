@@ -172,6 +172,39 @@ public class SplitToFitTests
 
     private static SceneObject Box(string name, float x, float y, float z, Vector3 at, int plate) => new(name, Primitives.Box(x, y, z)) { Position = at, Plate = plate };
 
+    /// <summary>Laid out to print, and one press from being the part again, to see which piece is which.</summary>
+    [Fact]
+    public void ThePiecesLieOnTheirPlatesAndReassemblePutsThePartBackUp() => Sta(() =>
+    {
+        var model = new MainViewModel();
+        float wide = model.PlateWidth * 2.4f;
+        var source = new SceneObject("Shelf", Primitives.Box(wide, 80, 30)) { Position = new(20, 10, 15), Filament = 2 };
+        model.Scene.Objects.Add(source);
+        var whole = source.WorldBounds;
+        var options = new FitPieces(new(model.PlateWidth - 10, model.PlateDepth - 10, model.PlateHeight));
+        model.LayOut(source, Made(source.ToWorldMesh(), options), options);
+
+        var pieces = model.Scene.Objects.Where(o => !o.Name.EndsWith("pins")).ToList();
+        Assert.Equal(["Shelf A1", "Shelf B1", "Shelf C1"], pieces.Select(o => o.Name));
+        Assert.All(model.Scene.Objects, o =>
+        {
+            var box = o.WorldBounds;
+            float middle = (o.Plate - 1) * (model.PlateWidth + 20);
+            Assert.Equal(0f, box.Min.Z, 0.001f);
+            Assert.True(box.Min.X >= middle - model.PlateWidth / 2 && box.Max.X <= middle + model.PlateWidth / 2, $"{o.Name} on plate {o.Plate}: {box.Min.X} to {box.Max.X}");
+            Assert.Equal(2, o.Filament);
+        });
+
+        Assert.True(model.ReassembleCommand.CanExecute(null));
+        model.ReassembleCommand.Execute(null);
+        var back = pieces.Select(o => o.WorldBounds).Aggregate((a, b) => a.Union(b));
+        Assert.True(Vector3.Distance(whole.Min, back.Min) < 0.01f && Vector3.Distance(whole.Max, back.Max) < 0.01f, $"{back.Min} {back.Max}");
+
+        model.UndoCommand.Execute(null);
+        model.UndoCommand.Execute(null);
+        Assert.Same(source, Assert.Single(model.Scene.Objects));
+    });
+
     /// <summary>Plates after the first stand beside it on the screen, and a slicer has only the one.</summary>
     [Fact]
     public void APlatesFileHasItsPartsOnThePlate()
