@@ -5903,13 +5903,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         RestoreLightPresets(settings.LightPresets);
         Light = settings.Light ?? LightSettings.Standard;
         projectFileDefault = settings.ProjectFileDefault;
+        slicerPath = settings.Slicer;
     }
 
     public RememberedSettings Remembered =>
         new(plateWidth, plateDepth, plateHeight, unit.Label, showAxes, showZAxis, showGridLabels, !showProperties,
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
-            uiLevel.ToString());
+            uiLevel.ToString(), slicerPath);
 
     private float sidePanelWidth;
 

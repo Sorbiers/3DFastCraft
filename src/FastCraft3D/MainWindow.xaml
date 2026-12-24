@@ -1109,6 +1109,25 @@
                     <Button Style="{StaticResource ToolButton}" Content="Export STL / OBJ" Tag="{StaticResource IconExport}"
                             Command="{Binding ExportCommand}" MinWidth="140"
                             ToolTip="Export the selection, or everything when nothing is selected (Ctrl+E)" />
+                    <Button Style="{StaticResource ToolButton}" Content="Open in slicer" Tag="{StaticResource IconPrinter}"
+                            Command="{Binding OpenInSlicerCommand}" MinWidth="92" AutomationProperties.AutomationId="OpenInSlicer"
+                            ToolTip="Open everything shown in your slicer - Bambu Studio, OrcaSlicer, PrusaSlicer, Cura and others. A copy is opened, so the slicer cannot save over your project. The arrow chooses another slicer, or only what is selected." />
+                    <Button Click="OnSlicerMenu" Width="18" Margin="0,1" Cursor="Hand" AutomationProperties.AutomationId="SlicerMenu"
+                            AutomationProperties.Name="Choose a slicer" ToolTip="Which slicer, or only what is selected">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Chrome" Background="Transparent" CornerRadius="4">
+                                    <Path Data="M0,0 L4,4 L8,0" Stroke="#FF2C3037" StrokeThickness="1.35"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Chrome" Property="Background" Value="#FFE7EDF5" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                     <Button Style="{StaticResource ToolButton}" Content="Blueprint" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconDrawing}"
                             Command="{Binding PrintDrawingCommand}" MinWidth="70"
                             AutomationProperties.Name="Blueprint"
@@ -1444,6 +1463,9 @@
                         <Button Style="{StaticResource MenuRowButton}" Content="Export STL / OBJ" Tag="{StaticResource IconExport}"
                                 Command="{Binding ExportCommand}" Click="OnClassicMenuItem"
                                 ToolTip="Export the selection, or everything when nothing is selected, for the slicer (Ctrl+E)" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Open in slicer" Tag="{StaticResource IconPrinter}"
+                                Command="{Binding OpenInSlicerCommand}" Click="OnClassicMenuItem"
+                                ToolTip="Open a copy of everything shown in your slicer" />
                         <Button Style="{StaticResource MenuRowButton}" Content="Print drawing" Tag="{StaticResource IconDrawing}"
                                 Command="{Binding PrintDrawingCommand}" Click="OnClassicMenuItem"
                                 ToolTip="Front, top and right views and an isometric, with dimensions - to print or save as PDF (Ctrl+P)" />

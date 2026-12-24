@@ -127,7 +127,8 @@ public static class ToolSearch
         ["File/Versions"] = ("restore, older, backup, go back", null),
         ["File/History"] = ("steps, what was done, earlier, go back", null),
         ["File/Project"] = ("notes, summary, details", "Project notes and summary"),
-        ["File/Export STL / OBJ"] = ("save stl, 3mf, slicer, print, send to printer, bambu, prusa, cura", "Export"),
+        ["File/Export STL / OBJ"] = ("save stl, 3mf, obj, save a file for the slicer", "Export"),
+        ["File/Open in slicer"] = ("print, print it, 3d print, send to printer, slice for printing, slicer, bambu, orca, prusa, cura, creality, gcode", null),
         ["File/Blueprint"] = ("drawing, dimensions, print on paper, pdf, plan, technical drawing", null),
         ["File/Export session"] = ("every step, steps as files", null),
         ["File/RecordButtonLabel"] = ("screenshots, pictures of each step, capture", "Record screenshots"),
@@ -157,7 +158,7 @@ public static class ToolSearch
     };
 
     /// <summary>Buttons that only open a list beside themselves, which has nowhere to open from here. What is in them is found by itself.</summary>
-    internal static readonly IReadOnlySet<string> LeftOut = new HashSet<string> { "Tools/More tools", "File/Recent" };
+    internal static readonly IReadOnlySet<string> LeftOut = new HashSet<string> { "Tools/More tools", "File/Recent", "File/Choose a slicer" };
 
     /// <summary>A button of the ribbon as it is searched for.</summary>
     public static FoundTool Of(string id, string label, string where, string tip) =>

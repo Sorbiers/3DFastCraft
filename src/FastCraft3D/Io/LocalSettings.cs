@@ -34,13 +34,14 @@ namespace FastCraft3D.Io;
 /// <param name="LockFreeMove">Parts are moved by dragging them only while Move is chosen in the bar under the view.</param>
 /// <param name="ProjectFileDefault">Whether a new project keeps a .3dfp: null asks each time.</param>
 /// <param name="Mode">Beginner, Classic or Advanced, by name; none, as a file from before 4.12 reads.</param>
+/// <param name="Slicer">The program Open in slicer last used; none until it has been.</param>
 public readonly record struct RememberedSettings(
     float PlateWidth, float PlateDepth, float PlateHeight, string Unit,
     bool ShowAxes = true, bool ShowZAxis = false, bool ShowGridLabels = false, bool FoldProperties = false,
     bool ClassicMode = false, bool ShowShadows = false, bool ShowReflections = false,
     bool SingleSelection = false, float SidePanelWidth = 0f, string[]? CustomButtons = null,
     LightSettings? Light = null, LightPreset[]? LightPresets = null, bool LockFreeMove = false,
-    bool? ProjectFileDefault = null, string? Mode = null);
+    bool? ProjectFileDefault = null, string? Mode = null, string? Slicer = null);
 
 /// <summary>A light kept under a name, to be picked from the Light section.</summary>
 public sealed record LightPreset(string Name, LightSettings Light)

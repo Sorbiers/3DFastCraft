@@ -3612,6 +3612,9 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
+    private void OnSlicerMenu(object sender, RoutedEventArgs e) =>
+        SlicerMenu.Open(viewModel, CustomTab.ClickedCopy ?? (FrameworkElement)sender);
+
     private void OnClassicMirror(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { ContextMenu: { } menu } button) return;

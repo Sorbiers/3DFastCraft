@@ -51,7 +51,7 @@ new features in phase 2.
       checks are there already.
 - [x] **Profile** (was Cross-section view): Split's plane to look inside with, the cut marked in a color,
       and a flat picture of it.
-- [ ] **Open in slicer**: export and open the result in the slicer installed here, in one step.
+- [x] **Open in slicer**: export and open the result in the slicer installed here, in one step.
 - [ ] **User feedback**: an easy way to report a problem or ask for something, from inside the app.
       Before the videos of phase 5 bring new people in.
 - [ ] **Enclosure cutouts**: USB-C, jacks and vents as settings of the enclosure, so it stays editable.
