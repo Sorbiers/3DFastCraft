@@ -1,5 +1,6 @@
 ﻿using System.Numerics;
 using FastCraft3D.Geometry;
+using FastCraft3D.Geometry.Csg;
 using Xunit;
 
 namespace FastCraft3D.Tests;
@@ -227,28 +228,75 @@ public class MeshSweepTests
     }
 
     /// <summary>
-    /// A shape dense enough to stall the drag falls back to its box. Stopping a fraction short
-    /// is a far smaller nuisance than a pause every time the mouse goes down.
+    /// A cone of a hundred thousand triangles is met on its slope like one of a hundred. Past forty thousand
+    /// it was met on its box, which nothing said.
     /// </summary>
     [Fact]
-    public void SomethingTooDenseToFlattenFallsBackToItsBox()
+    public void SomethingDenseIsMetOnItsShapeToo()
     {
         var ball = Primitives.Create(PrimitiveKind.Sphere);
-
         var cone = At(Primitives.Create(PrimitiveKind.Cone), 40);
-        var denseCone = At(
-            MeshSubdivision.Subdivide(
-                MeshSubdivision.Subdivide(Primitives.Create(PrimitiveKind.Cone), 4), 2), 40);
+        var denseCone = At(MeshSubdivision.Subdivide(MeshSubdivision.Subdivide(Primitives.Create(PrimitiveKind.Cone), 4), 2), 40);
+        Assert.True(denseCone.TriangleCount > 40_000);
 
-        Assert.True(denseCone.TriangleCount > MeshSweep.TriangleBudget);
+        Assert.Equal(Travel(ball, cone, Axis.X, 1), Travel(ball, denseCone, Axis.X, 1), 2);
 
-        float exact = Travel(ball, cone, Axis.X, 1);
-        float coarse = Travel(ball, denseCone, Axis.X, 1);
-        float box = CollisionSweep.Limit(
-            [ball.ComputeBounds()], [cone.ComputeBounds()], Axis.X, 1000f);
+        // Only past what would make a drag wait is it the box, and then it is.
+        float box = CollisionSweep.Limit([ball.ComputeBounds()], [cone.ComputeBounds()], Axis.X, 1000f);
+        Assert.True(Travel(ball, cone, Axis.X, 1) > box + 3f);
+        Assert.Equal(box, MeshSweep.Distance([ball], [cone], Vector3.UnitX, budget: 10), 2);
+    }
 
-        Assert.True(exact > box + 3f, "the sparse cone should be measured exactly");
-        Assert.Equal(box, coarse, 2);
+    /// <summary>A textured bar goes into the slot made for it, as far as the back of the slot, and not past its side.</summary>
+    [Fact]
+    public void ATexturedBarGoesIntoASlot()
+    {
+        var block = ManifoldCsg.Subtract(Primitives.Box(60, 40, 30), At(Primitives.Box(40, 60, 9), 20))!;
+        var random = new Random(4);
+        const int around = 90, along = 400;
+        var points = new List<Vector3>();
+        var corners = new List<int>();
+        for (int j = 0; j <= along; j++)
+            for (int i = 0; i < around; i++)
+            {
+                float turn = MathF.Tau * i / around, r = 3.2f + (j is 0 or along ? 0 : 0.7f * (float)random.NextDouble());
+                points.Add(new(80 + r * MathF.Cos(turn), -35 + 70f * j / along, r * MathF.Sin(turn)));
+                if (j == along) continue;
+                int k = (i + 1) % around, a = j * around + i, b = j * around + k;
+                corners.AddRange([a, b + around, b, a, a + around, b + around]);
+            }
+        var bar = new Mesh(points, corners);
+        Assert.True(bar.TriangleCount > 70_000);
+
+        float into = MeshSweep.Distance([bar], [block], -Vector3.UnitX);
+        float back = bar.ComputeBounds().Min.X - 0f;   // The slot runs from the front of the block to its middle.
+        Assert.InRange(into, back - 0.05f, back + 0.5f);
+
+        // Raised so that it no longer fits, it stops at the front.
+        Assert.InRange(MeshSweep.Distance([At(bar, 0, 0, 6)], [block], -Vector3.UnitX), 45.5f, 48f);
+    }
+
+    /// <summary>In any direction, the same as every pair looked at one by one.</summary>
+    [Fact]
+    public void NothingIsPassedOverForBeingFartherThanWhatIsKnown()
+    {
+        var random = new Random(9);
+        Mesh[] shapes = [Primitives.Create(PrimitiveKind.Sphere), Primitives.Create(PrimitiveKind.Cone), Primitives.Create(PrimitiveKind.Torus), Primitives.Create(PrimitiveKind.Wedge)];
+        for (int n = 0; n < 60; n++)
+        {
+            var way = Vector3.Normalize(new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f));
+            Mesh Turned(Mesh m) => MeshTransform.Transformed(m, Matrix4x4.CreateFromYawPitchRoll(6 * random.NextSingle(), 6 * random.NextSingle(), 6 * random.NextSingle()));
+            var a = Turned(shapes[random.Next(4)]);
+            var b = Turned(shapes[random.Next(4)]);
+            b = MeshTransform.Transformed(b, Matrix4x4.CreateTranslation(way * 60 + 6 * new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle())));
+
+            float whole = MeshSweep.Distance([a], [b], way);
+            // Each triangle of it sent by itself: nothing found for one can hide anything from another.
+            float each = float.PositiveInfinity;
+            for (int t = 0; t + 2 < a.Indices.Count; t += 3)
+                each = MathF.Min(each, MeshSweep.Distance([new Mesh([a.Positions[a.Indices[t]], a.Positions[a.Indices[t + 1]], a.Positions[a.Indices[t + 2]]], [0, 1, 2])], [b], way));
+            Assert.Equal(each, whole, 2);
+        }
     }
 
     /// <summary>

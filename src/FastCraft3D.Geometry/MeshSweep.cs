@@ -1,4 +1,6 @@
-﻿using System.Numerics;
+﻿using System.Collections.Concurrent;
+using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace FastCraft3D.Geometry;
 
@@ -32,14 +34,13 @@ public static class MeshSweep
     public const float ClearanceMm = CollisionSweep.ClearanceMm;
 
     /// <summary>
-    /// Past this many triangles standing in the way, the boxes are used instead. Nothing here is
-    /// per-frame - a drag works its answer out once and then only clamps to it - but a dense
-    /// import would still stall the moment the mouse went down, and a stall at the start of every
-    /// drag is worse than stopping a fraction of a millimetre early. Counted after the obstacles
-    /// that cannot be reached have been dropped, so an import off to one side does not cost the
-    /// exact answer against the part you are actually pushing against.
+    /// Past this many triangles that could meet, the boxes are used instead: a stall at the start of every
+    /// drag is worse than stopping early. Only for what no part made here comes near.
+    ///
+    /// It was 40,000, and one part with a bark or a stone texture is more than that. To a box a slot is
+    /// solid, so a textured bar stopped in front of the slot it was made for, with nothing to say why.
     /// </summary>
-    public const int TriangleBudget = 40_000;
+    public const int TriangleBudget = 4_000_000;
 
     /// <summary>Below this a triangle is edge-on to the sweep and has no area to stand on.</summary>
     private const float FlatEpsilon = 1e-9f;
@@ -67,154 +68,102 @@ public static class MeshSweep
     }
 
     /// <summary>
-    /// How far it may go this way before contact, in any direction rather than along an axis.
-    ///
-    /// The meshes are turned so the direction becomes +Z and the axis sweep does the work. The
-    /// sweep's whole trick is that looking down the line of travel turns the question into a flat
-    /// one, and which way the world's axes happen to point has nothing to do with it - so a turn
-    /// costs one pass over the vertices and nothing else.
+    /// How far it may go in the given direction along an axis before contact, or infinity when nothing is
+    /// in the way. Never negative.
     /// </summary>
-    public static float Distance(IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles, Vector3 direction)
-    {
-        float length = direction.Length();
-        if (length < 1e-6f) return float.PositiveInfinity;
-
-        direction /= length;
-
-        // Already down an axis: nothing to turn.
-        if (MathF.Abs(direction.X) > 0.999999f) return Distance(moving, obstacles, Axis.X, MathF.Sign(direction.X));
-        if (MathF.Abs(direction.Y) > 0.999999f) return Distance(moving, obstacles, Axis.Y, MathF.Sign(direction.Y));
-        if (MathF.Abs(direction.Z) > 0.999999f) return Distance(moving, obstacles, Axis.Z, MathF.Sign(direction.Z));
-
-        var turn = Matrix4x4.CreateFromQuaternion(Turning(direction, Vector3.UnitZ));
-
-        return Distance(
-            moving.Select(m => MeshTransform.Transformed(m, turn)).ToList(),
-            obstacles.Select(m => MeshTransform.Transformed(m, turn)).ToList(),
-            Axis.Z, 1);
-    }
-
-    /// <summary>The shortest turn taking one unit vector onto another.</summary>
-    private static Quaternion Turning(Vector3 from, Vector3 to)
-    {
-        var axis = Vector3.Cross(from, to);
-        float dot = Vector3.Dot(from, to);
-
-        if (axis.LengthSquared() < 1e-12f)
-        {
-            if (dot > 0f) return Quaternion.Identity;
-
-            // Straight back the way it came: any half turn across it will do.
-            var across = MathF.Abs(from.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY;
-            return new Quaternion(Vector3.Normalize(Vector3.Cross(from, across)), 0f);
-        }
-
-        return Quaternion.Normalize(new Quaternion(axis, 1f + dot));
-    }
+    public static float Distance(IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles, Axis axis, int direction) =>
+        Distance(moving, obstacles, (direction >= 0 ? 1f : -1f) * (axis switch { Axis.X => Vector3.UnitX, Axis.Y => Vector3.UnitY, _ => Vector3.UnitZ }));
 
     /// <summary>
-    /// How far it may go in the given direction before contact, or infinity when nothing is in
-    /// the way. Never negative.
+    /// The same in any direction rather than along an axis. Looking down the line of travel turns the
+    /// question into a flat one, and which way the world's axes happen to point has nothing to do with it.
     /// </summary>
-    public static float Distance(
-        IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles, Axis axis, int direction)
+    public static float Distance(IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles, Vector3 direction) =>
+        Distance(moving, obstacles, direction, TriangleBudget);
+
+    internal static float Distance(IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles, Vector3 direction, int budget)
     {
-        if (moving.Count == 0 || obstacles.Count == 0) return float.PositiveInfinity;
+        float length = direction.Length();
+        if (length < 1e-6f || moving.Count == 0 || obstacles.Count == 0) return float.PositiveInfinity;
 
-        int h = (int)axis;
-        int u = (h + 1) % 3;
-        int v = (h + 2) % 3;
-        int sign = direction >= 0 ? 1 : -1;
+        // Two directions across the travel, right-handed with it, so that a face seen from ahead keeps its turn.
+        var ahead = direction / length;
+        var across = MathF.Abs(ahead.X) > 0.9f ? Vector3.UnitY : Vector3.UnitX;
+        var u = Vector3.Normalize(Vector3.Cross(Vector3.Cross(ahead, across), ahead));
+        var v = Vector3.Cross(ahead, u);
 
-        // Most of a scene is not in the way at all, and its boxes say so for nothing. Only what
-        // survives this is worth flattening - which is also what the budget is measured on, so a
-        // large import standing well to one side costs nothing and does not spoil the answer for
-        // whatever is genuinely in front.
-        var inTheWay = InTheWay(moving, obstacles, u, v, h, sign);
-        if (inTheWay.Count == 0) return float.PositiveInfinity;
+        var movers = moving.Select(m => new Flat(m, u, v, ahead)).Where(m => !m.Box.IsEmpty).ToList();
+        var reach = movers.Aggregate(Bounds.Empty, (all, m) => all.Union(m.Box));
+        if (reach.IsEmpty) return float.PositiveInfinity;
 
-        if (!WithinBudget(moving, inTheWay))
-        {
-            var movingBoxes = moving.Select(m => m.ComputeBounds()).ToList();
-            var obstacleBoxes = inTheWay.Select(m => m.ComputeBounds()).ToList();
+        // Most of a scene is not in the way at all, and its boxes say so for nothing: what covers none of the
+        // same ground, or is entirely behind.
+        var standing = obstacles.Select(m => new Flat(m, u, v, ahead)).Where(o => !o.Box.IsEmpty
+            && o.Box.Max.X >= reach.Min.X && o.Box.Min.X <= reach.Max.X && o.Box.Max.Y >= reach.Min.Y && o.Box.Min.Y <= reach.Max.Y
+            && o.Box.Max.Z >= reach.Min.Z).ToList();
+        if (standing.Count == 0) return float.PositiveInfinity;
 
-            return Math.Abs(CollisionSweep.Limit(
-                movingBoxes, obstacleBoxes, axis, sign * float.MaxValue));
-        }
-
-        obstacles = inTheWay;
+        // The ground both of them cover. A long bar going into a slot end on meets it with its end, and what
+        // of the block is not in front of that end is never looked at again.
+        var there = standing.Aggregate(Bounds.Empty, (all, o) => all.Union(o.Box));
+        var low = new Vector2(MathF.Max(reach.Min.X, there.Min.X), MathF.Max(reach.Min.Y, there.Min.Y));
+        var high = new Vector2(MathF.Min(reach.Max.X, there.Max.X), MathF.Min(reach.Max.Y, there.Max.Y));
 
         // Only the surfaces that can see each other take part: the front of the mover, and the
         // back of whatever it is heading for. Without that, the mover's own back face reports a
         // gap to the far side of an obstacle it has already passed through, and two parts left
         // deliberately overlapping would lock together instead of staying free.
-        var movers = Faces(moving, u, v, h, sign);
-        if (movers.Count == 0) return float.PositiveInfinity;
+        var leading = Faces(movers, 1, low, high, float.NegativeInfinity);
+        var facing = Faces(standing, -1, low, high, reach.Min.Z);
+        if (leading.Length == 0 || facing.Length == 0) return float.PositiveInfinity;
 
-        var blockers = Faces(obstacles, u, v, h, -sign);
-        if (blockers.Count == 0) return float.PositiveInfinity;
+        if ((long)leading.Length + facing.Length > budget)
+            return MathF.Abs(CollisionSweep.Limit(movers.Select(m => m.Box).ToList(), standing.Select(o => o.Box).ToList(), Axis.Z, float.MaxValue));
 
-        var grid = new FaceGrid(blockers);
-        var nearby = new List<int>();
+        var grid = new FaceGrid(facing);
         float nearest = float.PositiveInfinity;
-
-        foreach (var mover in movers)
+        var gate = new object();
+        Parallel.ForEach(Partitioner.Create(0, leading.Length, Math.Max(256, leading.Length / (4 * Environment.ProcessorCount))), range =>
         {
-            grid.Near(mover, nearby);
-
-            foreach (int index in nearby)
+            for (int i = range.Item1; i < range.Item2; i++)
             {
-                float gap = PairGap(mover, blockers[index], sign);
-                if (gap < nearest) nearest = gap;
+                // What another thread has found by now is a bound here as well; read a moment late, it only
+                // costs a little work.
+                float found = grid.Nearest(leading[i], Volatile.Read(ref nearest));
+                if (found >= Volatile.Read(ref nearest)) continue;
+                lock (gate)
+                    if (found < nearest) Volatile.Write(ref nearest, found);
             }
-        }
+        });
 
-        if (float.IsPositiveInfinity(nearest)) return float.PositiveInfinity;
-
-        return Math.Max(nearest - ClearanceMm, 0f);
+        return float.IsPositiveInfinity(nearest) ? float.PositiveInfinity : Math.Max(nearest - ClearanceMm, 0f);
     }
 
-    /// <summary>
-    /// The obstacles that could conceivably be run into: those covering some of the same ground
-    /// as the mover, and not entirely behind it.
-    /// </summary>
-    private static List<Mesh> InTheWay(
-        IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles, int u, int v, int h, int sign)
+    /// <summary>A mesh seen down the line of travel: x and y across it, z along it.</summary>
+    private sealed class Flat
     {
-        var reach = Bounds.Empty;
-        foreach (var mesh in moving) reach = reach.Union(mesh.ComputeBounds());
+        public readonly Mesh Mesh;
+        public readonly Vector3[] At;
+        public readonly Bounds Box;
 
-        var kept = new List<Mesh>();
-        if (reach.IsEmpty) return kept;
-
-        foreach (var mesh in obstacles)
+        public Flat(Mesh mesh, Vector3 u, Vector3 v, Vector3 ahead)
         {
-            var box = mesh.ComputeBounds();
-            if (box.IsEmpty) continue;
-
-            if (Component(box.Max, u) < Component(reach.Min, u)) continue;
-            if (Component(box.Min, u) > Component(reach.Max, u)) continue;
-            if (Component(box.Max, v) < Component(reach.Min, v)) continue;
-            if (Component(box.Min, v) > Component(reach.Max, v)) continue;
-
-            // Entirely behind: it cannot be run into by going this way.
-            if (sign > 0 ? Component(box.Max, h) < Component(reach.Min, h)
-                         : Component(box.Min, h) > Component(reach.Max, h)) continue;
-
-            kept.Add(mesh);
+            Mesh = mesh;
+            var at = At = new Vector3[mesh.Positions.Count];
+            Each(at.Length, (from, to) =>
+            {
+                var points = CollectionsMarshal.AsSpan(mesh.Positions);
+                for (int i = from; i < to; i++) at[i] = new(Vector3.Dot(points[i], u), Vector3.Dot(points[i], v), Vector3.Dot(points[i], ahead));
+            });
+            Box = Bounds.FromPoints(at);
         }
-
-        return kept;
     }
 
-    /// <summary>Whether a sweep of this size is worth doing at all - see <see cref="TriangleBudget"/>.</summary>
-    private static bool WithinBudget(IReadOnlyList<Mesh> moving, IReadOnlyList<Mesh> obstacles)
+    /// <summary>A range in pieces on every core, or as it is when it is short.</summary>
+    private static void Each(int count, Action<int, int> work)
     {
-        long total = 0;
-        foreach (var mesh in moving) total += mesh.TriangleCount;
-        foreach (var mesh in obstacles) total += mesh.TriangleCount;
-
-        return total <= TriangleBudget;
+        if (count < 20_000) work(0, count);
+        else Parallel.ForEach(Partitioner.Create(0, count, Math.Max(10_000, count / (2 * Environment.ProcessorCount))), r => work(r.Item1, r.Item2));
     }
 
     // --- One pair of triangles ---------------------------------------------------------
@@ -223,15 +172,14 @@ public static class MeshSweep
     /// How far the mover may travel before meeting this one triangle, or infinity when the two
     /// never cover the same ground, or when the obstacle is behind.
     /// </summary>
-    private static float PairGap(in Face mover, in Face blocker, int sign)
+    private static float PairGap(in Face mover, in Face blocker)
     {
         if (mover.MinU > blocker.MaxU || blocker.MinU > mover.MaxU) return float.PositiveInfinity;
         if (mover.MinV > blocker.MaxV || blocker.MinV > mover.MaxV) return float.PositiveInfinity;
 
         // Behind us: it cannot be run into by going this way. Strictly behind - two faces that
         // meet exactly are touching, and touching is a gap of nothing rather than no gap at all.
-        if (sign > 0 ? blocker.MaxH < mover.MinH : blocker.MinH > mover.MaxH)
-            return float.PositiveInfinity;
+        if (blocker.MaxH < mover.MinH) return float.PositiveInfinity;
 
         float worst = float.PositiveInfinity;
         bool met = false;
@@ -245,14 +193,14 @@ public static class MeshSweep
             if (blocker.Covers(corner))
             {
                 met = true;
-                worst = MathF.Min(worst, GapAt(mover, blocker, corner, sign));
+                worst = MathF.Min(worst, GapAt(mover, blocker, corner));
             }
 
             corner = blocker.Corner(i);
             if (mover.Covers(corner))
             {
                 met = true;
-                worst = MathF.Min(worst, GapAt(mover, blocker, corner, sign));
+                worst = MathF.Min(worst, GapAt(mover, blocker, corner));
             }
         }
 
@@ -266,7 +214,7 @@ public static class MeshSweep
                     is { } point)
                 {
                     met = true;
-                    worst = MathF.Min(worst, GapAt(mover, blocker, point, sign));
+                    worst = MathF.Min(worst, GapAt(mover, blocker, point));
                 }
         }
 
@@ -280,8 +228,7 @@ public static class MeshSweep
     }
 
     /// <summary>How far apart the two are over one point of shared ground.</summary>
-    private static float GapAt(in Face mover, in Face blocker, Vector2 at, int sign) =>
-        sign * (blocker.HeightAt(at) - mover.HeightAt(at));
+    private static float GapAt(in Face mover, in Face blocker, Vector2 at) => blocker.HeightAt(at) - mover.HeightAt(at);
 
     /// <summary>Where two flat segments cross, or nothing when they are parallel or miss.</summary>
     private static Vector2? Crossing(Vector2 a0, Vector2 a1, Vector2 b0, Vector2 b1)
@@ -304,36 +251,41 @@ public static class MeshSweep
     // --- Flattening --------------------------------------------------------------------
 
     /// <summary>
-    /// The triangles of these meshes, flattened, keeping only those facing
-    /// <paramref name="towards"/> along the axis.
+    /// The triangles of these meshes that are turned <paramref name="towards"/> the travel or against it,
+    /// over the ground given and not wholly behind.
     ///
     /// Which way a triangle faces falls straight out of flattening it: the area it covers comes
     /// out signed, and the sign is which side of it you are looking at. So the filter is free,
     /// and it halves the work into the bargain.
     /// </summary>
-    private static List<Face> Faces(IReadOnlyList<Mesh> meshes, int u, int v, int h, int towards)
+    private static Face[] Faces(IReadOnlyList<Flat> meshes, int towards, Vector2 low, Vector2 high, float behind)
     {
-        var faces = new List<Face>();
-
+        var pieces = new ConcurrentBag<List<Face>>();
         foreach (var mesh in meshes)
-            for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
+            Each(mesh.Mesh.Indices.Count / 3, (from, to) =>
             {
-                var face = new Face(
-                    Flatten(mesh.Positions[mesh.Indices[t]], u, v, h),
-                    Flatten(mesh.Positions[mesh.Indices[t + 1]], u, v, h),
-                    Flatten(mesh.Positions[mesh.Indices[t + 2]], u, v, h));
+                var kept = new List<Face>();
+                var corners = CollectionsMarshal.AsSpan(mesh.Mesh.Indices);
+                for (int t = from; t < to; t++)
+                {
+                    var face = new Face(mesh.At[corners[3 * t]], mesh.At[corners[3 * t + 1]], mesh.At[corners[3 * t + 2]]);
+                    if (face.FacesAlong(towards) && face.MaxU >= low.X && face.MinU <= high.X && face.MaxV >= low.Y && face.MinV <= high.Y && face.MaxH >= behind)
+                        kept.Add(face);
+                }
 
-                if (face.FacesAlong(towards)) faces.Add(face);
-            }
+                if (kept.Count > 0) pieces.Add(kept);
+            });
 
-        return faces;
+        var all = new Face[pieces.Sum(p => p.Count)];
+        int at = 0;
+        foreach (var piece in pieces)
+        {
+            piece.CopyTo(all, at);
+            at += piece.Count;
+        }
+
+        return all;
     }
-
-    /// <summary>A point in sweep coordinates: x and y across the axis, z along it.</summary>
-    private static Vector3 Flatten(Vector3 p, int u, int v, int h) =>
-        new(Component(p, u), Component(p, v), Component(p, h));
-
-    private static float Component(Vector3 v, int i) => i switch { 0 => v.X, 1 => v.Y, _ => v.Z };
 
     /// <summary>One triangle, seen down the axis of travel.</summary>
     private readonly struct Face
@@ -417,24 +369,27 @@ public static class MeshSweep
     // --- Narrowing it down -------------------------------------------------------------
 
     /// <summary>
-    /// Buckets the obstacle triangles by where they sit on the flattened plane, so a mover
-    /// triangle only ever meets the few that could possibly be under it. Without this the work
-    /// is every triangle against every triangle, which two ordinary imports would never finish.
+    /// The obstacle triangles by where they sit on the flattened plane, so a mover triangle only ever meets
+    /// the few that could possibly be under it. Without this the work is every triangle against every
+    /// triangle, which two ordinary imports would never finish.
+    ///
+    /// Each cell knows its nearest point too: once something has been met, a mover that could not meet
+    /// anything in a cell sooner than that passes the whole cell over. On two dense parts that is nearly all of it.
     /// </summary>
     private sealed class FaceGrid
     {
-        private readonly List<int>[] cells;
-        private readonly int columns, rows;
+        private readonly Face[] faces;
+        private readonly int[] start, inside;
+        private readonly float[] closest;
+        private readonly int side;
         private readonly float originU, originV, cell;
-        private readonly int[] seen;
-        private int visit;
 
-        public FaceGrid(List<Face> faces)
+        public FaceGrid(Face[] faces)
         {
+            this.faces = faces;
             float minU = float.MaxValue, minV = float.MaxValue;
             float maxU = float.MinValue, maxV = float.MinValue;
-
-            foreach (var face in faces)
+            foreach (ref readonly var face in faces.AsSpan())
             {
                 minU = MathF.Min(minU, face.MinU);
                 minV = MathF.Min(minV, face.MinV);
@@ -443,60 +398,58 @@ public static class MeshSweep
             }
 
             // About one triangle a cell, which keeps both the bucketing and the queries cheap.
-            int side = Math.Clamp((int)MathF.Sqrt(faces.Count), 1, 256);
-
+            side = Math.Clamp((int)MathF.Sqrt(faces.Length), 1, 512);
             originU = minU;
             originV = minV;
-            columns = side;
-            rows = side;
             cell = MathF.Max(MathF.Max(maxU - minU, maxV - minV) / side, 1e-6f);
 
-            cells = new List<int>[columns * rows];
-            seen = new int[faces.Count];
+            // Counted first and then filled in, one list for all the cells.
+            start = new int[side * side + 1];
+            closest = new float[side * side];
+            Array.Fill(closest, float.PositiveInfinity);
+            foreach (ref readonly var face in faces.AsSpan())
+                for (int row = Row(face.MinV); row <= Row(face.MaxV); row++)
+                    for (int column = Column(face.MinU); column <= Column(face.MaxU); column++)
+                    {
+                        int k = row * side + column;
+                        start[k + 1]++;
+                        closest[k] = MathF.Min(closest[k], face.MinH);
+                    }
 
-            for (int i = 0; i < faces.Count; i++)
-            {
-                var face = faces[i];
-                int fromColumn = Column(face.MinU), toColumn = Column(face.MaxU);
-                int fromRow = Row(face.MinV), toRow = Row(face.MaxV);
-
-                for (int row = fromRow; row <= toRow; row++)
-                    for (int column = fromColumn; column <= toColumn; column++)
-                        (cells[row * columns + column] ??= new List<int>()).Add(i);
-            }
+            for (int k = 0; k < side * side; k++) start[k + 1] += start[k];
+            inside = new int[start[^1]];
+            var next = start[..^1];
+            for (int i = 0; i < faces.Length; i++)
+                for (int row = Row(faces[i].MinV); row <= Row(faces[i].MaxV); row++)
+                    for (int column = Column(faces[i].MinU); column <= Column(faces[i].MaxU); column++)
+                        inside[next[row * side + column]++] = i;
         }
 
-        /// <summary>
-        /// Every obstacle triangle sharing a cell with this one, each given once, into a list the
-        /// caller keeps and reuses. This is the innermost loop of the whole sweep, so it hands
-        /// back a filled list rather than something to walk: an enumerator per triangle was four
-        /// fifths of the time it took.
-        /// </summary>
-        public void Near(in Face face, List<int> into)
+        /// <summary>How far this one may go before it meets any of them, where that is less than <paramref name="known"/>.</summary>
+        public float Nearest(in Face mover, float known)
         {
-            into.Clear();
-            visit++;
-
-            int fromColumn = Column(face.MinU), toColumn = Column(face.MaxU);
-            int fromRow = Row(face.MinV), toRow = Row(face.MaxV);
-
-            for (int row = fromRow; row <= toRow; row++)
-                for (int column = fromColumn; column <= toColumn; column++)
+            int left = Column(mover.MinU), right = Column(mover.MaxU), bottom = Row(mover.MinV), top = Row(mover.MaxV);
+            for (int row = bottom; row <= top; row++)
+                for (int column = left; column <= right; column++)
                 {
-                    var bucket = cells[row * columns + column];
-                    if (bucket is null) continue;
+                    int k = row * side + column;
+                    if (closest[k] - mover.MaxH >= known) continue;
 
-                    foreach (int i in bucket)
+                    for (int n = start[k]; n < start[k + 1]; n++)
                     {
-                        if (seen[i] == visit) continue;
+                        ref readonly var blocker = ref faces[inside[n]];
+                        if (blocker.MinH - mover.MaxH >= known) continue;
 
-                        seen[i] = visit;
-                        into.Add(i);
+                        // A pair that shares several cells is looked at in the first of them only.
+                        if (Math.Max(left, Column(blocker.MinU)) != column || Math.Max(bottom, Row(blocker.MinV)) != row) continue;
+                        known = MathF.Min(known, PairGap(mover, blocker));
                     }
                 }
+
+            return known;
         }
 
-        private int Column(float u) => Math.Clamp((int)((u - originU) / cell), 0, columns - 1);
-        private int Row(float v) => Math.Clamp((int)((v - originV) / cell), 0, rows - 1);
+        private int Column(float u) => Math.Clamp((int)((u - originU) / cell), 0, side - 1);
+        private int Row(float v) => Math.Clamp((int)((v - originV) / cell), 0, side - 1);
     }
 }
