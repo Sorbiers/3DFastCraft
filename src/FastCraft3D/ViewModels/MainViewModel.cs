@@ -244,6 +244,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Undo.Stepped += RecordStep;
         WireAssemblies();
         WireListFilter();
+        WirePrintCheck();
         Scene.Objects.CollectionChanged += (_, _) => RefreshSelection();
         Scene.Objects.CollectionChanged += (_, _) => RaiseHiddenAndLocked();
 
@@ -10269,7 +10270,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private async Task RepairObjects()
     {
         var targets = (Scene.Selection.Count > 0 ? Scene.Selection.ToList() : Scene.Workable.ToList())
-            .Where(o => !o.Mesh.CheckHealth().IsWatertight)
+            .Where(o => o.Mesh.CheckHealth() is { IsWatertight: false } or { IsInsideOut: true })
             .ToList();
 
         if (targets.Count == 0)

@@ -958,6 +958,10 @@
                     <Button Style="{StaticResource ToolButton}" Content="Rebuild" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRebuild}"
                             Command="{Binding RebuildCommand}" MinWidth="82"
                             ToolTip="Rebuild the surface. Keep the shape and drop the points that add nothing, or rebuild from scratch to mend anything, including a model that passes through itself - at the cost of fine detail." />
+                    <ToggleButton Style="{StaticResource ToolToggle}" Content="Print check" Tag="{StaticResource IconCheck}"
+                                  IsChecked="{Binding IsPrintCheckOpen, Mode=TwoWay}" MinWidth="78"
+                                  AutomationProperties.AutomationId="PrintCheck"
+                                  ToolTip="Will it print? Closed, on the plate, inside the printer, and what wants support - all in one place, looked at again after every change" />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Emboss" Tag="{StaticResource IconText}"
                             Command="{Binding BeginEmbossCommand}" MinWidth="78"
@@ -3012,6 +3016,46 @@
                 </Border>
 
                 <StackPanel Grid.Row="8">
+                <!-- Print check: what it finds is put right with this open, so it is no tool either. -->
+                <Border Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
+                        AutomationProperties.AutomationId="PrintCheckPanel"
+                        Visibility="{Binding IsPrintCheckOpen, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource PanelButton}"
+                                    Command="{Binding ClosePrintCheckCommand}" />
+                            <TextBlock DockPanel.Dock="Right" Text="Checking..." Foreground="#FF7A8088" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Visibility="{Binding IsPrintChecking, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Text="Print check" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding PrintVerdict}" Foreground="{Binding PrintVerdictColour}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="PrintVerdict" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding PrintRows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,5,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Mark}" Foreground="{Binding Colour}" FontWeight="Bold"
+                                                   FontSize="14" Width="18" AutomationProperties.Name="{Binding Spoken}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#FF3A4550" />
+                                            <TextBlock Text="{Binding Said}" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="{Binding Fix}" Style="{StaticResource LinkButton}" Margin="0,2,12,0"
+                                                        Command="{Binding DoFix}" ToolTip="{Binding FixTip}"
+                                                        Visibility="{Binding HasFix, Converter={StaticResource BoolToVisibility}}" />
+                                                <Button Content="Select" Style="{StaticResource LinkButton}" Margin="0,2,0,0"
+                                                        Command="{Binding Select}" ToolTip="Select the parts this is about"
+                                                        Visibility="{Binding HasParts, Converter={StaticResource BoolToVisibility}}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <!-- Overhangs: which faces will need support, and how they are marked. Not a tool
                      either - Close here is the same switch as the ribbon's own toggle. -->
                 <Border Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"

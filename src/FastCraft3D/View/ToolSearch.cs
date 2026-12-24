@@ -100,6 +100,7 @@ public static class ToolSearch
         ["Tools/Keyhole"] = ("hang on the wall, wall mount, picture hook, hanger", null),
         ["Tools/Repair"] = ("fix, broken, mend, not watertight, errors, holes in the mesh, not manifold, open edges", null),
         ["Tools/Rebuild"] = ("remesh, clean up, fix badly broken, flatten faces, messy triangles", null),
+        ["Tools/Print check"] = ("will it print, can it print, ready to print, is it printable, check before printing, problems, validate, what is wrong", null),
         ["Tools/Emboss"] = ("engrave, raised letters, write on, text on, logo, picture on, svg, carve letters, stamp", null),
         ["Tools/Texture"] = ("pattern, knurl, grip, honeycomb, bricks, wood grain, tiles, rough surface, bumpy, ribs", null),
         ["Tools/Surface"] = ("face size, area, face information, copy a face", "Surface information"),

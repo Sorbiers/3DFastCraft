@@ -12,12 +12,18 @@ public readonly record struct HealResult(
     Mesh Mesh, MeshHealth Before, MeshHealth After,
     int TrianglesDropped, int HolesFilled, int FacesFlipped)
 {
-    public bool Improved => After.BoundaryEdges + After.NonManifoldEdges + After.InconsistentEdges
-        < Before.BoundaryEdges + Before.NonManifoldEdges + Before.InconsistentEdges;
+    /// <summary>
+    /// Fewer bad edges - or as many, and the right way out. A shell that is wholly inside out has no
+    /// bad edge at all, so by the edges alone turning it round was no improvement and was thrown away.
+    /// </summary>
+    public bool Improved => BadEdges(After) < BadEdges(Before)
+        || BadEdges(After) == BadEdges(Before) && Before.IsInsideOut && !After.IsInsideOut;
+
+    private static int BadEdges(MeshHealth health) => health.BoundaryEdges + health.NonManifoldEdges + health.InconsistentEdges;
 
     public string Describe()
     {
-        if (Before.IsWatertight) return "Nothing needed repairing";
+        if (Before.IsWatertight && !Before.IsInsideOut) return "Nothing needed repairing";
 
         var parts = new List<string>();
         if (HolesFilled > 0) parts.Add($"{HolesFilled} hole(s) filled");

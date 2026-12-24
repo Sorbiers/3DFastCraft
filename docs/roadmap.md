@@ -47,7 +47,7 @@ new features in phase 2.
   - [x] A batch call that goes back to where it started if a step fails. In a shared window it must
         never undo what the person did meanwhile.
   - [x] List an object's faces and holes, so nobody works out coordinates by hand.
-- [ ] **Print check panel**: closed, on the plate, fits the printer, overhangs - all in one place. The
+- [x] **Print check panel**: closed, on the plate, fits the printer, overhangs - all in one place. The
       checks are there already.
 - [ ] **Cross-section view**
 - [ ] **Open in slicer**: export and open the result in the slicer installed here, in one step.

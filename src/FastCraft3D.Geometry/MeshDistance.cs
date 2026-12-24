@@ -20,12 +20,27 @@ public static class MeshDistance
     /// The nearest points of two surfaces, or null when either has no triangles. It knows nothing of
     /// insides: a ball loose in a hollow one is as far away as the gap between them.
     /// </summary>
-    public static Nearest? Between(Mesh a, Mesh b)
-    {
-        if (a.TriangleCount == 0 || b.TriangleCount == 0) return null;
+    public static Nearest? Between(Mesh a, Mesh b) => Between(new Surface(a), new Surface(b));
 
-        var treeA = new Tree(a);
-        var treeB = new Tree(b);
+    /// <summary>
+    /// A mesh got ready to be measured from, for one measured against many: sorting a wall of a
+    /// hundred thousand triangles takes far longer than asking how near each of its windows is.
+    /// </summary>
+    public sealed class Surface(Mesh mesh)
+    {
+        private readonly Lazy<Tree> tree = new(() => new Tree(mesh));
+
+        internal bool IsEmpty => mesh.TriangleCount == 0;
+        internal object Sorted => tree.Value;
+    }
+
+    /// <inheritdoc cref="Between(Mesh, Mesh)"/>
+    public static Nearest? Between(Surface a, Surface b)
+    {
+        if (a.IsEmpty || b.IsEmpty) return null;
+
+        var treeA = (Tree)a.Sorted;
+        var treeB = (Tree)b.Sorted;
 
         float best = float.MaxValue;
         Vector3 onA = default, onB = default;
