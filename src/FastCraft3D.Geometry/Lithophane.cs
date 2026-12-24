@@ -31,7 +31,6 @@ public enum LithophaneShape
 /// <param name="Negative">Light for dark, for a picture meant to be read the other way round.</param>
 /// <param name="Angle">How far round the cylinder a curved plate goes, in degrees.</param>
 /// <param name="Frame">A border at the full thickness round the picture, in millimetres; zero for none.</param>
-/// <param name="LayerHeight">What it will be printed at, which is what decides how many greys survive.</param>
 public sealed record LithophaneOptions
 {
     public float Width { get; init; } = 100f;
@@ -45,7 +44,6 @@ public sealed record LithophaneOptions
     public LithophaneShape Shape { get; init; } = LithophaneShape.Flat;
     public float Angle { get; init; } = 120f;
     public float Frame { get; init; } = 3f;
-    public float LayerHeight { get; init; } = 0.1f;
 
     /// <summary>How many panels round a lamp.</summary>
     public int LampSides { get; init; } = 4;
@@ -80,8 +78,7 @@ public sealed record LithophaneOptions
             Contrast = Math.Clamp(Finite(Contrast, 1f), 0f, 4f),
             Gamma = Math.Clamp(Finite(Gamma, 1f), 0.2f, 5f),
             Angle = Math.Clamp(Finite(Angle, 120f), 5f, 355f),
-            Frame = Math.Clamp(Finite(Frame, 3f), 0f, 50f),
-            LayerHeight = Math.Clamp(Finite(LayerHeight, 0.1f), 0.02f, 1f)
+            Frame = Math.Clamp(Finite(Frame, 3f), 0f, 50f)
         };
 
         static float Finite(float value, float otherwise) => float.IsFinite(value) ? value : otherwise;
@@ -163,17 +160,6 @@ public static class Lithophane
         return (float)Math.Clamp((through - dark) / (clear - dark), 0.0, 1.0);
     }
 
-    /// <summary>
-    /// How many greys the print can actually tell apart: the thickness range in layers. A picture
-    /// asked for more than this loses the difference, which is worth knowing before it is printed
-    /// rather than after.
-    /// </summary>
-    public static int GreyLevels(LithophaneOptions options)
-    {
-        var o = options.Sane();
-        return Math.Max(2, (int)MathF.Floor((o.MaxThickness - o.MinThickness) / o.LayerHeight) + 1);
-    }
-
     /// <summary>The samples a picture of these proportions comes to, and what it costs in triangles.</summary>
     public static LithophaneGrid Grid(int pictureWidth, int pictureHeight, LithophaneOptions options)
     {
@@ -223,9 +209,9 @@ public static class Lithophane
     /// <summary>
     /// What it will look like lit, as brightness from 0 to 1, at whatever size is asked for.
     ///
-    /// Worked out from the thickness the printer will actually lay down - stepped to whole layers
-    /// - rather than from the thickness asked for, so the banding a picture is about to lose its
-    /// detail to shows up here rather than on the bed.
+    /// From the thickness as it is asked for. It was stepped to whole layers, and showed bands that no
+    /// print has: the plate prints standing, so its thickness is how far out the nozzle goes, which is
+    /// finer than an eye can tell, and layers are only the lines across it.
     /// </summary>
     public static float[] Backlit(Greyscale picture, LithophaneOptions options, int width, int height)
     {
@@ -238,9 +224,7 @@ public static class Lithophane
                 float u = width > 1 ? (float)i / (width - 1) : 0f;
                 float v = height > 1 ? 1f - (float)j / (height - 1) : 0f;
 
-                float asked = Thickness(Sample(picture, u, v), o);
-                float printed = o.MinThickness + MathF.Round((asked - o.MinThickness) / o.LayerHeight) * o.LayerHeight;
-                lit[j * width + i] = Transmission(printed, o);
+                lit[j * width + i] = Transmission(Thickness(Sample(picture, u, v), o), o);
             }
 
         return lit;

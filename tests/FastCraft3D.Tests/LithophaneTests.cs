@@ -115,17 +115,6 @@ public class LithophaneTests
             Assert.InRange(Lithophane.Thickness(b, extreme), extreme.MinThickness, extreme.MaxThickness);
     }
 
-    /// <summary>What the layer height leaves of the range is what the picture actually gets.</summary>
-    [Theory]
-    [InlineData(0.1f, 25)]
-    [InlineData(0.2f, 13)]
-    public void TheGreysThatSurviveAreTheLayersAcrossTheRange(float layer, int expected)
-    {
-        var o = new LithophaneOptions { MinThickness = 0.8f, MaxThickness = 3.2f, LayerHeight = layer };
-
-        Assert.Equal(expected, Lithophane.GreyLevels(o));
-    }
-
     [Fact]
     public void APlateComesOutClosedAndStandingOnItsBottomEdge()
     {
@@ -282,17 +271,56 @@ public class LithophaneTests
     }
 
     [Fact]
-    public void WhatItWillLookLitIsSteppedToTheLayersItWillPrintAt()
+    public void WhatItWillLookLitHasEveryShadeOfThePicture()
     {
-        var o = new LithophaneOptions { LayerHeight = 0.4f, MinThickness = 0.8f, MaxThickness = 3.2f };
+        var o = new LithophaneOptions { MinThickness = 0.8f, MaxThickness = 3.2f };
         var lit = Lithophane.Backlit(Ramp(64, 8), o, 64, 8);
 
         Assert.Equal(64 * 8, lit.Length);
         Assert.All(lit, v => Assert.InRange(v, 0f, 1f));
 
-        // Coarse layers leave few steps, so a smooth ramp comes back as a handful of levels.
-        int levels = lit.Select(v => MathF.Round(v, 3)).Distinct().Count();
-        Assert.True(levels <= Lithophane.GreyLevels(o), $"{levels} greys from {Lithophane.GreyLevels(o)} layers");
-        Assert.True(levels > 1, "the ramp came back flat");
+        // It prints standing, so layers take nothing from a smooth ramp: as many shades out as in.
+        Assert.True(lit.Select(v => MathF.Round(v, 3)).Distinct().Count() >= 60);
+    }
+
+    /// <summary>
+    /// A phone stores a portrait lying down, with a note of which way is up. Two colours a picture, so
+    /// that the way it is turned can be told from its size and from where the dark half is.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 40, 20, "left")]
+    [InlineData(2, 40, 20, "right")]
+    [InlineData(3, 40, 20, "right")]
+    [InlineData(4, 40, 20, "left")]
+    [InlineData(5, 20, 40, "top")]
+    [InlineData(6, 20, 40, "top")]
+    [InlineData(7, 20, 40, "bottom")]
+    [InlineData(8, 20, 40, "bottom")]
+    public void APhotographIsReadTheWayUpItWasTaken(int way, int width, int height, string dark)
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"fc3d-phone-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            // Stored 40 by 20, its left half black.
+            var pixels = new byte[40 * 20];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = (byte)(i % 40 < 20 ? 0 : 255);
+            var notes = new System.Windows.Media.Imaging.BitmapMetadata("jpg");
+            notes.SetQuery("/app1/ifd/{ushort=274}", (ushort)way);
+            var stored = System.Windows.Media.Imaging.BitmapSource.Create(40, 20, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, pixels, 40);
+            var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 95 };
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(stored, null, notes, null));
+            using (var stream = File.Create(file)) encoder.Save(stream);
+
+            var picture = PictureReader.Read(file);
+            Assert.Equal((width, height), (picture.Width, picture.Height));
+
+            var (x, y) = dark switch { "left" => (2, height / 2), "right" => (width - 3, height / 2), "top" => (width / 2, 2), _ => (width / 2, height - 3) };
+            Assert.True(picture.At(x, y) < 0.2f, $"{picture.At(x, y)} at {dark}");
+            Assert.True(picture.At(width - 1 - x, height - 1 - y) > 0.8f);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 }

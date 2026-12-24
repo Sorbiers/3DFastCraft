@@ -740,6 +740,12 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             if (Tip((string?)f["tip"]) is { Length: > 0 } tip) one["tip"] = tip;
             settings.Add(one);
         }
+        if (part == OfAPicture)
+            settings.Insert(0, new JsonObject
+            {
+                ["label"] = ItsPicture, ["kind"] = "file",
+                ["tip"] = "The whole path of a picture on this computer. Several with | between them make a lamp with one on each side. It has to be given."
+            });
         var answer = new JsonObject
         {
             ["part"] = part,
@@ -807,9 +813,15 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         [Description("Where to save it; a path that is not whole goes among the projects. Empty: not saved.")] string file = "") => Do(async () =>
     {
         await Ensure();
-        var tool = await OpenPart(part);
-        var instead = new JsonObject();
         var left = (settings ?? []).ToList();
+        string[]? pictures = null;
+        if (part == OfAPicture)
+        {
+            pictures = Pictures(left.FirstOrDefault(s => s.Key.Trim().Equals(ItsPicture, StringComparison.OrdinalIgnoreCase)).Value ?? "");
+            left.RemoveAll(s => s.Key.Trim().Equals(ItsPicture, StringComparison.OrdinalIgnoreCase));
+        }
+        var tool = await OpenPart(part, pictures);
+        var instead = new JsonObject();
         HashSet<string>? opened = null;
         JsonObject? There(string label) => (state!["tool"] as JsonObject)?["fields"]?.AsArray().OfType<JsonObject>().Where(IsSetting)
             .FirstOrDefault(f => string.Equals((string?)f["label"], label.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -843,7 +855,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         }
 
         JsonObject? InsertButton() => (state!["tool"] as JsonObject)?["fields"]?.AsArray().OfType<JsonObject>()
-            .FirstOrDefault(f => (string?)f["kind"] == "button" && (string?)f["label"] is "Insert");
+            .FirstOrDefault(f => (string?)f["kind"] == "button" && (string?)f["label"] == (part == OfAPicture ? "Add" : "Insert"));
         static bool Greyed(JsonObject button) => button["enabled"] is JsonValue on && !(bool)on;
 
         // The panel rebuilds the part after each setting and greys Insert out until it is done. A
@@ -1086,11 +1098,46 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         throw new McpException($"There is no part \"{part}\"." + (like.Count > 0 ? " Perhaps: " + string.Join(", ", like) + "." : " library() lists them."));
     }
 
+    /// <summary>The one Library part made from a picture rather than from numbers, and the setting it is given by.</summary>
+    private const string OfAPicture = "lithophane.picture", ItsPicture = "Picture";
+
+    /// <summary>The pictures a "Picture" setting names, each looked at before the panel is opened on it.</summary>
+    private static string[] Pictures(string given)
+    {
+        var files = given.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (files.Length == 0) throw new McpException($"{OfAPicture} is made from a picture: give \"{ItsPicture}\" the whole path of one on this computer.");
+        foreach (var file in files)
+        {
+            if (!Path.IsPathFullyQualified(file) || !File.Exists(file)) throw new McpException($"There is no picture at {file}. It takes a whole path on this computer.");
+            if (!FastCraft3D.Io.PictureReader.Reads(file)) throw new McpException($"{Path.GetFileName(file)} is not a picture this reads: {string.Join(", ", FastCraft3D.Io.PictureReader.Extensions)}.");
+        }
+        return files;
+    }
+
+    /// <summary>A grey square to open the lithophane's panel on, only to read its settings: it does not open without a picture.</summary>
+    private static string Blank()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "3DFastCraft-mcp", "blank.bmp");
+        if (!File.Exists(file))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var encoder = new System.Windows.Media.Imaging.BmpBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+                8, 8, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, Enumerable.Repeat((byte)128, 64).ToArray(), 8)));
+            using var stream = File.Create(file);
+            encoder.Save(stream);
+        }
+        return file;
+    }
+
     /// <summary>A Library part's panel, open: whatever tool was open is put down first.</summary>
-    private async Task<JsonObject> OpenPart(string part)
+    /// <param name="pictures">For the part made from a picture, which ones.</param>
+    private async Task<JsonObject> OpenPart(string part, IReadOnlyList<string>? pictures = null)
     {
         KnownPart(part);
         if (state!["tool"] is not null) await PutDown();
+        if (part == OfAPicture)
+            foreach (var file in pictures ?? [Blank()]) await session!.Offer(file);
         await Ask("run", new JsonObject { ["cmd"] = "library", ["arg"] = part });
         // The panel opens once the part's first preview is made, which can take a moment.
         for (int i = 0; i < 100 && state!["tool"] is null; i++) await Task.Delay(100);

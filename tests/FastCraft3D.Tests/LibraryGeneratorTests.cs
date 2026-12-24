@@ -1047,4 +1047,20 @@ public class LibraryGeneratorTests
         var bored = gear.Make(s with { Bore = BoreShape.Round, MateBore = BoreShape.Round }, Printer.Default);
         for (int i = 0; i < 2; i++) Assert.True(Vector3.Distance(made.Parts[i].Pivot, bored.Parts[i].Pivot) < 0.05f, $"part {i}: {made.Parts[i].Pivot} and {bored.Parts[i].Pivot}");
     }
+
+    /// <summary>
+    /// A tile's joint exactly along a dormer's cheek is an edge with four faces: these, and one roof in
+    /// seventy of a random lot, went onto the plate open.
+    /// </summary>
+    [Theory]
+    [InlineData(FastCraft3D.Generators.Buildings.RoofShape.LeanTo, 15f)]
+    [InlineData(FastCraft3D.Generators.Buildings.RoofShape.HalfHip, 35f)]
+    [InlineData(FastCraft3D.Generators.Buildings.RoofShape.HalfHip, 50f)]
+    public void ARoofWhoseTilesMeetADormersCheekIsClosed(FastCraft3D.Generators.Buildings.RoofShape shape, float pitch)
+    {
+        var roof = new FastCraft3D.Generators.Buildings.Roof();
+        var made = roof.Make(roof.Default with { Shape = shape, Pitch = pitch, Width = 90, Length = 60, Dormers = 2, DormerWidth = 10, DormerHeight = 7 }, Printer.Default);
+        Assert.True(made.Refusal is null, made.Refusal);
+        Assert.All(made.Parts, p => Assert.True(p.Mesh.Welded().CheckHealth().IsWatertight));
+    }
 }

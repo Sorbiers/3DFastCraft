@@ -35,13 +35,51 @@ public static class PictureReader
     {
         using var stream = File.OpenRead(file);
         var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        var colours = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+        var colours = new FormatConvertedBitmap(Upright(frame), PixelFormats.Bgra32, null, 0);
 
         int width = colours.PixelWidth, height = colours.PixelHeight;
         var pixels = new byte[width * height * 4];
         colours.CopyPixels(pixels, width * 4, 0);
 
         return Reduce(pixels, width, height, Math.Max(1, Math.Min(width, atMostWide)));
+    }
+
+    /// <summary>
+    /// The picture the way up it was taken. A phone stores every photograph as its sensor saw it and
+    /// writes beside it which way to turn it; Windows Imaging reads the pixels and leaves the turning
+    /// to whoever asked. Left out, every portrait came in lying on its side.
+    /// </summary>
+    private static BitmapSource Upright(BitmapFrame frame)
+    {
+        int turned;
+        try
+        {
+            turned = (frame.Metadata as BitmapMetadata)?.GetQuery("System.Photo.Orientation") is ushort way ? way : 1;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or IOException)
+        {
+            // A kind of picture that carries no such thing, or one whose notes are damaged.
+            return frame;
+        }
+
+        // The eight ways a picture may be stored: as it is, mirrored, and each of those turned.
+        var (degrees, mirrored) = turned switch
+        {
+            2 => (0, true),
+            3 => (180, false),
+            4 => (180, true),
+            5 => (270, true),
+            6 => (90, false),
+            7 => (90, true),
+            8 => (270, false),
+            _ => (0, false)
+        };
+        if (degrees == 0 && !mirrored) return frame;
+
+        var how = new TransformGroup();
+        if (mirrored) how.Children.Add(new ScaleTransform(-1, 1));
+        if (degrees != 0) how.Children.Add(new RotateTransform(degrees));
+        return new TransformedBitmap(frame, how);
     }
 
     /// <summary>
@@ -53,7 +91,7 @@ public static class PictureReader
     {
         using var stream = File.OpenRead(file);
         var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        var colours = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+        var colours = new FormatConvertedBitmap(Upright(frame), PixelFormats.Bgra32, null, 0);
 
         int width = colours.PixelWidth, height = colours.PixelHeight;
         var pixels = new byte[width * height * 4];

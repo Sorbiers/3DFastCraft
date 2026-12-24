@@ -18,8 +18,6 @@ namespace FastCraft3D.View;
 /// and is the only one that can - a lithophane unlit is a grey slab, and no amount of turning it
 /// round in the viewport will show what the light will make of it.
 ///
-/// The panel's preview is worked out from the thickness the printer will really lay down, stepped
-/// to whole layers, so a picture about to lose its detail to a coarse layer height says so here.
 /// The plate's preview is built coarser than the real thing: at the detail actually asked for it
 /// is a few hundred thousand triangles, rebuilt on every keystroke.
 /// </summary>
@@ -53,7 +51,6 @@ public partial class LithophaneDialog : ToolPanel
         pairs.Add((MinBox, MinSlider));
         pairs.Add((MaxBox, MaxSlider));
         pairs.Add((PitchBox, PitchSlider));
-        pairs.Add((LayerBox, LayerSlider));
         pairs.Add((FrameBox, FrameSlider));
         pairs.Add((BrightnessBox, BrightnessSlider));
         pairs.Add((ContrastBox, ContrastSlider));
@@ -71,7 +68,6 @@ public partial class LithophaneDialog : ToolPanel
         MinBox.Put(start.MinThickness);
         MaxBox.Put(start.MaxThickness);
         PitchBox.Put(start.Pitch);
-        LayerBox.Put(start.LayerHeight);
         FrameBox.Put(start.Frame);
         BrightnessBox.Put(start.Brightness);
         ContrastBox.Put(start.Contrast);
@@ -168,7 +164,6 @@ public partial class LithophaneDialog : ToolPanel
             MinThickness = Number(MinBox, fallback.MinThickness),
             MaxThickness = Number(MaxBox, fallback.MaxThickness),
             Pitch = Number(PitchBox, fallback.Pitch),
-            LayerHeight = Number(LayerBox, fallback.LayerHeight),
             Frame = Number(FrameBox, fallback.Frame),
             Brightness = Number(BrightnessBox, fallback.Brightness),
             Contrast = Number(ContrastBox, fallback.Contrast),
@@ -226,16 +221,14 @@ public partial class LithophaneDialog : ToolPanel
             ? Lithophane.BuildLamp(Pictures, o with { Pitch = MathF.Max(coarse, o.Width / (PreviewSamples / 2f)) })
             : Lithophane.Build(picture, o with { Pitch = coarse }));
 
-        int greys = Lithophane.GreyLevels(o);
         var notes = new List<string>
         {
             $"{grid.Width:0.#} x {grid.Height:0.#} mm, {o.MinThickness:0.##} to {o.MaxThickness:0.##} mm thick.",
-            $"{grid.Columns} x {grid.Rows} samples, {grid.Triangles:N0} triangles.",
-            $"{greys} grays at a {o.LayerHeight:0.##} mm layer - the picture cannot show more than that."
+            $"{grid.Columns} x {grid.Rows} samples, {grid.Triangles:N0} triangles."
         };
 
-        if (greys < 12)
-            notes.Add("Too few to hold a photograph: print it in finer layers, or put the thin and thick ends further apart.");
+        if (o.MaxThickness - o.MinThickness < 1.2f)
+            notes.Add("Little between the thin and the thick end: a photograph comes out flat. Put them further apart.");
         if (grid.Triangles > 400_000)
             notes.Add("A heavy mesh. Coarser detail costs the print nothing the nozzle could have drawn anyway.");
         if (o.MinThickness < 0.6f)
@@ -252,7 +245,7 @@ public partial class LithophaneDialog : ToolPanel
                 notes.Add("Use an LED bulb: a filament bulb runs hot enough to soften the plastic.");
         }
 
-        notes.Add("It stands upright, which is how it has to print: laid flat, every gray becomes a layer step.");
+        notes.Add("It stands upright, which is how it has to print: every shade then comes out, where laid flat it would have as many as it has layers.");
         SummaryText.Text = string.Join("\n", notes);
     }
 

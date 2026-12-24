@@ -383,7 +383,32 @@ public sealed class Roof : Generator<Roof.Settings>
         }
     }
 
+    /// <summary>How much wider the tiles are laid, in turn, until the roof comes out closed: hundredths, which nobody sees.</summary>
+    private static readonly float[] Nudges = [0f, 0.011f, 0.023f, -0.017f, 0.037f];
+
+    /// <summary>
+    /// The roof, laid again with its tiles a hundredth of a millimetre wider where it did not close.
+    ///
+    /// Now and then a tile's joint falls exactly along a dormer's cheek or the side of the capping, and
+    /// the two touch in a line: an edge with four faces, which is not a solid and does not print as one.
+    /// About one roof in seventy did, of every shape, and went onto the plate as it was. Moving the
+    /// dormer did not help, as its cheek stays in the same plane; the tiles have to give.
+    /// </summary>
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
+    {
+        foreach (float nudge in Nudges)
+        {
+            var made = Raise(s with { TileWidth = s.TileWidth + nudge, Course = s.Course + nudge / 2f }, printer, token);
+            if (made.Refusal is not null || made.Parts.All(p => p.Mesh.Welded().CheckHealth().IsWatertight)) return made;
+
+            // Nothing laid on it to move.
+            if (!Sloped(s) || s.Covering == RoofCovering.Smooth) break;
+        }
+
+        throw new Refusal("The pieces of this roof meet in a way that does not close. Another pitch, tile width or dormer width will do.");
+    }
+
+    private static Generated Raise(Settings s, Printer printer, CancellationToken token)
     {
         var notes = new List<string>();
         var (a, b) = Eaves(s);

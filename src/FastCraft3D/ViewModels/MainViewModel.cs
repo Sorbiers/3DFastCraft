@@ -7869,7 +7869,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             var grid = Lithophane.Grid(picture.Width, picture.Height, options);
             Status = $"Added {dialog.PictureName} - {grid.Width:0.#} x {grid.Height:0.#} mm, "
-                   + $"{Lithophane.GreyLevels(options)} grays, {built.TriangleCount:N0} triangles. It needs a light behind it.";
+                   + $"{built.TriangleCount:N0} triangles. It needs a light behind it.";
         }
         catch (Exception abort) when (WasAborted(abort))
         {
