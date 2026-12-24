@@ -189,7 +189,8 @@ public class LibraryGeneratorTests
         var labels = GeneratorRegistry.All.SelectMany(g => g.Parameters).SelectMany(p => p.Choices).Select(c => c.Label).ToList();
 
         Assert.DoesNotContain(labels, l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\w( \w)+$"));
-        Assert.Superset(new HashSet<string> { "PLA", "PETG", "ABS", "AA", "AAA", "Lid and sides", "Hole cutter" }, labels.ToHashSet());
+        Assert.DoesNotContain(labels, l => System.Text.RegularExpressions.Regex.IsMatch(l, "[a-z][A-Z]|[A-Z][A-Z][a-z]"));
+        Assert.Superset(new HashSet<string> { "PLA", "PETG", "ABS", "AA", "AAA", "Lid and sides", "Hole cutter", "D shaft" }, labels.ToHashSet());
     }
 
     [Theory]
@@ -736,5 +737,56 @@ public class LibraryGeneratorTests
         var after = (Washer.Settings)washer.Adjusted(washer.Default, washer.Default with { Size = WasherSize.M5 }, "Size");
 
         Assert.Equal((5.3f, 10f, 1f), (after.Inside, after.Outside, after.Thickness));
+    }
+
+    /// <summary>
+    /// A bore was made exactly the size typed, and a printed hole comes out smaller: the 5 mm shaft of
+    /// a bought motor did not go into the 5 mm bore of its gear, and nothing said why.
+    /// </summary>
+    [Theory]
+    [InlineData("mechanism.gear", "BoreSize")]
+    [InlineData("mechanism.gear-train", "Bore")]
+    [InlineData("mechanism.planetary", "Bore")]
+    [InlineData("mechanism.geneva", "Bore")]
+    [InlineData("mechanism.cam", "Bore")]
+    [InlineData("mechanism.bearing", "Bore")]
+    public void ABoreHasRoomForTheShaftItIsNamedAfterAndAPartSavedBeforeKeepsItsOwn(string id, string bore)
+    {
+        var generator = GeneratorRegistry.All.First(g => g.Id == id);
+        var printer = Printer.Default with { PressFit = 0.15f };
+
+        // Round the axis the first part turns about, which is where the mechanism has its origin.
+        float Hole(object settings)
+        {
+            var made = generator.Make(settings, printer);
+            Assert.True(made.Refusal is null, made.Refusal);
+            var part = made.Parts[0];
+            return 2 * MeshTransform.Transformed(part.Mesh, part.Assembled ?? Matrix4x4.Identity).Positions.Min(p => new Vector2(p.X, p.Y).Length());
+        }
+
+        float shaft = (float)generator.Shape.Read(generator.Defaults(printer), bore);
+        Assert.Equal(shaft + 0.3f, Hole(generator.Defaults(printer)), 0.02f);
+
+        var saved = Recipes.Read(generator, $"{{\"{bore}\":{shaft.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}");
+        Assert.Equal(shaft, Hole(saved), 0.02f);
+    }
+
+    [Theory]
+    [InlineData(0f, true)]
+    [InlineData(0.05f, true)]
+    [InlineData(0.1f, false)]
+    [InlineData(0.15f, false)]
+    public void GearsWithTooLittlePlayToPrintSaySo(float backlash, bool tight)
+    {
+        var gear = new Gear();
+        foreach (bool mate in new[] { true, false })
+        foreach (bool working in new[] { true, false })
+        {
+            var made = gear.Make(gear.Default with { Backlash = backlash, HasPartner = mate, Demo = working }, Printer.Default);
+            Assert.True(made.Refusal is null, made.Refusal);
+            Assert.Equal(tight, made.Notes[0].StartsWith("Too little backlash"));
+        }
+
+        Assert.DoesNotContain(gear.Make(gear.Default with { Kind = GearKind.Ratchet, Backlash = 0 }, Printer.Default).Notes, n => n.StartsWith("Too little"));
     }
 }

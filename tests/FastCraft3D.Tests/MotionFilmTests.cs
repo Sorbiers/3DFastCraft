@@ -34,6 +34,46 @@ public class MotionFilmTests
 
     private static double Degrees(MotionFilm film, int part) => film.Last(part) * 180 / Math.PI;
 
+    /// <summary>
+    /// Big teeth turn as small ones do: their gap is the same backlash. The check stepped over that gap
+    /// on its way to it, and told anybody with a module 3 pair that it jammed two degrees into a turn.
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 20, 40)]
+    [InlineData(2f, 17, 23)]
+    [InlineData(3f, 20, 40)]
+    [InlineData(3f, 12, 60)]
+    [InlineData(5f, 20, 20)]
+    [InlineData(8f, 24, 36)]
+    public void APairTurnsWhateverTheSizeOfItsTeeth(float module, int teeth, int mate)
+    {
+        var (film, _) = Turned(Toothed, Toothed.Default with { Module = module, Teeth = teeth, HasPartner = true, PartnerTeeth = mate });
+
+        double ratio = 360.0 * teeth / mate;
+        Assert.InRange(Degrees(film, 1), -ratio - 1, -ratio + 1);
+    }
+
+    /// <summary>Looking harder for room must not find any where there is none: half a millimetre too close is a jam.</summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(3f)]
+    public void APairSetTooCloseTogetherStillJams(float module)
+    {
+        var made = Toothed.Make(Toothed.Default with { Module = module, HasPartner = true, PartnerTeeth = 40 }, Printer.Default);
+        var closer = Matrix4x4.CreateTranslation(-0.5f, 0, 0);
+        var mate = made.Parts[1];
+        var moving = made.Motion!.Moving;
+        Assert.True(moving[1].Centre.X > 0);
+
+        var tight = made with
+        {
+            Parts = [made.Parts[0], mate with { Assembled = (mate.Assembled ?? Matrix4x4.Identity) * closer }],
+            Motion = made.Motion with { Moving = [moving[0], moving[1] with { Centre = moving[1].Centre - new Vector2(0.5f, 0) }] }
+        };
+
+        Assert.False(Films.Shoot(tight).Clear);
+    }
+
     [Fact]
     public void AGearTurnsItsMateByTheRatioOfTheirTeeth()
     {

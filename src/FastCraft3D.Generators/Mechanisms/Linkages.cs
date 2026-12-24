@@ -503,14 +503,20 @@ public sealed class Bearing : Generator<Bearing.Settings>
     public override string Summary => "Two races and the balls between them, printed together in place.";
 
     public sealed record Settings(
-        [Length("Bore", 3, 60)] float Bore = 8f,
+        [Length("Bore", 3, 60, Hint = "The shaft's diameter")] float Bore = 8f,
         [Length("Outside", 15, 120)] float Outside = 30f,
         [Length("Width", 5, 30)] float Width = 9f,
         [Clearance("Clearance", 0.1, 1, Hint = "Round each ball. Print-in-place wants a little more than a sliding fit: raise it if the balls fuse.")] float Clearance = 0.35f,
+        [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Toggle("Working model", Group = "Working model", Hint = "A stand the inner race presses onto, and a spinner that grips the outer race, with a knob to turn it by")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
 
-    private static float Ball(Settings s) => MathF.Min(s.Width / 2f, ((s.Outside - s.Bore) / 2f - 2 * 1.6f) / 2f);
+    /// <summary>The hole through the inner race. A working model's own post is made to grip it, so it has no room of its own.</summary>
+    private static float Hole(Settings s) => s.Bore + (s.Demo ? 0 : 2 * s.ShaftFit);
+
+    protected override bool Shows(Settings s, string parameter) => parameter != nameof(Settings.ShaftFit) || !s.Demo;
+
+    private static float Ball(Settings s) => MathF.Min(s.Width / 2f, ((s.Outside - Hole(s)) / 2f - 2 * 1.6f) / 2f);
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)
     {
@@ -520,13 +526,13 @@ public sealed class Bearing : Generator<Bearing.Settings>
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
     {
         float rb = Ball(s), c = s.Clearance;
-        float pitch = (s.Bore / 2f + s.Outside / 2f) / 2f;
+        float hole = Hole(s) / 2f, pitch = (hole + s.Outside / 2f) / 2f;
         float height = MathF.Max(s.Width, 2 * rb);
         int count = Math.Max(3, (int)MathF.Floor(2 * MathF.PI * pitch / (2 * rb + 1.2f)));
 
         var groove = Shapes.Moved(Primitives.Torus(pitch, rb + c, Shapes.Sides(pitch), 32), 0, 0, rb);
 
-        var inner = Shapes.Subtract(Shapes.Turned([new(s.Bore / 2f, 0), new(pitch - c, 0), new(pitch - c, height), new(s.Bore / 2f, height)]), groove);
+        var inner = Shapes.Subtract(Shapes.Turned([new(hole, 0), new(pitch - c, 0), new(pitch - c, height), new(hole, height)]), groove);
         var outer = Shapes.Subtract(Shapes.Turned([new(pitch + c, 0), new(s.Outside / 2f, 0), new(s.Outside / 2f, height), new(pitch + c, height)]), groove);
 
         token.ThrowIfCancellationRequested();

@@ -94,6 +94,12 @@ public sealed class ClearanceAttribute(string label, double min, double max) : L
 
     /// <summary>Which of the printer's fits it starts from: a sliding fit unless it says.</summary>
     public PrinterFit Fit { get; set; } = PrinterFit.Sliding;
+
+    /// <summary>
+    /// What a part saved before it had this setting was made with, where that is not the default: its
+    /// settings opened again must give the part that was saved, not one with looser holes.
+    /// </summary>
+    public double WhenMissing { get; set; } = double.NaN;
 }
 
 public sealed class AngleAttribute(string label, double min, double max) : FieldAttribute(label)
@@ -178,6 +184,9 @@ public sealed record GeneratorParameter(
     /// <summary>For a clearance, which of the printer's fits it starts from.</summary>
     public PrinterFit Fit { get; init; }
 
+    /// <summary>What a part saved without this setting has for it: its default, unless the setting says.</summary>
+    public object WhenMissing { get; init; } = Default;
+
     /// <summary>Which way across the part it measures, if it is one of its overall sizes.</summary>
     public SizeAxis Size { get; init; }
 
@@ -214,14 +223,17 @@ public sealed record GeneratorParameter(
         _ => Default
     };
 
-    /// <summary>"SlidingLid" read as "Sliding lid". Capitals in a row are a name of their own: PETG, AA.</summary>
+    /// <summary>
+    /// "SlidingLid" read as "Sliding lid". Capitals in a row are a name of their own - PETG, AA - up to
+    /// one that begins a word: "DShaft" is a D shaft.
+    /// </summary>
     internal static string Words(string name)
     {
         var text = new StringBuilder();
         for (int i = 0; i < name.Length; i++)
         {
             char c = name[i];
-            if (i > 0 && char.IsUpper(c) && !char.IsUpper(name[i - 1])) text.Append(' ').Append(char.ToLowerInvariant(c));
+            if (i > 0 && char.IsUpper(c) && (!char.IsUpper(name[i - 1]) || i + 1 < name.Length && char.IsLower(name[i + 1]))) text.Append(' ').Append(char.ToLowerInvariant(c));
             else text.Append(c);
         }
 
@@ -308,6 +320,7 @@ public sealed class SettingsShape
                 field.Min, field.Max, field.Unit, value, show?.Parameter, show?.Values ?? [])
             {
                 Fit = (field as ClearanceAttribute)?.Fit ?? PrinterFit.Sliding,
+                WhenMissing = field is ClearanceAttribute { WhenMissing: var missing } && !double.IsNaN(missing) ? (float)missing : value,
                 Size = field.Size
             };
 

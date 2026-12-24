@@ -59,7 +59,11 @@ public static class Recipes
         for (int i = 0; i < values.Length; i++)
         {
             var p = generator.Parameters[i];
-            if (json[p.Name] is not JsonValue value) continue;
+            if (json[p.Name] is not JsonValue value)
+            {
+                values[i] = p.WhenMissing;
+                continue;
+            }
 
             try
             {

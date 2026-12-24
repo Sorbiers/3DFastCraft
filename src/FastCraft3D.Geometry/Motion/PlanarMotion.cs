@@ -147,7 +147,15 @@ public static class PlanarMotion
                 var field = new Field(bodies, at, b, pass == 0 ? Later(b) : null);
                 if (field.Hit(bodies[b], at[b]) is not null)
                 {
-                    double? ahead = Clear(field, bodies[b], at[b], +1, far), behind = Clear(field, bodies[b], at[b], -1, far);
+                    double? ahead = null, behind = null;
+                    foreach (double growth in Growths)
+                    {
+                        // Back no further than on: only the shorter way is taken.
+                        ahead = Clear(field, bodies[b], at[b], +1, far, growth);
+                        behind = Clear(field, bodies[b], at[b], -1, ahead ?? far, growth);
+                        if (ahead is not null || behind is not null) break;
+                    }
+
                     if (ahead is null && behind is null)
                     {
                         jam = bodies[b].Name;
@@ -220,14 +228,22 @@ public static class PlanarMotion
     public static string? Hit(IReadOnlyList<PlanarBody> bodies, IReadOnlyList<double> at, int b) =>
         new Field(bodies, at, b).Hit(bodies[b], at[b]);
 
+    /// <summary>
+    /// How much further each try at clearing a body goes than the one before, finer if nothing was
+    /// found. The room between two teeth is only their backlash, and the bigger the gear the further
+    /// a degree pushes its mate to get there: going up by 1.6 at a time stepped clean over it, and
+    /// from module 2 up a pair with nothing wrong with it was said to jam at the second degree.
+    /// </summary>
+    private static readonly double[] Growths = [1.1, 1.01];
+
     /// <summary>The least move one way that clears the body, or null if nothing within reach does.</summary>
-    private static double? Clear(Field field, PlanarBody body, double start, int sign, double reach)
+    private static double? Clear(Field field, PlanarBody body, double start, int sign, double reach, double growth)
     {
         double d = reach / 1000.0;
-        while (d <= reach && field.Hit(body, start + sign * d) is not null) d *= 1.6;
+        while (d <= reach && field.Hit(body, start + sign * d) is not null) d *= growth;
         if (d > reach) return null;
 
-        double low = d / 1.6, high = d;
+        double low = d / growth, high = d;
         for (int i = 0; i < 10; i++)
         {
             double middle = (low + high) / 2.0;

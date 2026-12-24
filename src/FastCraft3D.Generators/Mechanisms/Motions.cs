@@ -23,10 +23,16 @@ public sealed class Geneva : Generator<Geneva.Settings>
         [Length("Center distance", 20, 120, Hint = "Between the driver's axis and the wheel's")] float Distance = 40f,
         [Length("Pin", 2, 10, Hint = "The driving pin's diameter")] float Pin = 4f,
         [Length("Thickness", 3, 15)] float Thickness = 5f,
-        [Length("Bore", 0, 10, Hint = "For both shafts. Nought for none.")] float Bore = 4f,
+        [Length("Bore", 0, 10, Hint = "The two shafts' diameter. Nought for no holes.")] float Bore = 4f,
         [Clearance("Clearance", 0.15, 1, Hint = "Round the pin in the slot, and round the locking disk. Under 0.15 a printed Geneva binds.")] float Clearance = 0.3f,
+        [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Toggle("Working model", Group = "Working model", Hint = "A model to turn by hand: the driver and the wheel keyed on D-shafts the bore's size through a base, a crank on the driver")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
+
+    private static float Hole(Settings s) => s.Bore > 0 ? s.Bore + 2 * s.ShaftFit : 0;
+
+    protected override bool Shows(Settings s, string parameter) =>
+        parameter != nameof(Settings.ShaftFit) || s.Bore > 0 && !s.Demo;
 
     private sealed record Layout(float Crank, float Wheel, float Lock, float SlotBottom, float Beta);
 
@@ -43,8 +49,8 @@ public sealed class Geneva : Generator<Geneva.Settings>
     {
         var p = Plan(s);
         if (s.Pin / 2f > 0.25f * p.Crank) yield return $"The pin is too big for the crank: at most {0.5f * p.Crank:0.#} mm.";
-        if (s.Bore / 2f + 2f > p.SlotBottom) yield return "The wheel's bore runs into its slots. A smaller bore or a bigger drive.";
-        if (s.Bore / 2f + 2f > p.Lock - p.Crank * 0.2f) yield return "The driver's bore is too big for its locking disk.";
+        if (Hole(s) / 2f + 2f > p.SlotBottom) yield return "The wheel's bore runs into its slots. A smaller bore or a bigger drive.";
+        if (Hole(s) / 2f + 2f > p.Lock - p.Crank * 0.2f) yield return "The driver's bore is too big for its locking disk.";
         if (s.Demo)
         {
             float hole = new Demo(printer, s.Bore).HoleRadius;
@@ -82,7 +88,7 @@ public sealed class Geneva : Generator<Geneva.Settings>
             Shapes.Cylinder(p.Crank + rp + 2f, 0, plate),
             Shapes.Subtract(Shapes.Cylinder(p.Lock, plate - 0.01f, plate + t), relief),
             Shapes.Cylinder(rp, plate - 0.01f, plate + t, new Vector2(p.Crank, 0)));
-        if (s.Bore > 0 && !s.Demo) driver = Shapes.Subtract(driver, Shapes.Cylinder(s.Bore / 2f, -1, plate + t + 1));
+        if (s.Bore > 0 && !s.Demo) driver = Shapes.Subtract(driver, Shapes.Cylinder(Hole(s) / 2f, -1, plate + t + 1));
 
         // Put together: the driver turned to start with its pin on the far side, the wheel beside it.
         float lift = s.Demo ? Demo.Lift : 0f;
@@ -177,7 +183,7 @@ public sealed class Geneva : Generator<Geneva.Settings>
             cuts.Add(Shapes.Cylinder(arcs, -1, height + 1, new Vector2(MathF.Cos(arc), MathF.Sin(arc)) * s.Distance));
         }
 
-        if (s.Bore > 0 && !s.Demo) cuts.Add(Shapes.Cylinder(s.Bore / 2f, -1, height + 1));
+        if (s.Bore > 0 && !s.Demo) cuts.Add(Shapes.Cylinder(Hole(s) / 2f, -1, height + 1));
         return Shapes.Subtract(Shapes.Cylinder(outside, 0, height), cuts);
     }
 
@@ -220,15 +226,21 @@ public sealed class Cam : Generator<Cam.Settings>
         [Choice("Follower", Group = "Follower")] FollowerKind Follower = FollowerKind.Roller,
         [Length("Roller radius", 2, 15, Group = "Follower"), ShowWhen(nameof(Follower), FollowerKind.Roller)] float Roller = 5f,
         [Length("Thickness", 3, 20)] float Thickness = 6f,
-        [Length("Bore", 0, 12)] float Bore = 5f,
+        [Length("Bore", 0, 12, Hint = "The shaft's diameter. Nought for no hole.")] float Bore = 5f,
+        [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Toggle("Working model", Group = "Working model", Hint = "A model to turn by hand: the cam keyed on a D-shaft through a base, a crank on it, the follower in a channel with pegs for a rubber band to bring it back")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)
     {
         if (s.RiseAngle + s.Dwell + s.ReturnAngle > 360) yield return "Rise, dwell and return come to more than a turn.";
-        if (s.Bore / 2f + 2f > s.Base) yield return "The bore is too big for the base circle.";
+        if (Hole(s) / 2f + 2f > s.Base) yield return "The bore is too big for the base circle.";
     }
+
+    private static float Hole(Settings s) => s.Bore > 0 ? s.Bore + 2 * s.ShaftFit : 0;
+
+    protected override bool Shows(Settings s, string parameter) =>
+        parameter != nameof(Settings.ShaftFit) || s.Bore > 0 && !s.Demo;
 
     /// <summary>The follower's lift at the cam's turn <paramref name="theta"/>, and its rate per radian.</summary>
     public static (double Lift, double Rate) Motion(Settings s, double theta)
@@ -303,7 +315,7 @@ public sealed class Cam : Generator<Cam.Settings>
 
         token.ThrowIfCancellationRequested();
         bool based = s.Demo;
-        var cam = Shapes.Prism(profile, s.Bore > 0 && !based ? [Shapes.Circle(s.Bore / 2f)] : [], 0, s.Thickness);
+        var cam = Shapes.Prism(profile, s.Bore > 0 && !based ? [Shapes.Circle(Hole(s) / 2f)] : [], 0, s.Thickness);
 
         // The follower: a rounded tip the size of the roller, or a flat foot, on a stem - long
         // enough, in a demonstration, to stay between its rails the whole way up and down.

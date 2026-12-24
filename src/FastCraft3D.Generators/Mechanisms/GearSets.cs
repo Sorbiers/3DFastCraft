@@ -48,7 +48,8 @@ public sealed class GearTrain : Generator<GearTrain.Settings>
         [Count("Pinion", 8, 30, UnitText = "teeth", Hint = "The small gear of every stage")] int Pinion = 12,
         [Count("Largest", 20, 150, UnitText = "teeth", Hint = "The most teeth any gear may have")] int Largest = 60,
         [Length("Thickness", 3, 20)] float Thickness = 6f,
-        [Length("Bore", 0, 10, Hint = "For the shafts. Nought for none. In a working model, the D-shafts' diameter.")] float Bore = 3.2f,
+        [Length("Bore", 0, 10, Hint = "The shafts' diameter. Nought for no holes.")] float Bore = 3f,
+        [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Toggle("Working model", Group = "Working model", Hint = "A model to turn by hand: every shaft's gears keyed on a D-shaft through a base, a crank on the first")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
 
@@ -64,10 +65,15 @@ public sealed class GearTrain : Generator<GearTrain.Settings>
         if (each > s.Largest)
             yield return $"{s.Stages} stages would each need a gear of {each:0} teeth, more than {s.Largest}. More stages, or allow larger gears.";
         if (s.Largest <= s.Pinion) yield return "The largest gear has to have more teeth than the pinion.";
-        if (s.Bore > s.Module * (s.Pinion - 2.5f) - 2) yield return "The bore is wider than the pinion's roots allow.";
+        if (Hole(s) > s.Module * (s.Pinion - 2.5f) - 2) yield return "The bore is wider than the pinion's roots allow.";
         if (s.Demo && new Demo(printer, s.Bore).HoleRadius * 2 > s.Module * (s.Pinion - 2.5f) - 2)
             yield return "The pinion is too small for a D-shaft: more teeth on the pinion, or a larger module.";
     }
+
+    private static float Hole(Settings s) => s.Bore > 0 ? s.Bore + 2 * s.ShaftFit : 0;
+
+    protected override bool Shows(Settings s, string parameter) =>
+        parameter != nameof(Settings.ShaftFit) || s.Bore > 0 && !s.Demo;
 
     /// <summary>The larger gear of each stage, for the ratio nearest the one asked for.</summary>
     public static int[] Teeth(Settings s)
@@ -118,7 +124,7 @@ public sealed class GearTrain : Generator<GearTrain.Settings>
         for (int k = 0; k < s.Stages; k++) shafts.Add(shafts[^1] + Spur.Apart(m, s.Pinion, driven[k]));
 
         // In a demo the gears are bored by the D-shafts they go on, so none of their own.
-        float bore = s.Demo ? 0f : s.Bore;
+        float bore = s.Demo ? 0f : Hole(s);
         var pinion = Spur.Gear(m, s.Pinion, t, bore);
         var parts = new List<(string, string, Mesh, Matrix4x4?)>();
         float lift = s.Demo ? Mechanisms.Demo.Lift : 0f;
@@ -187,11 +193,17 @@ public sealed class Planetary : Generator<Planetary.Settings>
         [Count("Planets", 2, 8)] int Planets = 3,
         [Length("Thickness", 3, 20)] float Thickness = 8f,
         [Length("Ring rim", 2, 10)] float Rim = 3f,
-        [Length("Sun bore", 0, 10)] float Bore = 5f,
+        [Length("Sun bore", 0, 10, Hint = "The sun's shaft. Nought for no hole.")] float Bore = 5f,
+        [Clearance("Shaft fit", 0, 1, Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Length("Planet pins", 1.5, 8, Hint = "The carrier's pins, and the planets' bores round them")] float Pin = 3f,
         [Clearance("Fit", 0.05, 1, Hint = "Round each planet's pin, and under the carrier")] float Fit = 0.25f,
         [Toggle("Working model", Group = "Working model", Hint = "A model to turn by hand: the ring held in a cup on a base, the sun on a D-shaft with a crank, the carrier turning over the planets")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
+
+    private static float Hole(Settings s) => s.Bore > 0 ? s.Bore + 2 * s.ShaftFit : 0;
+
+    protected override bool Shows(Settings s, string parameter) =>
+        parameter != nameof(Settings.ShaftFit) || s.Bore > 0 && !s.Demo;
 
     public static int Ring(Settings s) => s.Sun + 2 * s.Planet;
 
@@ -208,7 +220,7 @@ public sealed class Planetary : Generator<Planetary.Settings>
             yield return "The planets would run into each other. Fewer planets, or a bigger sun.";
 
         if (s.Pin + 2 * s.Fit > s.Module * (s.Planet - 2.5f) - 2) yield return "The planets are too small for their pins.";
-        if (s.Bore > s.Module * (s.Sun - 2.5f) - 2) yield return "The sun's bore is wider than its roots allow.";
+        if (Hole(s) > s.Module * (s.Sun - 2.5f) - 2) yield return "The sun's bore is wider than its roots allow.";
         if (s.Demo && new Demo(printer, s.Bore).HoleRadius * 2 > s.Module * (s.Sun - 2.5f) - 2)
             yield return "The sun is too small for a D-shaft: more teeth on the sun, or a larger module.";
         if (s.Demo && s.Rim < 2.5f) yield return "A working model keys the ring into its cup by notches in its rim: a rim of 2.5 mm at least.";
@@ -222,7 +234,7 @@ public sealed class Planetary : Generator<Planetary.Settings>
 
         var parts = new List<(string, string, Mesh, Matrix4x4?)>
         {
-            ("Sun", "sun", Spur.Gear(m, s.Sun, t, s.Demo ? 0f : s.Bore), Matrix4x4.Identity)
+            ("Sun", "sun", Spur.Gear(m, s.Sun, t, s.Demo ? 0f : Hole(s)), Matrix4x4.Identity)
         };
 
         for (int i = 0; i < s.Planets; i++)
@@ -250,7 +262,7 @@ public sealed class Planetary : Generator<Planetary.Settings>
         float lift = t + s.Fit;
         // In a demo the sun's shaft runs up through the carrier to the crank, so the carrier's middle clears it.
         var demo = s.Demo ? new Demo(printer, s.Bore) : null;
-        float middle = demo is null ? s.Bore / 2f + 1f : demo.HoleRadius;
+        float middle = demo is null ? Hole(s) / 2f + 1f : demo.HoleRadius;
         var carrierPieces = new List<Mesh> { Shapes.Tube(apart + s.Pin + 2f, middle, 0, disc) };
         for (int i = 0; i < s.Planets; i++)
         {

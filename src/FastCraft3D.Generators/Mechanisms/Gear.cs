@@ -65,6 +65,7 @@ public sealed class Gear : Generator<Gear.Settings>
         [Length("Hub", 0, 300, Group = "Shaft", Hint = "The hub's diameter. Nought for none.")] float HubDiameter = 0f,
         [Length("Hub height", 0, 100, Group = "Shaft")] float HubHeight = 0f,
         [Length("Set screw", 0, 20, Group = "Shaft", Hint = "The set screw's hole through the hub. Nought for none.")] float SetScrew = 0f,
+        [Clearance("Shaft fit", 0, 1, Group = "Shaft", Fit = PrinterFit.Press, WhenMissing = 0, Hint = "Added all round the bore, so that a shaft of the size typed goes in: printed holes come out small. Nought makes the hole exactly that size.")] float ShaftFit = 0.1f,
         [Toggle("Working model", Group = "Working model", Hint = "A model to print and turn by hand: each gear keyed on a D-shaft the bore's size through a base, a crank or a handwheel to turn it, and guides for a ring, a rack or a frame")] bool Demo = false,
         [Toggle("Lay out for printing", Hint = "On: the parts side by side, ready to print. Off: put down assembled, as the preview shows it.")] bool Organise = true);
 
@@ -113,6 +114,8 @@ public sealed class Gear : Generator<Gear.Settings>
             nameof(Settings.Bore) => shaft,
             nameof(Settings.BoreSize) => shaft && s.Bore != BoreShape.None,
             nameof(Settings.BoreFlat) => shaft && s.Bore == BoreShape.DShaft,
+            nameof(Settings.ShaftFit) => !(s.Demo && Demonstrable(s))
+                && (shaft && s.Bore != BoreShape.None || mate && !framed && s.MateBore != BoreShape.None),
             nameof(Settings.HubDiameter) or nameof(Settings.HubHeight) => hubbed,
             nameof(Settings.SetScrew) => hubbed && s.HubDiameter > 0 && s.HubHeight > 0,
             nameof(Settings.Demo) => Demonstrable(s),
@@ -164,6 +167,7 @@ public sealed class Gear : Generator<Gear.Settings>
         var result = Gears.Build(gear);
 
         var notes = Gears.Describe(gear);
+        if (Tight(s) is { } tight) notes.Insert(0, tight);
         if (asked.Teeth != gear.Teeth) notes.Add($"Teeth are held to {gear.Teeth}.");
         if (asked.Chamfer > gear.Chamfer + 1e-3f) notes.Add($"The chamfer is held to {gear.Chamfer:0.##} mm.");
         notes.AddRange(result.Notes);
@@ -183,6 +187,18 @@ public sealed class Gear : Generator<Gear.Settings>
         var motion = MotionOf(gear, parts.Select(p => new Vector2(p.Pivot.X, p.Pivot.Y)).ToList(), parts);
         return new Generated(parts, notes) { Motion = motion, LaidOut = s.Organise };
     }
+
+    /// <summary>The least play printed teeth turn with. Drawn, a pair turns with none: it is the plastic that wants the room.</summary>
+    public const float LeastBacklash = 0.1f;
+
+    /// <summary>
+    /// Said rather than refused: a gear with no play is right for one cut in metal or drawn for a
+    /// picture. Turn it cannot find it out, as it turns the teeth as drawn and not as printed.
+    /// </summary>
+    private static string? Tight(Settings s) =>
+        s.Kind != GearKind.Ratchet && s.Backlash < LeastBacklash - 1e-4f
+            ? $"Too little backlash to print: teeth come out a little wide, and the gears bind. Give them {LeastBacklash:0.##} mm or more; {new Settings().Backlash:0.##} is a good start."
+            : null;
 
     /// <summary>
     /// Which kinds a demonstration model is made for: anything with something to turn. A ring, a
@@ -219,6 +235,7 @@ public sealed class Gear : Generator<Gear.Settings>
         if (gear.Kind == GearKind.Gear && gear.KeptTeeth > 0 && gear.Frame && Turned(gear) is { } jam) return Generated.Refused(jam);
 
         var notes = Gears.Describe(gear);
+        if (Tight(s) is { } tight) notes.Insert(0, tight);
         notes.AddRange(result.Notes);
 
         Matrix4x4 Place(GearPart p, float lift) => (p.InMesh ?? Matrix4x4.Identity) * Matrix4x4.CreateTranslation(0, 0, lift);
@@ -493,6 +510,10 @@ public sealed class Gear : Generator<Gear.Settings>
         bool framed = s.Kind == GearKind.Gear && s.Partial && s.Frame;
         bool partnered = s.HasPartner && s.Kind != GearKind.Ratchet && !framed;
 
+        // Every side of the bore, so a flat moves out by it as well: twice over on each size, as each
+        // is measured from one side to the other.
+        float room = 2 * s.ShaftFit;
+
         return new GearOptions
         {
             Kind = s.Kind,
@@ -505,8 +526,8 @@ public sealed class Gear : Generator<Gear.Settings>
             Backlash = s.Backlash,
             Rim = s.Rim,
             Bore = s.Bore,
-            BoreSize = s.BoreSize,
-            BoreFlat = s.BoreFlat,
+            BoreSize = s.BoreSize + room,
+            BoreFlat = s.BoreFlat + room,
             HubDiameter = s.HubDiameter,
             HubHeight = s.HubHeight,
             SetScrew = s.SetScrew,
@@ -523,8 +544,8 @@ public sealed class Gear : Generator<Gear.Settings>
             WithPawl = s.WithPawl,
             MateThickness = s.MateThickness > 0 ? s.MateThickness : null,
             MateBore = s.MateBore,
-            MateBoreSize = s.MateBoreSize,
-            MateBoreFlat = s.MateBoreFlat,
+            MateBoreSize = s.MateBoreSize + room,
+            MateBoreFlat = s.MateBoreFlat + room,
             MateHubDiameter = s.MateHubDiameter,
             MateHubHeight = s.MateHubHeight,
             MateSetScrew = s.MateSetScrew
