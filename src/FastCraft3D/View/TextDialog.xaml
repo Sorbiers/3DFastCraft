@@ -6,12 +6,12 @@
 
     <view:ColumnFlow>
         <TextBlock Text="Lettering as an object of its own: a sign, a name tag, a keychain. The preview is on the plate. To put letters on a face that is already there, use Emboss or Engrave."
-                   TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+                   TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
 
         <TextBox x:Name="TextBox" Padding="4,3" Margin="0,0,0,6" FontSize="14" TextChanged="OnChanged"
                  AutomationProperties.AutomationId="TextObjectText" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
             <TextBlock Text="Font" Style="{DynamicResource FieldLabel}" Width="62" />
             <!-- Each name followed by the lettering in that font, as Emboss shows it. The sample is
                  read from the box's Tag, which carries what is typed. -->
@@ -42,26 +42,26 @@
             </ComboBox>
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-            <CheckBox x:Name="BoldBox" Content="Bold" Margin="0,0,16,0" Click="OnClicked" />
-            <CheckBox x:Name="ItalicBox" Content="Italic" Click="OnClicked" />
-        </StackPanel>
+        <view:Choices Margin="0,0,0,12">
+            <CheckBox Style="{DynamicResource PictureCheck}" view:Pictogram.Solid="{DynamicResource PicBold}" view:Pictogram.Lines="{DynamicResource PicBold}" x:Name="BoldBox" Content="Bold" Click="OnClicked" />
+            <CheckBox Style="{DynamicResource PictureCheck}" view:Pictogram.Solid="{DynamicResource PicItalic}" view:Pictogram.Lines="{DynamicResource PicItalic}" x:Name="ItalicBox" Content="Italic" Click="OnClicked" />
+        </view:Choices>
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Height" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How tall the capitals stand" />
             <TextBox x:Name="HeightBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="TextObjectHeight" />
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Depth" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How thick the letters are" />
             <TextBox x:Name="DepthBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="TextObjectDepth" />
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Spacing" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="Added after every letter; below nought draws them closer" />
             <TextBox x:Name="SpacingBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
@@ -69,7 +69,7 @@
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,6">
             <TextBlock Text="Laid out" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="In a line, or bent round a circle or a cylinder." />
             <ComboBox x:Name="LayoutBox" Width="180" SelectedIndex="0" SelectionChanged="OnLayoutChanged"
@@ -81,7 +81,7 @@
             </ComboBox>
         </StackPanel>
 
-        <StackPanel x:Name="RadiusRow" Orientation="Horizontal" Margin="0,0,0,6">
+        <StackPanel x:Name="RadiusRow" Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Radius" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="To the feet of the letters, so they stand outside it. The circle a 30 mm radius draws is 60 mm across and 188 mm round." />
             <TextBox x:Name="RadiusBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
@@ -89,20 +89,19 @@
             <TextBlock x:Name="RadiusText" Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel x:Name="InwardRow" Orientation="Horizontal" Margin="0,0,0,6">
-            <TextBlock Width="62" />
+        <StackPanel x:Name="InwardRow" Orientation="Horizontal" Margin="0,0,0,4">
             <CheckBox x:Name="InwardBox" Content="Facing in, around the bottom" Click="OnClicked"
                       AutomationProperties.AutomationId="TextObjectInward"
                       ToolTip="Off, the lettering stands outward from the middle and runs round the top of the circle. On, it stands inward and runs round the bottom - the two halves of a badge or a seal. Either way it reads the right way up from above." />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
             <Button x:Name="AddButton" Content="Add" Style="{DynamicResource PanelButton}" Click="OnAccept"
                     AutomationProperties.Name="TextObjectAccept" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>
 
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
+        <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
                 Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
         </Border>

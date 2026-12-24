@@ -5,7 +5,7 @@
                 Title="Kit sprue">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Clearance" Style="{DynamicResource FieldLabel}" Width="78"
@@ -49,7 +49,7 @@
                      TextChanged="OnChanged" AutomationProperties.AutomationId="SprueGateHeight" />
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Width" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="How wide the sprue may grow before the parts go on to a new row" />
             <TextBox x:Name="WidthBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
@@ -57,16 +57,16 @@
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <CheckBox x:Name="CornersBox" Content="Gates at the corners" Margin="0,0,0,8" Click="OnCornersClicked"
+        <CheckBox x:Name="CornersBox" Content="Gates at the corners" Margin="0,4,0,8" Click="OnCornersClicked"
                   AutomationProperties.AutomationId="SprueCorners"
                   ToolTip="A gate by each end of every straight side instead of one in the middle, so the frame holds down the corners that lift first. A round part is still held from the middle." />
 
-        <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
+        <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
                 Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF33383F" />
         </Border>
 
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
             <Button x:Name="AcceptButton" Content="Make sprue" Style="{DynamicResource PanelButton}" Click="OnAccept" IsEnabled="False" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>

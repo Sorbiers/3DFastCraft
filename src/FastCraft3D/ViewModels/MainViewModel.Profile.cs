@@ -37,12 +37,36 @@ public sealed partial class MainViewModel
     public ICommand BeginProfileCommand => beginProfile ??= Track(RelayCommand.Simple(() =>
     {
         SplitWithConnectors = false;
+        profileTookAll = false;
+        if (Scene.Selection.Count == 0 && TakeAllForProfile()) RefreshSelection();
         SetProfile(true);
         BeginSplit();
         Status = "Slide or turn the plane to look inside - nothing is cut";
-    }, () => Scene.Selection.Count > 0));
+    }, () => Scene.Objects.Any(o => !o.IsHidden)));
 
-    public ICommand CloseProfileCommand => closeProfile ??= RelayCommand.Simple(() => IsSplitMode = false);
+    public ICommand CloseProfileCommand => closeProfile ??= RelayCommand.Simple(EndProfile);
+
+    /// <summary>Whether everything is selected only because nothing was: it is let go of again at the end.</summary>
+    private bool profileTookAll;
+
+    /// <summary>Nothing selected means everything shown, both as the profile opens and if the selection is lost under it.</summary>
+    private bool TakeAllForProfile()
+    {
+        foreach (var o in Scene.Objects.Where(o => !o.IsHidden)) o.IsSelected = true;
+        return profileTookAll = Scene.Selection.Count > 0;
+    }
+
+    /// <summary>Not in the setter of IsSplitMode: another tool taking over sets that too, and wants the selection.</summary>
+    private void EndProfile()
+    {
+        IsSplitMode = false;
+        if (!profileTookAll) return;
+
+        profileTookAll = false;
+        if (Scene.Objects.Any(o => !o.IsHidden && !o.IsSelected)) return; // chosen since
+        Scene.ClearSelection();
+        RefreshSelection();
+    }
 
     public ICommand SaveProfileCommand => saveProfile ??= AsyncRelayCommand.Simple(SaveProfile, () => IsProfileMode);
 

@@ -3224,12 +3224,6 @@ public partial class MainWindow : Window
     private void SetUpCustomTab()
     {
         ribbonButtons = CustomTab.Collect(Ribbon, CustomTabItem);
-        var inMenus = CustomTab.InMenus(ribbonButtons).ToList();
-        ribbonButtons.AddRange(inMenus);
-
-        // Those of a menu stand in no tree, so there is nowhere for their commands to come from. Given
-        // here and not when the search wants them: WPF fills them in a moment later, not at once.
-        foreach (var entry in inMenus) entry.Button.DataContext = viewModel;
 
         // A button with a menu of its own - the recent projects - is added from the Add button instead.
         // Shown on a disabled button as well: most of them are while an object is not selected,
@@ -3510,17 +3504,6 @@ public partial class MainWindow : Window
     /// Mirror is one button in Classic, as in 3D Builder; a click opens its menu of axes under it,
     /// as a right-click would.
     /// </summary>
-    /// <summary>A button whose menu drops below it on a plain click: More tools.</summary>
-    private void OnMenuButton(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { ContextMenu: { } menu } button) return;
-
-        // Under the copy on the Custom tab when that is what was clicked: the original is on Tools.
-        menu.PlacementTarget = CustomTab.ClickedCopy ?? button;
-        menu.Placement = PlacementMode.Bottom;
-        menu.IsOpen = true;
-    }
-
     private void OnSlicerMenu(object sender, RoutedEventArgs e) =>
         SlicerMenu.Open(viewModel, CustomTab.ClickedCopy ?? (FrameworkElement)sender);
 

@@ -196,7 +196,7 @@ public sealed partial class MainViewModel
         if (Prompt.Show($"{string.Join("\n\n", wrong)}\n\nOpen it in {slicer.Name} anyway?", "This may not print",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes) return true;
 
-        Status = "Not opened - Print check, on the Tools tab, shows what to put right";
+        Status = "Not opened - Print check, on the Print tab, shows what to put right";
         return false;
     }
 }

@@ -671,7 +671,8 @@ public class ToolFlowTests
         model.EmbossDepth = 0.4f;
 
         Assert.True(model.CanTakeEveryWall, model.Status);
-        model.TakeEveryWallCommand.Execute(null);
+        Assert.True(model.EmbossPickedWalls);
+        model.EmbossAllWalls = true;
         Assert.Contains("All 4 walls", model.Status);
         Assert.Contains("bricks", model.Status);
         Assert.False(model.CanTakeEveryWall);
@@ -702,8 +703,60 @@ public class ToolFlowTests
         Assert.NotNull(model.EmbossPreview());
         Assert.False(model.CanTakeEveryWall);
 
-        model.TakeEveryWallCommand.Execute(null);
+        Assert.False(model.CanChooseWalls);
+
+        model.EmbossAllWalls = true;
+        Assert.False(model.EmbossAllWalls);
         Assert.NotNull(model.EmbossPreview());
+    });
+
+    /// <summary>
+    /// The choice stays once all the walls are taken, and turned back it gives the walls that were
+    /// picked - two of them here - or, all of them taken one by one, the wall clicked first.
+    /// </summary>
+    [Fact]
+    public void FromAllTheWallsThereIsAWayBackToTheOnesPicked() => WithModel(model =>
+    {
+        var part = new SceneObject("Box", Primitives.Box(40, 30, 20)).Centred();
+        part.Position = new Vector3(0, 0, 10);
+        model.Scene.Objects.Add(part);
+        part.IsSelected = true;
+        model.RefreshSelection();
+        model.BeginMasonryCommand.Execute(null);
+        Assert.False(model.CanChooseWalls);
+
+        Assert.True(model.PickEmbossFace(part, new Vector3(20, 0, 10), Vector3.UnitX));
+        Assert.True(model.AddEmbossWall(part, new Vector3(0, 15, 10), Vector3.UnitY));
+        Assert.Contains("2 of 4 walls", model.Status);
+
+        var raised = new List<string?>();
+        model.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        model.EmbossAllWalls = true;
+        Assert.Contains("All 4 walls", model.Status);
+        Assert.True(model.CanChooseWalls);
+        Assert.Contains(nameof(model.EmbossPickedWalls), raised);
+
+        model.EmbossPickedWalls = true;
+        Assert.False(model.EmbossAllWalls);
+        Assert.Contains("2 of 4 walls", model.Status);
+        Assert.NotNull(model.EmbossPreview());
+
+        // Another part: nothing of the first one's walls is left.
+        var other = new SceneObject("Other", Primitives.Box(40, 30, 20)).Centred();
+        other.Position = new Vector3(100, 0, 10);
+        model.CancelEmbossCommand.Execute(null);
+        model.Scene.Objects.Add(other);
+        part.IsSelected = false;
+        other.IsSelected = true;
+        model.RefreshSelection();
+        model.BeginMasonryCommand.Execute(null);
+        Assert.True(model.PickEmbossFace(other, new Vector3(120, 0, 10), Vector3.UnitX));
+        Assert.True(model.AddEmbossWall(other, new Vector3(100, 15, 10), Vector3.UnitY));
+        Assert.True(model.AddEmbossWall(other, new Vector3(100, -15, 10), -Vector3.UnitY));
+        Assert.True(model.AddEmbossWall(other, new Vector3(80, 0, 10), -Vector3.UnitX));
+        Assert.True(model.EmbossAllWalls);
+        model.EmbossAllWalls = false;
+        Assert.Contains("1 of 4 walls", model.Status);
     });
 
     /// <summary>

@@ -25,9 +25,9 @@
 
     <view:ColumnFlow>
         <TextBlock Text="A picture carried as thickness in a thin plate: thin where it is white, thick where it is dark. It shows nothing until it is lit from behind."
-                   TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+                   TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <Button x:Name="ChooseButton" Content="Picture" Style="{DynamicResource PanelButton}" Click="OnChoose"
                     AutomationProperties.AutomationId="LithophanePicture"
                     ToolTip="PNG, JPEG, BMP, GIF or TIFF. Anything see-through is read as white. Choose several at once for a lamp with a picture on each side." />
@@ -36,11 +36,11 @@
         </StackPanel>
 
         <!-- What it will look like lit, stepped to the layers it will really print at. -->
-        <Border Margin="0,0,0,8" Padding="4" Background="#FF23262A" BorderBrush="#FFD5DEEA" BorderThickness="1">
+        <Border Margin="0,4,0,12" Padding="4" Background="#FF23262A" BorderBrush="#FFD5DEEA" BorderThickness="1">
             <Image x:Name="Backlit" Height="150" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
         </Border>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -56,7 +56,7 @@
                     TickFrequency="1" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -72,7 +72,7 @@
                     TickFrequency="0.05" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -88,7 +88,7 @@
                     TickFrequency="0.05" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -104,7 +104,7 @@
                     TickFrequency="0.05" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -120,7 +120,7 @@
                     TickFrequency="0.5" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}" Margin="0,6,0,0">
+        <Grid Style="{StaticResource LithoRow}" Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -135,7 +135,7 @@
                     TickFrequency="0.02" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -150,7 +150,7 @@
                     TickFrequency="0.02" ValueChanged="OnSlide" />
         </Grid>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -165,34 +165,36 @@
                     TickFrequency="0.02" ValueChanged="OnSlide" />
         </Grid>
 
-        <CheckBox x:Name="NegativeBox" Content="Negative" Margin="68,4,0,0" Click="OnChanged"
+        <CheckBox Margin="0,4,0,8" x:Name="NegativeBox" Content="Negative" Click="OnChanged"
                   AutomationProperties.AutomationId="LithophaneNegative"
                   ToolTip="Light for dark, for a picture meant to be read the other way round" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="Shape" Style="{DynamicResource FieldLabel}" Width="68" />
-            <RadioButton x:Name="FlatBox" GroupName="LithophaneShape" Content="Flat" Margin="0,0,10,0" VerticalAlignment="Center"
-                         Checked="OnChanged" AutomationProperties.AutomationId="LithophaneFlat" />
-            <RadioButton x:Name="CurvedBox" GroupName="LithophaneShape" Content="Curved" Margin="0,0,10,0" VerticalAlignment="Center"
-                         Checked="OnChanged" AutomationProperties.AutomationId="LithophaneCurved"
-                         ToolTip="Bent round a cylinder, the picture on the outside - for a shade with the lamp inside it" />
-            <RadioButton x:Name="CubeBox" GroupName="LithophaneShape" Content="Lamp" VerticalAlignment="Center"
-                         Checked="OnChanged" AutomationProperties.AutomationId="LithophaneCube"
-                         ToolTip="Panels round a lamp, three to twelve sides, a picture on each, on a base for the light" />
+            <view:Choices>
+                <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicPanel}" view:Pictogram.Lines="{DynamicResource PicPanelLines}" x:Name="FlatBox" GroupName="LithophaneShape" Content="Flat"
+                             Checked="OnChanged" AutomationProperties.AutomationId="LithophaneFlat" />
+                <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicPanelCurved}" view:Pictogram.Lines="{DynamicResource PicPanelCurvedLines}" x:Name="CurvedBox" GroupName="LithophaneShape" Content="Curved"
+                             Checked="OnChanged" AutomationProperties.AutomationId="LithophaneCurved"
+                             ToolTip="Bent round a cylinder, the picture on the outside - for a shade with the lamp inside it" />
+                <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicLamp}" view:Pictogram.Lines="{DynamicResource PicLampLines}" x:Name="CubeBox" GroupName="LithophaneShape" Content="Lamp"
+                             Checked="OnChanged" AutomationProperties.AutomationId="LithophaneCube"
+                             ToolTip="Panels round a lamp, three to twelve sides, a picture on each, on a base for the light" />
+            </view:Choices>
         </StackPanel>
 
         <!-- A lamp: how many sides, and what it stands on. Several pictures chosen at once go
              round it in turn. -->
-        <StackPanel x:Name="SidesPanel" Margin="68,6,0,0" Visibility="Collapsed">
+        <StackPanel x:Name="SidesPanel" Margin="68,0,0,0" Visibility="Collapsed">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                 <TextBlock Text="Sides" Style="{DynamicResource FieldLabel}" Width="80" />
                 <TextBox x:Name="SidesBox" view:NumberField.Whole="True" Width="48" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                          AutomationProperties.AutomationId="LithophaneSides" ToolTip="Three to twelve panels round the lamp" />
             </StackPanel>
-            <TextBlock x:Name="PicturesText" TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,6"
+            <TextBlock x:Name="PicturesText" TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,12"
                        Text="Choose several pictures at once for a picture on each side." />
             <CheckBox x:Name="SocketBox" Content="Base for a bulb socket (E26 / E27)" Checked="OnChanged" Unchecked="OnChanged"
-                      AutomationProperties.AutomationId="LithophaneSocket" Margin="0,0,0,4"
+                      AutomationProperties.AutomationId="LithophaneSocket" Margin="0,4,0,8"
                       ToolTip="A hollow base with a floor on top holding the socket, and a notch in its foot for the cable. Off: a frame round a hole, for a light standing under the lamp." />
             <StackPanel x:Name="SocketPanel" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -201,7 +203,7 @@
                              ToolTip="40 mm for a socket held by its shade ring; 10.5 mm for one on a threaded nipple (1/8 IP). Measure yours." />
                     <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="4,0,0,0" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                     <TextBlock Text="Base height" Style="{DynamicResource FieldLabel}" Width="80" />
                     <TextBox x:Name="SocketBaseBox" view:Units.Length="True" Width="48" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                              ToolTip="Room under the floor for the socket's body below its ring, and the cable" />
@@ -210,7 +212,7 @@
             </StackPanel>
         </StackPanel>
 
-        <Grid Style="{StaticResource LithoRow}">
+        <Grid Margin="0,0,0,4" Style="{StaticResource LithoRow}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="68" />
                 <ColumnDefinition Width="52" />
@@ -226,13 +228,13 @@
                     TickFrequency="5" ValueChanged="OnSlide" />
         </Grid>
 
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
             <Button x:Name="AddButton" Content="Add" Style="{DynamicResource PanelButton}" Click="OnAccept"
                     AutomationProperties.Name="LithophaneAccept" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>
 
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
+        <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
                 Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
         </Border>

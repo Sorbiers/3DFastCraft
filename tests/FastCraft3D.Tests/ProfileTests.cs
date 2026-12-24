@@ -55,6 +55,40 @@ public class ProfileTests
         Assert.False(model.IsProfileMode);
     });
 
+    /// <summary>Nothing selected is everything shown, and nothing is selected again afterwards.</summary>
+    [Fact]
+    public void WithNothingSelectedItLooksIntoEverythingShown() => WithModel(model =>
+    {
+        var one = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        var two = Add(model, Primitives.Box(20, 20, 20), new Vector3(40, 0, 0), Vector3.One);
+        var hidden = Add(model, Primitives.Box(20, 20, 20), new Vector3(90, 0, 0), Vector3.One);
+        hidden.IsHidden = true;
+        model.Scene.ClearSelection();
+        model.RefreshSelection();
+
+        Assert.True(model.BeginProfileCommand.CanExecute(null));
+        model.BeginProfileCommand.Execute(null);
+        Assert.True(model.IsProfileMode);
+        Assert.Equal([one, two], model.Scene.Selection);
+
+        // A click beside the parts lets go of them, but not of the profile.
+        model.Scene.ClearSelection();
+        model.RefreshSelection();
+        Assert.Equal([one, two], model.Scene.Selection);
+
+        model.CloseProfileCommand.Execute(null);
+        Assert.False(model.IsProfileMode);
+        Assert.Empty(model.Scene.Selection);
+
+        // What was selected before stays so, by the button and by Escape.
+        two.IsSelected = true;
+        model.RefreshSelection();
+        model.BeginProfileCommand.Execute(null);
+        Assert.Equal([two], model.Scene.Selection);
+        Assert.True(model.CancelActiveTool());
+        Assert.Equal([two], model.Scene.Selection);
+    });
+
     [Fact]
     public void OneSideIsAlwaysHiddenAndTheCutFilledAndSplitKeepsItsOwnChoices() => WithModel(model =>
     {

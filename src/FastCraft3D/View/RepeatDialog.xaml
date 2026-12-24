@@ -5,9 +5,9 @@
                 Title="Repeat">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
 
-        <StackPanel x:Name="CountRow" Orientation="Horizontal" Margin="0,0,0,6">
+        <StackPanel x:Name="CountRow" Orientation="Horizontal" Margin="0,0,0,8">
             <TextBlock Text="Copies" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="How many, in addition to the original" />
             <TextBox x:Name="CountBox" view:NumberField.Whole="True" Width="56" Style="{DynamicResource NumberBox}" Text="5"
@@ -17,24 +17,24 @@
         <!-- One panel rather than two commands: it is the same idea either way - make N copies,
              arranged - and only the fields below differ. -->
         <!-- Short names, so the three fit across the side panel; the tooltips say the rest. -->
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <RadioButton x:Name="LineMode" GroupName="Shape" Content="Line" IsChecked="True"
+        <view:Choices Margin="0,0,0,12">
+            <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicRow}" view:Pictogram.Lines="{DynamicResource PicRow}" x:Name="LineMode" GroupName="Shape" Content="Line" IsChecked="True"
                          AutomationProperties.AutomationId="RepeatAlongLine"
                          ToolTip="Along a line, each copy a step on from the last"
-                         Checked="OnModeChanged" Margin="0,0,14,0" />
-            <RadioButton x:Name="RingMode" GroupName="Shape" Content="Circle"
+                         Checked="OnModeChanged" />
+            <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicCircle}" view:Pictogram.Lines="{DynamicResource PicCircleLine}" x:Name="RingMode" GroupName="Shape" Content="Circle"
                          AutomationProperties.AutomationId="RepeatRoundCircle"
                          ToolTip="Round a circle on the plate, with a rise per copy for a spiral"
-                         Checked="OnModeChanged" Margin="0,0,14,0" />
-            <RadioButton x:Name="GridMode" GroupName="Shape" Content="Grid"
+                         Checked="OnModeChanged" />
+            <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicGrid}" view:Pictogram.Lines="{DynamicResource PicGrid}" x:Name="GridMode" GroupName="Shape" Content="Grid"
                          AutomationProperties.AutomationId="RepeatInGrid"
                          ToolTip="In rows and columns, and layers if asked"
                          Checked="OnModeChanged" />
-        </StackPanel>
+        </view:Choices>
 
         <StackPanel x:Name="GridPanel" Visibility="Collapsed">
-            <TextBlock Text="How many, the original counted" Foreground="#FF5A5F66" Margin="0,0,0,2" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="How many, the original counted" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                 <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
                 <TextBox x:Name="ColumnsBox" view:NumberField.Whole="True" Width="54" Style="{DynamicResource NumberBox}" Text="3"
                          AutomationProperties.AutomationId="GridColumns" TextChanged="OnChanged" ToolTip="Columns, along X" />
@@ -46,8 +46,8 @@
                          AutomationProperties.AutomationId="GridLayers" TextChanged="OnChanged" ToolTip="Layers, stacked up Z" />
             </StackPanel>
 
-            <TextBlock Text="Spacing (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,0,0,2" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="Spacing (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
                 <TextBox x:Name="SpacingXBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="5"
                          AutomationProperties.AutomationId="GridSpacingX" TextChanged="OnChanged" />
@@ -58,17 +58,17 @@
                 <TextBox x:Name="SpacingZBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="5"
                          AutomationProperties.AutomationId="GridSpacingZ" TextChanged="OnChanged" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <RadioButton x:Name="GapsBox" GroupName="GridSpacing" Content="Gap between" IsChecked="True" Margin="0,0,14,0"
+            <view:Choices Margin="0,0,0,12">
+                <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicGap}" view:Pictogram.Lines="{DynamicResource PicGapLines}" x:Name="GapsBox" GroupName="GridSpacing" Content="Gap between" IsChecked="True"
                              Checked="OnChanged" ToolTip="The clear space between neighbors, whatever size they are: a plate of parts to print" />
-                <RadioButton x:Name="PitchBox" GroupName="GridSpacing" Content="Center to center"
+                <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicGap}" view:Pictogram.Lines="{DynamicResource PicPitchLines}" x:Name="PitchBox" GroupName="GridSpacing" Content="Center to center"
                              Checked="OnChanged" ToolTip="From the middle of one to the middle of the next: a pattern of holes or pegs" />
-            </StackPanel>
+            </view:Choices>
         </StackPanel>
 
         <StackPanel x:Name="LinePanel">
-            <TextBlock Text="Step between copies (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,0,0,2" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Step between copies (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                 <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
                 <TextBox x:Name="StepXBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RepeatStepX" TextChanged="OnChanged" />
@@ -81,27 +81,27 @@
             </StackPanel>
 
             <CheckBox x:Name="AnchorBox" AutomationProperties.AutomationId="RepeatAnchor"
-                      Margin="0,0,0,8" Click="OnChanged"
-                      ToolTip="Growing a box moves both its faces outward. Ticked, the step is measured from the face rather than the middle, which is what stacks a flight of steps.">
-                <TextBlock Text="Keep each copy standing where the last one ended" TextWrapping="Wrap" />
-            </CheckBox>
+                      Margin="0,4,0,8" Click="OnChanged"
+                      ToolTip="Growing a box moves both its faces outward. On, the step is measured from the face rather than the middle, which is what stacks a flight of steps." Content="Keep each copy standing where the last one ended" />
         </StackPanel>
 
         <StackPanel x:Name="RingPanel" Visibility="Collapsed">
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                 <TextBlock Text="Axis" Style="{DynamicResource FieldLabel}" Width="48"
                            ToolTip="What the ring turns about: Z lays it on the plate, X or Y stands it up, as the hour marks of a clock face" />
-                <RadioButton x:Name="AxisZ" GroupName="RingAxis" Content="Upright (Z)" IsChecked="True"
-                             AutomationProperties.AutomationId="RingAxisZ" Checked="OnAxisChanged" Margin="0,0,12,0" />
-                <RadioButton x:Name="AxisX" GroupName="RingAxis" Content="Along X"
-                             AutomationProperties.AutomationId="RingAxisX" Checked="OnAxisChanged" Margin="0,0,12,0" />
-                <RadioButton x:Name="AxisY" GroupName="RingAxis" Content="Along Y"
-                             AutomationProperties.AutomationId="RingAxisY" Checked="OnAxisChanged" />
+                <view:Choices>
+                    <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicAlongZ}" view:Pictogram.Lines="{DynamicResource PicAlongZLines}" x:Name="AxisZ" GroupName="RingAxis" Content="Upright" IsChecked="True"
+                                 AutomationProperties.AutomationId="RingAxisZ" Checked="OnAxisChanged" />
+                    <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicAlongX}" view:Pictogram.Lines="{DynamicResource PicAlongXLines}" x:Name="AxisX" GroupName="RingAxis" Content="Along X"
+                                 AutomationProperties.AutomationId="RingAxisX" Checked="OnAxisChanged" />
+                    <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicAlongY}" view:Pictogram.Lines="{DynamicResource PicAlongYLines}" x:Name="AxisY" GroupName="RingAxis" Content="Along Y"
+                                 AutomationProperties.AutomationId="RingAxisY" Checked="OnAxisChanged" />
+                </view:Choices>
             </StackPanel>
             <TextBlock x:Name="AxisNote" Text="Copies go round the vertical axis, anticlockwise seen from above."
-                       Foreground="#FF9AA0A8" TextWrapping="Wrap" Margin="0,0,0,6" />
+                       Foreground="#FF9AA0A8" TextWrapping="Wrap" Margin="0,0,0,12" />
 
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                 <TextBlock Text="Center" Style="{DynamicResource FieldLabel}" Width="48"
                            ToolTip="The point on the plate the ring turns about." />
                 <TextBlock x:Name="CentreXLabel" Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
@@ -112,7 +112,7 @@
                          AutomationProperties.AutomationId="RingCentreY" TextChanged="OnChanged" />
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                 <TextBlock Text="Radius" Style="{DynamicResource FieldLabel}" Width="62"
                            ToolTip="Filled in from where the selection already stands, so leaving it alone repeats it where it is. Type a different number and the whole ring moves in or out - the original with it, or it would be left off the circle." />
                 <TextBox x:Name="RadiusBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
@@ -121,10 +121,10 @@
             </StackPanel>
 
             <CheckBox x:Name="FullTurnBox" Content="Spread evenly over a full turn" IsChecked="True"
-                      AutomationProperties.AutomationId="RingFullTurn" Margin="0,4,0,4" Click="OnChanged"
-                      ToolTip="Divides 360 by the number of copies plus one, because the original is one of the objects on the circle. Untick to set the angle yourself and sweep an arc instead." />
+                      AutomationProperties.AutomationId="RingFullTurn" Margin="0,4,0,8" Click="OnChanged"
+                      ToolTip="Divides 360 by the number of copies plus one, because the original is one of the objects on the circle. Turn it off to set the angle yourself and sweep an arc instead." />
 
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                 <TextBlock Text="Angle" Style="{DynamicResource FieldLabel}" Width="62"
                            ToolTip="The angle between one copy and the next" />
                 <TextBox x:Name="AngleBox" Width="56" Style="{DynamicResource NumberBox}" Text="60"
@@ -132,7 +132,7 @@
                 <TextBlock Text="degrees" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                 <TextBlock Text="Rise" Style="{DynamicResource FieldLabel}" Width="62"
                            ToolTip="How much higher each copy is than the one before it. A ring with a rise is a spiral stair." />
                 <TextBox x:Name="RiseBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
@@ -142,13 +142,13 @@
 
             <CheckBox x:Name="FaceBox" Content="Turn each copy to face the center" IsChecked="True"
                       AutomationProperties.AutomationId="RingFaceCentre" Margin="0,4,0,8" Click="OnChanged"
-                      ToolTip="Each copy is turned by the angle it traveled, so it keeps the same face toward the center - gear teeth, crenellations, the treads of a spiral stair. Untick for a bolt circle: a round hole does not care which way it points." />
+                      ToolTip="Each copy is turned by the angle it traveled, so it keeps the same face toward the center - gear teeth, crenellations, the treads of a spiral stair. Turn it off for a bolt circle: a round hole does not care which way it points." />
         </StackPanel>
 
         <StackPanel x:Name="GrowPanel">
-        <TextBlock Text="Grow each copy by (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,0,0,2"
+        <TextBlock Text="Grow each copy by (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,4,0,4"
                    ToolTip="Each copy is this much larger than the one before it. A staircase is a step and a rise." />
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
             <TextBox x:Name="GrowXBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                      AutomationProperties.AutomationId="RepeatGrowX" TextChanged="OnChanged" />
@@ -161,13 +161,13 @@
         </StackPanel>
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
             <Button x:Name="RepeatButton" Content="Repeat" Style="{DynamicResource PanelButton}" Click="OnAccept"
                     AutomationProperties.Name="RepeatAccept" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>
 
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
+        <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
                 Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
         </Border>

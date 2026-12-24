@@ -5,25 +5,29 @@
                 Title="Corner tabs">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
 
-        <TextBlock Text="Corners" Style="{DynamicResource FieldLabel}" Margin="0,0,0,2" />
-        <RadioButton x:Name="FoundRadio" GroupName="Which" Content="The sharp corners, found" IsChecked="True" Margin="0,0,0,2"
+        <TextBlock Text="Corners" Style="{DynamicResource FieldLabel}" Margin="0,4,0,4" />
+        <view:Choices Margin="0,0,0,12">
+        <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicCornersAll}" view:Pictogram.Lines="{DynamicResource PicCornersAllLines}" x:Name="FoundRadio" GroupName="Which" Content="Sharp corners" IsChecked="True"
                      Checked="OnChoiceChanged" AutomationProperties.AutomationId="TabsFound"
                      ToolTip="Every corner of the foot that turns 45 degrees or more - a box's four, an L's five outside ones. A gentle curve is not a corner." />
-        <RadioButton x:Name="ByHandRadio" GroupName="Which" Content="Picked by hand" Margin="0,0,0,8"
+        <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicCornerPicked}" view:Pictogram.Lines="{DynamicResource PicCornerPickedLines}" x:Name="ByHandRadio" GroupName="Which" Content="Picked by hand"
                      Checked="OnChoiceChanged" AutomationProperties.AutomationId="TabsByHand"
                      ToolTip="Click a corner of the part in the view to put tabs on it, or take them off. Starts from the corners found." />
+        </view:Choices>
 
-        <TextBlock Text="Tabs at each corner" Style="{DynamicResource FieldLabel}" Margin="0,0,0,2" />
-        <RadioButton x:Name="TwoRadio" GroupName="PerCorner" Content="Two, one off each side" IsChecked="True" Margin="0,0,0,2"
+        <TextBlock Text="Tabs at each corner" Style="{DynamicResource FieldLabel}" Margin="0,4,0,4" />
+        <view:Choices Margin="0,0,0,12">
+        <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicTabsTwo}" view:Pictogram.Lines="{DynamicResource PicTabsTwoLines}" x:Name="TwoRadio" GroupName="PerCorner" Content="Two, off the sides" IsChecked="True"
                      Checked="OnChoiceChanged" AutomationProperties.AutomationId="TabsTwo"
                      ToolTip="A tab off each of the two sides that meet at the corner, just short of it: the corner is held both ways, and the cut is on a flat side." />
-        <RadioButton x:Name="OneRadio" GroupName="PerCorner" Content="One, out of the point" Margin="0,0,0,8"
+        <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicTabsOne}" view:Pictogram.Lines="{DynamicResource PicTabsOneLines}" x:Name="OneRadio" GroupName="PerCorner" Content="One, off the point"
                      Checked="OnChoiceChanged" AutomationProperties.AutomationId="TabsOne"
                      ToolTip="One tab straight out of the point of the corner. Half as many to cut, and the scar is on the corner itself." />
+        </view:Choices>
 
-        <CheckBox x:Name="FrameBox" Content="Frame round the part" IsChecked="True" Margin="0,0,0,8" Click="OnChoiceChanged"
+        <CheckBox x:Name="FrameBox" Content="Frame round the part" IsChecked="True" Margin="0,4,0,8" Click="OnChoiceChanged"
                   AutomationProperties.AutomationId="TabsFrame"
                   ToolTip="Every tab runs out to a stiff frame round the part, which holds them all flat. Without it, each tab ends in a pad of its own." />
 
@@ -69,7 +73,7 @@
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsGateWidth" />
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Gate height" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Height of a gate where it meets the part, from the plate up. Low, so its scar is at the foot of the part." />
             <TextBox x:Name="GateHeightBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
@@ -77,12 +81,12 @@
             <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
         </StackPanel>
 
-        <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
+        <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
                 Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF33383F" />
         </Border>
 
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
             <Button x:Name="AcceptButton" Content="Add tabs" Style="{DynamicResource PanelButton}" Click="OnAccept" IsEnabled="False" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>

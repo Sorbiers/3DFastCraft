@@ -27,6 +27,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\src\FastCraft3D\MainWindow.xaml"
                       LogicalName="MainWindow.xaml" />
+    <EmbeddedResource Include="..\..\src\FastCraft3D\View\*Dialog.xaml;..\..\src\FastCraft3D\View\Icons.xaml"
+                      LogicalName="View/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

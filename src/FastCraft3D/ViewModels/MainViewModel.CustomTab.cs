@@ -76,7 +76,7 @@ public sealed partial class MainViewModel
     /// <summary>Buttons renamed since a choice may have been saved, so the choice still finds them.</summary>
     private static readonly Dictionary<string, string> RenamedButtons = new()
     {
-        ["File/Settings"] = "File/Printer profile",
+        ["File/Settings"] = "Print/Printer profile",
         ["Tools/Surface info"] = "Tools/Surface",
         ["Edit/Subtract"] = "Tools/Subtract",
         ["Edit/Intersect"] = "Tools/Intersect",
@@ -84,17 +84,24 @@ public sealed partial class MainViewModel
         ["Edit/Split"] = "Tools/Split",
         ["View/Grid"] = "View/Scene",
         ["File/Favorite"] = "File/Pin",
-        // Moved into More tools in 4.14.
-        ["Edit/Fill up"] = "More tools/Fill up",
-        ["Tools/Convex hull"] = "More tools/Convex hull",
-        ["Tools/Voronoi"] = "More tools/Voronoi",
-        ["Tools/Cladding"] = "More tools/Cladding",
-        ["Tools/Studs"] = "More tools/Studs",
-        ["Tools/Make printable"] = "More tools/Make printable",
-        ["Tools/Fuse"] = "More tools/Fuse",
-        ["Tools/Mold"] = "More tools/Mold",
-        ["Tools/Kit sprue"] = "More tools/Kit sprue",
-        ["Tools/Corner tabs"] = "More tools/Corner tabs",
+        // More tools was a menu, and its entries were named for it, until they became buttons of the Tools tab.
+        ["Edit/Fill up"] = "Tools/Fill up",
+        ["More tools/Fill up"] = "Tools/Fill up",
+        ["More tools/Convex hull"] = "Tools/Convex hull",
+        ["More tools/Voronoi"] = "Tools/Voronoi",
+        ["More tools/Cladding"] = "Tools/Cladding",
+        ["More tools/Studs"] = "Tools/Studs",
+        ["More tools/Make printable"] = "Tools/Make printable",
+        ["More tools/Fuse"] = "Tools/Fuse",
+        ["More tools/Mold"] = "Tools/Mold",
+        ["More tools/Kit sprue"] = "Tools/Kit sprue",
+        ["More tools/Corner tabs"] = "Tools/Corner tabs",
+        ["More tools/Split to fit"] = "Tools/Split to fit",
+        // The Print tab, from Tools and File.
+        ["Tools/Print check"] = "Print/Print check",
+        ["File/Open in slicer"] = "Print/Open in slicer",
+        ["File/Blueprint"] = "Print/Blueprint",
+        ["File/Printer profile"] = "Print/Printer profile",
         ["Tools/Repeat"] = "Edit/Repeat",
         ["Tools/Extrude down"] = "Edit/Extrude down"
     };

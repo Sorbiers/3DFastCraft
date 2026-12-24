@@ -27,13 +27,12 @@ public class ToolSearchTests
         var taken = new HashSet<string>();
 
         foreach (var tab in ribbon.Elements().Where(e => e.Name.LocalName == "TabItem" && (string?)e.Attribute("Header") != "Custom"))
-            foreach (var button in tab.Descendants().Where(e => e.Name.LocalName is "Button" or "ToggleButton" or "MenuItem"))
+            foreach (var button in tab.Descendants().Where(e => e.Name.LocalName is "Button" or "ToggleButton"))
             {
-                bool inMenu = button.Name.LocalName == "MenuItem";
-                string label = (string?)button.Attribute(inMenu ? "Header" : "Content") ?? "";
+                string label = (string?)button.Attribute("Content") ?? "";
                 if (label.Length == 0) continue;
                 if (label.StartsWith("{Binding ")) label = label[9..^1];
-                string where = inMenu ? "More tools" : (string)tab.Attribute("Header")!, id = $"{where}/{label}";
+                string where = (string)tab.Attribute("Header")!, id = $"{where}/{label}";
                 for (int n = 2; !taken.Add(id); n++) id = $"{where}/{label}#{n}";
                 if (!ToolSearch.LeftOut.Contains(id)) yield return ToolSearch.Of(id, label, where, (string?)button.Attribute("ToolTip") ?? "");
             }
@@ -65,13 +64,13 @@ public class ToolSearchTests
     [InlineData("colour", "Edit/Color")]
     [InlineData("ruler", "Tools/Measure")]
     [InlineData("fix a broken model", "Tools/Repair")]
-    [InlineData("warping", "More tools/Corner tabs")]
+    [InlineData("warping", "Tools/Corner tabs")]
     [InlineData("arrange", "Align/Distribute")]
     [InlineData("pattern of copies", "Edit/Repeat")]
-    [InlineData("slicer", "File/Open in slicer")]
+    [InlineData("slicer", "Print/Open in slicer")]
     [InlineData("report a bug", "File/Feedback")]
     [InlineData("contact", "File/Feedback")]
-    [InlineData("send to printer", "File/Open in slicer")]
+    [InlineData("send to printer", "Print/Open in slicer")]
     [InlineData("save stl", "File/Export STL / OBJ")]
     [InlineData("bed size", "View/Scene")]
     [InlineData("reduce triangles", "Edit/Simplify")]
@@ -131,31 +130,6 @@ public class ToolSearchTests
 
         model.DeselectAllCommand.Execute(null);
         Assert.False(CustomTab.CanPress(new Button { Command = model.DeleteCommand }));
-    });
-
-    /// <summary>
-    /// A More tools entry stands in no tree, so its command comes only once it is given the view
-    /// model: a button without one looks as if it could be pressed, and does nothing.
-    /// </summary>
-    [Fact]
-    public void AnEntryOfMoreToolsHasItsCommandAndItsModeOnceItIsGivenTheViewModel() => OnWindowThread(() =>
-    {
-        var item = new MenuItem { Header = "Mold" };
-        item.SetBinding(MenuItem.CommandProperty, new Binding(nameof(MainViewModel.MouldCommand)));
-        item.SetBinding(System.Windows.UIElement.VisibilityProperty,
-            new Binding(nameof(MainViewModel.IsAdvancedMode)) { Converter = new BooleanToVisibilityConverter() });
-        var menu = new ContextMenu();
-        menu.Items.Add(item);
-
-        var owner = new Button { Content = "More tools", ContextMenu = menu };
-        var entry = Assert.Single(CustomTab.InMenus([new CustomTab.Entry("Tools/More tools", "Tools", "More tools", owner)]));
-        var model = new MainViewModel();
-        entry.Button.DataContext = model;
-        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-
-        Assert.Same(model.MouldCommand, entry.Button.Command);
-        Assert.False(CustomTab.CanPress(entry.Button));
-        Assert.Equal(model.IsAdvancedMode, entry.Button.Visibility == System.Windows.Visibility.Visible);
     });
 
     [Fact]

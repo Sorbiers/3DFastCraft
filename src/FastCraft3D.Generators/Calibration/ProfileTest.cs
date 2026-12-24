@@ -131,7 +131,7 @@ public sealed class ProfileTest : Generator<ProfileTest.Settings>
         float middle = (y - 8f) / 2f;
         parts = parts.Select(p => p with { Mesh = Shapes.Moved(p.Mesh, 0, -middle, 0), Pivot = p.Pivot - new Vector3(0, middle, 0) }).ToList();
 
-        notes.Add("Each sample has its number printed on it. Put the winners into Settings on the File tab, in the profile they were printed for.");
+        notes.Add("Each sample has its number printed on it. Put the winners into Printer profile on the Print tab, in the profile they were printed for.");
         return new Generated(parts, notes);
     }
 

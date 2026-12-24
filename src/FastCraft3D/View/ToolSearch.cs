@@ -100,23 +100,23 @@ public static class ToolSearch
         ["Tools/Keyhole"] = ("hang on the wall, wall mount, picture hook, hanger", null),
         ["Tools/Repair"] = ("fix, broken, mend, not watertight, errors, holes in the mesh, not manifold, open edges", null),
         ["Tools/Rebuild"] = ("remesh, clean up, fix badly broken, flatten faces, messy triangles", null),
-        ["Tools/Print check"] = ("will it print, can it print, ready to print, is it printable, check before printing, problems, validate, what is wrong", null),
+        ["Print/Print check"] = ("will it print, can it print, ready to print, is it printable, check before printing, problems, validate, what is wrong", null),
         ["Tools/Emboss"] = ("engrave, raised letters, write on, text on, logo, picture on, svg, carve letters, stamp", null),
         ["Tools/Texture"] = ("pattern, knurl, grip, honeycomb, bricks, wood grain, tiles, rough surface, bumpy, ribs", null),
         ["Tools/Surface"] = ("face size, area, face information, copy a face", "Surface information"),
         ["Tools/Fit check"] = ("clearance, gap, collision, do they touch, overlap, interference, distance between", null),
         ["Tools/Measure"] = ("ruler, distance, length, how long, how big, dimension, tape", null),
-        ["More tools/Fill up"] = ("fill inside, fill cavity, solid inside, pour, liquid, level, volume of a cup", null),
-        ["More tools/Convex hull"] = ("wrap, shrink wrap, slot, rounded bar, skin", null),
-        ["More tools/Voronoi"] = ("web, openwork, lattice, organic holes, cells, lamp", null),
-        ["More tools/Cladding"] = ("brick wall, stone wall, logs, siding, house walls", null),
-        ["More tools/Studs"] = ("bricks, planks, tiles, grain", null),
-        ["More tools/Make printable"] = ("ai model, scan, figure, ready to print, flat base, prepare", null),
-        ["More tools/Fuse"] = ("merge failed, join torn, one solid, voxel, stubborn", null),
-        ["More tools/Mold"] = ("mould, silicone, casting, cast, pour", null),
-        ["More tools/Split to fit"] = ("too big to print, too large for the plate, cut into pieces, several plates, big model, slice up", null),
-        ["More tools/Kit sprue"] = ("model kit, frame, runner, snap off", null),
-        ["More tools/Corner tabs"] = ("warping, corners lift, brim, mouse ears, adhesion, stick to the bed", null),
+        ["Tools/Fill up"] = ("fill inside, fill cavity, solid inside, pour, liquid, level, volume of a cup", null),
+        ["Tools/Convex hull"] = ("wrap, shrink wrap, slot, rounded bar, skin", null),
+        ["Tools/Voronoi"] = ("web, openwork, lattice, organic holes, cells, lamp", null),
+        ["Tools/Cladding"] = ("brick wall, stone wall, logs, siding, house walls", null),
+        ["Tools/Studs"] = ("bricks, planks, tiles, grain", null),
+        ["Tools/Make printable"] = ("ai model, scan, figure, ready to print, flat base, prepare", null),
+        ["Tools/Fuse"] = ("merge failed, join torn, one solid, voxel, stubborn", null),
+        ["Tools/Mold"] = ("mould, silicone, casting, cast, pour", null),
+        ["Tools/Split to fit"] = ("too big to print, too large for the plate, cut into pieces, several plates, big model, slice up", null),
+        ["Tools/Kit sprue"] = ("model kit, frame, runner, snap off", null),
+        ["Tools/Corner tabs"] = ("warping, corners lift, brim, mouse ears, adhesion, stick to the bed", null),
 
         ["File/Feedback"] = ("report a bug, bug report, something is wrong, it crashed, suggest, idea, feature request, ask, contact, support, complain", null),
         ["File/New"] = ("empty, start again, clear everything", "New project"),
@@ -130,13 +130,13 @@ public static class ToolSearch
         ["File/History"] = ("steps, what was done, earlier, go back", null),
         ["File/Project"] = ("notes, summary, details", "Project notes and summary"),
         ["File/Export STL / OBJ"] = ("save stl, 3mf, obj, save a file for the slicer", "Export"),
-        ["File/Open in slicer"] = ("print, print it, 3d print, send to printer, slice for printing, slicer, bambu, orca, prusa, cura, creality, gcode", null),
-        ["File/Blueprint"] = ("drawing, dimensions, print on paper, pdf, plan, technical drawing", null),
+        ["Print/Open in slicer"] = ("print, print it, 3d print, send to printer, slice for printing, slicer, bambu, orca, prusa, cura, creality, gcode", null),
+        ["Print/Blueprint"] = ("drawing, dimensions, print on paper, pdf, plan, technical drawing", null),
         ["File/Export session"] = ("every step, steps as files", null),
         ["File/RecordButtonLabel"] = ("screenshots, pictures of each step, capture", "Record screenshots"),
         ["File/Web link"] = ("browser, share, phone, tablet, together", null),
         ["File/AI link"] = ("mcp, claude, chatgpt, assistant, artificial intelligence", null),
-        ["File/Printer profile"] = ("settings, options, preferences, nozzle, layer height, tolerance, clearance", null),
+        ["Print/Printer profile"] = ("settings, options, preferences, nozzle, layer height, tolerance, clearance", null),
         ["File/About"] = ("version, license, update, source", null),
         ["File/Shortcuts"] = ("keys, keyboard, hotkeys, help", "Keyboard shortcuts"),
 
@@ -160,7 +160,7 @@ public static class ToolSearch
     };
 
     /// <summary>Buttons that only open a list beside themselves, which has nowhere to open from here. What is in them is found by itself.</summary>
-    internal static readonly IReadOnlySet<string> LeftOut = new HashSet<string> { "Tools/More tools", "File/Recent", "File/Choose a slicer" };
+    internal static readonly IReadOnlySet<string> LeftOut = new HashSet<string> { "File/Recent", "Print/SlicerMenu" };
 
     /// <summary>A button of the ribbon as it is searched for.</summary>
     public static FoundTool Of(string id, string label, string where, string tip) =>

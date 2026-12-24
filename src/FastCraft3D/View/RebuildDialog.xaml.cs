@@ -95,10 +95,8 @@ public partial class RebuildDialog : ToolPanel
         if (ShapePanel is null || ScratchPanel is null) return;
 
         bool scratch = ScratchChoice.IsChecked == true;
-        ShapePanel.IsEnabled = !scratch;
-        ScratchPanel.IsEnabled = scratch;
-        ShapePanel.Opacity = scratch ? 0.5 : 1;
-        ScratchPanel.Opacity = scratch ? 1 : 0.5;
+        ShapePanel.Visibility = scratch ? Visibility.Collapsed : Visibility.Visible;
+        ScratchPanel.Visibility = scratch ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The chosen resolution, or null when the dialog was cancelled.</summary>

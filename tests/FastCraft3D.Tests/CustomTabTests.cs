@@ -80,6 +80,18 @@ public class CustomTabTests
     });
 
     [Fact]
+    public void AButtonThatMovedToAnotherTabIsStillFoundByTheNameItWasKeptUnder() => RunSta(() =>
+    {
+        var model = new MainViewModel();
+        model.ApplySettings(new RememberedSettings(200f, 200f, 200f, "mm")
+        {
+            CustomButtons = ["More tools/Fuse", "File/Open in slicer", "Tools/Print check", "File/Settings", "Tools/Hole"]
+        });
+
+        Assert.Equal(["Tools/Fuse", "Print/Open in slicer", "Print/Print check", "Print/Printer profile", "Tools/Hole"], model.CustomButtons);
+    });
+
+    [Fact]
     public void AFileFromBeforeTheCustomTabHasNoButtonsOnIt() => RunSta(() =>
     {
         var model = new MainViewModel();

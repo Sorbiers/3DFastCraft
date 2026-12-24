@@ -5,27 +5,26 @@
                 Title="Round edges">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,8" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
 
-        <TextBlock Text="Which edges" Foreground="#FF5A5F66" Margin="0,0,0,4" />
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <CheckBox x:Name="EdgeTop" Content="Top" IsChecked="True" Margin="0,0,14,0"
+        <TextBlock Text="Which edges" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+        <view:Choices Margin="0,0,0,12">
+            <CheckBox Style="{DynamicResource PictureCheck}" view:Pictogram.Solid="{DynamicResource PicEdgesTop}" view:Pictogram.Lines="{DynamicResource PicBlock}" x:Name="EdgeTop" Content="Top" IsChecked="True"
                       Checked="OnEdgesChanged" Unchecked="OnEdgesChanged" />
-            <CheckBox x:Name="EdgeBottom" Content="Bottom" IsChecked="True" Margin="0,0,14,0"
+            <CheckBox Style="{DynamicResource PictureCheck}" view:Pictogram.Solid="{DynamicResource PicEdgesBottom}" view:Pictogram.Lines="{DynamicResource PicBlock}" x:Name="EdgeBottom" Content="Bottom" IsChecked="True"
                       Checked="OnEdgesChanged" Unchecked="OnEdgesChanged" />
-            <CheckBox x:Name="EdgeSides" Content="Sides" IsChecked="True"
+            <CheckBox Style="{DynamicResource PictureCheck}" view:Pictogram.Solid="{DynamicResource PicEdgesSides}" view:Pictogram.Lines="{DynamicResource PicBlock}" x:Name="EdgeSides" Content="Sides" IsChecked="True"
                       Checked="OnEdgesChanged" Unchecked="OnEdgesChanged" />
-        </StackPanel>
+        </view:Choices>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <RadioButton x:Name="StyleRound" GroupName="RoundStyle" Content="Round" IsChecked="True"
-                         Margin="0,0,14,0" Checked="OnStyleChanged"
+        <view:Choices Margin="0,0,0,12">
+            <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicFillet}" view:Pictogram.Lines="{DynamicResource PicFillet}" x:Name="StyleRound" GroupName="RoundStyle" Content="Round" IsChecked="True" Checked="OnStyleChanged"
                          ToolTip="A smooth fillet." />
-            <RadioButton x:Name="StyleBevel" GroupName="RoundStyle" Content="Bevel" Checked="OnStyleChanged"
+            <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicBevel}" view:Pictogram.Lines="{DynamicResource PicBevel}" x:Name="StyleBevel" GroupName="RoundStyle" Content="Bevel" Checked="OnStyleChanged"
                          ToolTip="A single flat face, corner to corner - a chamfer." />
-        </StackPanel>
+        </view:Choices>
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Radius" Style="{DynamicResource FieldLabel}" Width="62" />
             <TextBox x:Name="RadiusBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnRadiusTyped" />
@@ -33,15 +32,15 @@
         </StackPanel>
 
         <Slider x:Name="RadiusSlider" Minimum="0" TickFrequency="0.5" IsSnapToTickEnabled="False"
-                ValueChanged="OnRadiusDragged" Margin="0,4,0,0" />
-        <TextBlock x:Name="MaximumText" Foreground="#FF9AA0A8" FontSize="11" HorizontalAlignment="Right" />
+                ValueChanged="OnRadiusDragged" Margin="0,0,0,8" />
+        <TextBlock Margin="0,0,0,12" x:Name="MaximumText" Foreground="#FF9AA0A8" FontSize="11" HorizontalAlignment="Right" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
             <Button x:Name="AcceptButton" Content="Round" Style="{DynamicResource PanelButton}" Click="OnAccept" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>
 
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="3"
+        <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
                 Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
             <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
         </Border>

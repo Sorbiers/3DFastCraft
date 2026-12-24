@@ -318,7 +318,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         VoronoiCommand = Track(AsyncRelayCommand.Simple(VoronoiSelection, () => Scene.Selection.Count > 0));
         BeginEmbossCommand = Track(RelayCommand.Simple(BeginEmboss, () => Scene.Selection.Count == 1));
         BeginMasonryCommand = Track(RelayCommand.Simple(BeginMasonry, () => Scene.Selection.Count == 1));
-        TakeEveryWallCommand = RelayCommand.Simple(TakeEveryWall, () => CanTakeEveryWall);
         BeginTextureCommand = Track(RelayCommand.Simple(BeginTexture, () => Scene.Selection.Count == 1));
         BeginLayCommand = Track(RelayCommand.Simple(BeginLay, () => Scene.Selection.Count == 1));
         BestFaceCommand = Track(AsyncRelayCommand.Simple(BestFaceDown, () => Scene.Selection.Count == 1));
@@ -477,8 +476,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public System.Windows.Input.ICommand BeginEmbossCommand { get; }
     public System.Windows.Input.ICommand BeginMasonryCommand { get; }
 
-    /// <summary>Texture or cladding round every wall at once - see <see cref="TakeEveryWall"/>.</summary>
-    public System.Windows.Input.ICommand TakeEveryWallCommand { get; }
     public System.Windows.Input.ICommand BeginTextureCommand { get; }
     public System.Windows.Input.ICommand BeginLayCommand { get; }
     public System.Windows.Input.ICommand BestFaceCommand { get; }
@@ -3185,6 +3182,52 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public bool CanTakeEveryWall =>
         isEmbossMode && embossProjection == TextProjection.Walls && Run() is { Closed: false } run && EveryWall(run) is not null;
 
+    /// <summary>
+    /// Whether there is a choice between the walls picked and all of them. Still there once all are
+    /// taken, as the way back: the button this was went away when pressed, and left only Ctrl+clicks.
+    /// </summary>
+    public bool CanChooseWalls =>
+        CanTakeEveryWall || (isEmbossMode && embossProjection == TextProjection.Walls && Run() is { Closed: true });
+
+    /// <summary>The whole way round, or - set to false - back to the walls that were picked.</summary>
+    public bool EmbossAllWalls
+    {
+        get => isEmbossMode && embossProjection == TextProjection.Walls && Run() is { Closed: true };
+        set
+        {
+            if (value == EmbossAllWalls) return;
+            if (value) TakeEveryWall();
+            else BackToPickedWalls();
+        }
+    }
+
+    public bool EmbossPickedWalls
+    {
+        get => !EmbossAllWalls;
+        set => EmbossAllWalls = !value;
+    }
+
+    /// <summary>The walls in hand before all of them were taken.</summary>
+    private WallRun? pickedWalls;
+
+    private void BackToPickedWalls()
+    {
+        if (Run() is not { } run || embossMesh is not { } world || embossFace is not { } face) return;
+
+        // Those of another part, or none when all were taken one by one: then the wall clicked first.
+        var back = pickedWalls is { } before && ReferenceEquals(before.Loop, run.Loop) ? before : null;
+        if (back is null)
+        {
+            int wall = run.Loop.WallNear(new Vector2(embossPick.X, embossPick.Y), Vector2.Normalize(new Vector2(face.Normal.X, face.Normal.Y)), out _);
+            back = wall < 0 ? null : WallRun.Of(run.Loop, world, wall, out _);
+        }
+        if (back is null) return;
+
+        embossRun = back;
+        RefreshLettering();
+        Status = WallsStatus();
+    }
+
     private (WallRun For, WallRun? All)? everyWall;
 
     /// <summary>
@@ -3211,6 +3254,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (!CanTakeEveryWall || Run() is not { } run || EveryWall(run) is not { } all) return;
 
+        pickedWalls = run;
         embossRun = all;
         RefreshLettering();
         Status = WallsStatus();
@@ -4953,6 +4997,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(EmbossSummary));
         Raise(nameof(EmbossExtent));
         Raise(nameof(CanTakeEveryWall));
+        Raise(nameof(CanChooseWalls));
+        Raise(nameof(EmbossAllWalls));
+        Raise(nameof(EmbossPickedWalls));
 
         if (!isEmbossMode) return;
 
@@ -7384,6 +7431,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         else if (IsSketchMode) IsSketchMode = false;
         else if (IsExtrudeMode) IsExtrudeMode = false;
         else if (IsConnectMode) IsConnectMode = false;
+        else if (IsProfileMode) EndProfile();
         else if (IsSplitMode) IsSplitMode = false;
         else if (IsMeasureMode) { IsMeasureMode = false; said = "Stopped measuring"; }
         else if (IsEngraveMode) IsEngraveMode = false;
@@ -12025,6 +12073,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         damaged = null;
         Raise(nameof(HasDamagedObjects));
 
+        if (IsProfileMode && Scene.Selection.Count == 0) TakeAllForProfile();
         var selection = Scene.Selection;
         Selected = selection.Count == 1 ? selection[0] : null;
 

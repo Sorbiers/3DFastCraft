@@ -53,39 +53,6 @@ public static class CustomTab
         return entries;
     }
 
-    /// <summary>
-    /// The entries of a ribbon button's own menu - More tools - each as a button of its own, so it
-    /// can go on the Custom tab as any other does. Named for the menu: "More tools/Fuse".
-    ///
-    /// A menu entry cannot stand on a tab itself, so a button is made to its likeness: the same
-    /// label, icon, tooltip, and the same bindings for its command, which resolve against the
-    /// window's view model wherever the copy is put.
-    /// </summary>
-    public static IEnumerable<Entry> InMenus(IEnumerable<Entry> buttons)
-    {
-        foreach (var owner in buttons.Where(b => b.Button.ContextMenu is not null && b.Label == "More tools").ToList())
-        {
-            foreach (var item in owner.Button.ContextMenu!.Items.OfType<MenuItem>())
-            {
-                if (item.Header is not string label) continue;
-
-                var button = new Button { Style = owner.Button.Style, Content = label, ToolTip = item.ToolTip, MinWidth = 70 };
-                if (item.Icon is System.Windows.Shapes.Path { Data: { } icon }) button.Tag = icon;
-                foreach (var (from, to) in new[] { (MenuItem.CommandProperty, ButtonBase.CommandProperty), (MenuItem.CommandParameterProperty, ButtonBase.CommandParameterProperty) })
-                {
-                    if (BindingOperations.GetBindingBase(item, from) is { } binding) BindingOperations.SetBinding(button, to, binding);
-                    else if (item.ReadLocalValue(from) is var local && local != DependencyProperty.UnsetValue) button.SetValue(to, local);
-                }
-
-                // Not for the copies, which show wherever they were asked for: it says which mode the entry is in.
-                if (BindingOperations.GetBindingBase(item, UIElement.VisibilityProperty) is { } shown)
-                    BindingOperations.SetBinding(button, UIElement.VisibilityProperty, shown);
-
-                yield return new Entry($"{owner.Label}/{label}", owner.Label, label, button);
-            }
-        }
-    }
-
     /// <summary>A Library part as a button: it opens the part's panel, as choosing it in the Library does.</summary>
     public static ButtonBase ForPart(FastCraft3D.Generators.Generator part, System.Windows.Input.ICommand open, System.Windows.Media.Geometry icon)
     {
