@@ -9026,8 +9026,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         distributeGap = chosen;
         distributeBestFace = panel.BestFace;
-        distributeDrop = panel.Drop;
-        var covers = Arrange(chosen, panel.BestFace, panel.Drop);
+        distributeDrop = panel.Drops;
+        var covers = Arrange(chosen, panel.BestFace, panel.Drops);
 
         if (TransformCommand.CreateIfChanged("Distribute", selection, before) is { } command)
             Undo.Execute(command);
@@ -11827,26 +11827,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
 
         foreach (var (_, path, objects) in files)
-            WriteExport(path, objects, options);
+            WriteExport(path, objects, options, ExportComposer.OntoPlate(objects, PlateWidth, PlateDepth));
 
         Status = $"Exported {files.Count} plates, {Path.GetFileName(files[0].Path)} to {Path.GetFileName(files[^1].Path)}";
     }
 
     /// <summary>One file in the chosen format; for STL, the mesh written, so it can be judged.</summary>
-    private static Mesh? WriteExport(string path, IReadOnlyList<SceneObject> objects, ExportOptions options)
+    private static Mesh? WriteExport(string path, IReadOnlyList<SceneObject> objects, ExportOptions options, Vector3 by = default)
     {
         switch (options.Format)
         {
             case ExportFormat.ThreeMf:
-                ThreeMf.Write(path, ExportComposer.ComposeForObj(objects, options.DropToPlate));
+                ThreeMf.Write(path, ExportComposer.ComposeForObj(objects, options.DropToPlate, by));
                 return null;
 
             case ExportFormat.Obj:
-                ObjWriter.Write(path, ExportComposer.ComposeForObj(objects, options.DropToPlate));
+                ObjWriter.Write(path, ExportComposer.ComposeForObj(objects, options.DropToPlate, by));
                 return null;
 
             default:
-                var merged = ExportComposer.MergeForStl(objects, options.DropToPlate);
+                var merged = ExportComposer.MergeForStl(objects, options.DropToPlate, by);
                 StlWriter.Write(path, merged, binary: options.Format == ExportFormat.BinaryStl);
                 return merged;
         }

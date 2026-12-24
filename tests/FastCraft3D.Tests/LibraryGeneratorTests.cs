@@ -926,12 +926,12 @@ public class LibraryGeneratorTests
     {
         var loose = Printer.Default with { XyClearance = 0.35f };
         var knob = new Knob();
-        foreach (var preset in knob.Presets) Assert.Equal(0.35f, ((Knob.Settings)knob.Settings(preset, loose)).Fit);
-        Assert.All(knob.Presets, p => Assert.Equal(p.Settings, knob.Settings(p, Printer.Default)));
+        foreach (var preset in knob.Presets) Assert.Equal(0.35f, ((Knob.Settings)knob.SettingsOf(preset, loose)).Fit);
+        Assert.All(knob.Presets, p => Assert.Equal(p.Settings, knob.SettingsOf(p, Printer.Default)));
 
         // One that does say, and the sizes, stand as they were shipped.
         var said = new Preset("Tight", knob.Default with { Diameter = 40, Fit = 0.1f });
-        Assert.Equal(said.Settings, knob.Settings(said, loose));
+        Assert.Equal(said.Settings, knob.SettingsOf(said, loose));
     }
 
     /// <summary>The hinge and the bearing are printed inside themselves, and started with a lid's clearance under a hint asking for more.</summary>

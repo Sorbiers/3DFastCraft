@@ -114,6 +114,7 @@ public static class ToolSearch
         ["More tools/Make printable"] = ("ai model, scan, figure, ready to print, flat base, prepare", null),
         ["More tools/Fuse"] = ("merge failed, join torn, one solid, voxel, stubborn", null),
         ["More tools/Mold"] = ("mould, silicone, casting, cast, pour", null),
+        ["More tools/Split to fit"] = ("too big to print, too large for the plate, cut into pieces, several plates, big model, slice up", null),
         ["More tools/Kit sprue"] = ("model kit, frame, runner, snap off", null),
         ["More tools/Corner tabs"] = ("warping, corners lift, brim, mouse ears, adhesion, stick to the bed", null),
 

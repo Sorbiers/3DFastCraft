@@ -45,6 +45,19 @@ public static class ExportComposer
     }
 
     /// <summary>
+    /// How far one plate's parts have to be moved to lie in the middle of the plate: not at all while they are
+    /// on it, so what was put somewhere on purpose stays there. Plates after the first stand beside it on the
+    /// screen, and a file of the third had its parts half a metre off the printer.
+    /// </summary>
+    public static Vector3 OntoPlate(IReadOnlyList<SceneObject> objects, float width, float depth)
+    {
+        var bounds = objects.Select(o => o.WorldBounds).Aggregate(Bounds.Empty, (a, b) => a.Union(b));
+        if (bounds.IsEmpty || bounds.Min.X >= -width / 2 - 0.05f && bounds.Max.X <= width / 2 + 0.05f && bounds.Min.Y >= -depth / 2 - 0.05f && bounds.Max.Y <= depth / 2 + 0.05f)
+            return Vector3.Zero;
+        return new Vector3(-bounds.Center.X, -bounds.Center.Y, 0);
+    }
+
+    /// <summary>
     /// STL has no concept of separate objects, so everything is baked to world space and
     /// concatenated into one triangle soup.
     ///
@@ -53,18 +66,19 @@ public static class ExportComposer
     /// would become interior walls shared by four triangles, which reads as non-manifold and
     /// is not what either solid meant. Slicers expect overlapping shells and union them.
     /// </summary>
-    public static Mesh MergeForStl(IEnumerable<SceneObject> objects, bool dropToPlate = false)
+    public static Mesh MergeForStl(IEnumerable<SceneObject> objects, bool dropToPlate = false, Vector3 by = default)
     {
         var meshes = objects.Select(o => o.ToWorldMesh()).ToList();
         var merged = Mesh.Combine(meshes);
+        if (by != default) merged = MeshTransform.Transformed(merged, Matrix4x4.CreateTranslation(by));
         return dropToPlate ? MeshTransform.AlignedToPlate(merged) : merged;
     }
 
     /// <summary>OBJ keeps objects named and separate, so no merging happens.</summary>
-    public static List<ObjObject> ComposeForObj(IEnumerable<SceneObject> objects, bool dropToPlate = false)
+    public static List<ObjObject> ComposeForObj(IEnumerable<SceneObject> objects, bool dropToPlate = false, Vector3 by = default)
     {
         var parts = objects
-            .Select(o => (o.Name, Mesh: o.ToWorldMesh(), o.Colour, o.Filament))
+            .Select(o => (o.Name, Mesh: by == default ? o.ToWorldMesh() : MeshTransform.Transformed(o.ToWorldMesh(), Matrix4x4.CreateTranslation(by)), o.Colour, o.Filament))
             .ToList();
 
         if (dropToPlate)

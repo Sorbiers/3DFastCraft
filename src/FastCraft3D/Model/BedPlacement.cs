@@ -145,13 +145,15 @@ public static class BedPlacement
             chosen = rows;
         }
 
+        // Never null here: the first width tried is taken, as no penalty is as bad as none tried.
+        var laid = chosen!;
         var covers = new Vector2(
-            chosen!.Max(r => RowWidth(r, sizes, gap)),
-            chosen.Sum(r => RowDepth(r, sizes)) + gap * (chosen.Count - 1));
+            laid.Max(r => RowWidth(r, sizes, gap)),
+            laid.Sum(r => RowDepth(r, sizes)) + gap * (laid.Count - 1));
 
         // From the back edge of the arrangement towards the front, which is towards minus Y.
         float back = covers.Y / 2f;
-        foreach (var row in chosen)
+        foreach (var row in laid)
         {
             float depth = RowDepth(row, sizes);
             float x = -RowWidth(row, sizes, gap) / 2f;

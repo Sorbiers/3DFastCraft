@@ -112,6 +112,7 @@ internal sealed class WebSession
         ["hull"] = m => m.HullCommand,
         ["mould"] = m => m.MouldCommand,
         ["voronoi"] = m => m.VoronoiCommand,
+        ["splitfit"] = m => m.SplitToFitCommand,
         ["sprue"] = m => m.KitSprueCommand,
         ["cornertabs"] = m => m.CornerTabsCommand,
         ["fitcheck"] = m => m.FitCheckCommand,

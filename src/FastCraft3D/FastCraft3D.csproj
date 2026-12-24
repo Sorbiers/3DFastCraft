@@ -38,7 +38,6 @@
     <!-- The mcp switches: a model works in the app over standard input and output, or over HTTP for
          clients that only take an address. What the package builds on comes with ASP.NET already. -->
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
-    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>

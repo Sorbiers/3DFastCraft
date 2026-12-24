@@ -128,8 +128,8 @@ To be decided:
 
 Nice to have:
 
-- [ ] **Split to fit the printer**: a part too big for the plate cut into pieces that fit, joined by pins
-      or pegs, each piece on a plate of its own. Several plates shown side by side would be a step of
+- [x] **Split to fit the printer**: a part too big for the plate cut into pieces that fit, joined by pins,
+      each piece on a plate of its own. Several plates shown side by side would be a step of
       its own: there is one plate in the view now, and a part's plate is only a number
 - [ ] **Print check: thin walls**, and places that start in mid-air
 - [ ] **Sketch on a face**, then add to the part or cut into it

@@ -549,7 +549,7 @@ public sealed class GeneratorView : UserControl
     private void FillPresets(string? mine)
     {
         presets = generator.Presets
-            .Select(p => (p.Name, (string?)null, (Func<object?>)(() => generator.Settings(p, printer))))
+            .Select(p => (p.Name, (string?)null, (Func<object?>)(() => generator.SettingsOf(p, printer))))
             .Concat((context.Memory?.PresetNames(generator.Id) ?? [])
                 .Select(n => ($"{n} (mine)", (string?)n, (Func<object?>)(() => context.Memory!.Preset(generator, n)))))
             .ToList();

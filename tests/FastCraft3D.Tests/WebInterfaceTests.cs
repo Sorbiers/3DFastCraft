@@ -560,7 +560,7 @@ public class WebInterfaceTests
 
         foreach (string tool in new[] { "simplify", "smooth", "hollow", "split", "extrude", "measure", "emboss", "texture", "cladding", "hole", "text",
             "keyhole", "round", "twist", "taper", "bend", "grow", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild",
-            "lay", "bestface", "alignface", "centreface", "distribute", "pivot", "sketch", "splitconnect", "studs", "surface" })
+            "lay", "bestface", "alignface", "centreface", "distribute", "pivot", "sketch", "splitconnect", "splitfit", "studs", "surface" })
         {
             bool two = tool is "cornertabs" or "sprue" or "distribute";
             await one.Ask(two ? "\"c\":\"run\",\"cmd\":\"selectall\"" : $"\"c\":\"pick\",\"id\":\"{cube}\"");

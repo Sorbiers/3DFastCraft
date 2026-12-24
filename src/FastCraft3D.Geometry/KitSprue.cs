@@ -291,13 +291,13 @@ public sealed class KitSprue
         if (sections.TryGetValue(gateHeight, out var known)) return known;
 
         var made = new List<(Vector2 A, Vector2 B)>[parts.Count];
+        Span<Vector3> v = stackalloc Vector3[3];
+        Span<Vector2> found = stackalloc Vector2[2];
         for (int i = 0; i < parts.Count; i++)
         {
             var mesh = parts[i];
             float z = bounds[i].Min.Z + gateHeight / 2;
             var cut = new List<(Vector2, Vector2)>();
-            Span<Vector3> v = stackalloc Vector3[3];
-            Span<Vector2> found = stackalloc Vector2[2];
 
             for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
             {

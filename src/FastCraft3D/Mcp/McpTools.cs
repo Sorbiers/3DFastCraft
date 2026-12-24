@@ -81,7 +81,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         - For anything the Library makes - boxes, gears, hinges, brackets, threads, signs, windows,
           roofs... - do not build it from cubes: library("box") to find the part, part_settings(id)
           to read what it takes, then make(id, {label: value, ...}, file) makes it, checks it and
-          saves it in one call. Choices are given by their names. Settings left out keep their values.
+          saves it in one call. Choices are given by their names. Settings left out are at their defaults.
         - When something is refused, the reason is in the result's notices or status. Do not repeat
           the same call; change what it says is wrong, or undo.
         - save_file writes STL, 3MF or OBJ.
@@ -97,7 +97,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart,
           printable (opens a panel: height, flat base, detail - for a model from import_model).
         Combine: boolean (Union or Intersect, two or more selected), subtract (opens a panel), split,
-          splitconnect, connect, fitcheck, fuse (opens a panel: one closed solid from what is inside the
+          splitconnect, splitfit (a part too big for the printer cut into pieces that fit, with pins, each on a plate),
+          connect, fitcheck, fuse (opens a panel: one closed solid from what is inside the
           selection, for parts that boolean refuses - holes, faces through each other; costs fine detail).
         Surface: emboss, texture, cladding, studs, keyhole, edithole (move, resize or remove a hole already there), surface.
         Align: settle (drop to plate), dropdown, lay (place on face), bestface, alignface,
@@ -113,7 +114,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         "insert", "custom", "text", "sketch", "hole", "library", "copy", "cut", "paste", "duplicate", "delete", "undo", "redo",
         "colour", "group", "ungroup", "selectall", "deselect", "invert", "plate", "filament", "simplify", "smooth", "round",
         "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "fuse", "printable", "mould", "voronoi",
-        "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "connect", "fitcheck",
+        "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "splitfit", "connect", "fitcheck",
         "emboss", "texture", "cladding", "studs", "keyhole", "edithole", "surface", "settle", "dropdown", "lay", "bestface",
         "alignface", "centreface", "fitbed", "distribute", "align", "mirror", "toaxes", "pivot", "pivotcentre", "measure",
         "hideselection", "showonly", "showall", "hideall", "lockselection", "unlockall", "lockall", "swaphidden", "swaplocked",

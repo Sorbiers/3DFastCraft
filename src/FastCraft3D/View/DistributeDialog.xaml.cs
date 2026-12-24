@@ -54,7 +54,7 @@ public partial class DistributeDialog : ToolPanel
     public bool BestFace => BestFaceBox.IsChecked == true;
 
     /// <summary>Whether each object is stood on the plate: always, with its best face down.</summary>
-    public bool Drop => BestFace || DropBox.IsChecked == true;
+    public bool Drops => BestFace || DropBox.IsChecked == true;
 
     private bool TryGap(out float gap) =>
         GapBox.TryRead(out gap)
@@ -83,7 +83,7 @@ public partial class DistributeDialog : ToolPanel
             return;
         }
 
-        var covers = arrange(gap, BestFace, Drop);
+        var covers = arrange(gap, BestFace, Drops);
         bool fits = covers.X <= bed.X + 0.01f && covers.Y <= bed.Y + 0.01f;
 
         SummaryText.Text = $"{count} objects covering {covers.X:0.#} × {covers.Y:0.#} mm"

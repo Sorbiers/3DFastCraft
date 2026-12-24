@@ -115,7 +115,7 @@ public sealed class PlanarSurface(FacePatch face) : IPlacementSurface
     /// <summary>Where the layout's origin sits in the face's own frame.</summary>
     public Vector2 Middle { get; } = (face.Min + face.Max) * 0.5f;
 
-    public Vector3 At(Vector2 uv, float height) => face.ToLocal(Middle + uv, height);
+    public Vector3 At(Vector2 uv, float height) => Face.ToLocal(Middle + uv, height);
 
     // A straight line in the layout is a straight line on the face, so nothing ever strays.
     public float Sag(Vector2 from, Vector2 to) => 0;

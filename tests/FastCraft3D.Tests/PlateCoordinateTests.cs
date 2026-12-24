@@ -142,8 +142,9 @@ public class PlateCoordinateTests
 
             model.BooleanCommand.Execute("Subtract");
 
-            // The boolean runs on a background thread; wait for it to land.
-            for (int i = 0; i < 200 && model.Scene.Objects.Count > 1; i++) Thread.Sleep(25);
+            // The boolean runs on a background thread; wait for it to land. Not for the count to fall: for a
+            // moment both parts are gone and the result is not there yet, and now and then that was seen.
+            for (int i = 0; i < 400 && model.IsBusy; i++) Thread.Sleep(25);
 
             var result = Assert.Single(model.Scene.Objects);
             PositionMatchesTheGeometry(result);

@@ -249,7 +249,7 @@ public abstract class Generator
     /// not speak of is this printer's, as it is with no preset chosen: taken as they were shipped, they
     /// put back the 0.2 of a printer that is not the one in the room.
     /// </summary>
-    public object Settings(Preset preset, Printer printer)
+    public object SettingsOf(Preset preset, Printer printer)
     {
         var follows = FromPrinter(preset);
         return Shape.From(Shape.Values(preset.Settings).Select((value, i) => follows[i] ? Parameters[i].DefaultFor(printer) : value).ToArray());

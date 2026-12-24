@@ -88,7 +88,7 @@ public sealed partial class MainViewModel
             StartWork($"Opening in {slicer.Name}");
             try
             {
-                var parts = ExportComposer.ComposeForObj(subjects);
+                var parts = ExportComposer.ComposeForObj(subjects, by: plate is null ? default : ExportComposer.OntoPlate(subjects, PlateWidth, PlateDepth));
                 var standing = subjects.Select(PrintPart.Of).ToList();
                 string whole = SuggestedName();
                 string folder = SlicerFolder;

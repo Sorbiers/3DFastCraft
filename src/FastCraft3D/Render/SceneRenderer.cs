@@ -606,11 +606,11 @@ public sealed class SceneRenderer : IDisposable
     /// is cut. The shapes come from the same code that builds the cutter, so this is not an
     /// impression of the result - it is the result, drawn flat.
     /// </summary>
-    private void ShowPreview(FacePatch face, GrooveSet? preview, Mesh? overlay)
+    private void ShowPreview(FacePatch? face, GrooveSet? preview, Mesh? overlay)
     {
         // Either a pattern to lay out, or a shape already built - lettering arrives as the
         // second, since its outlines are nothing like the rectangles a pattern is made of.
-        var pattern = overlay ?? (preview is null || preview.IsEmpty
+        var pattern = overlay ?? (face is null || preview is null || preview.IsEmpty
             ? new Mesh()
             : GrooveSolid.Surface(preview, face, 0.09f));
 

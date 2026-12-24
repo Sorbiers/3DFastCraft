@@ -130,16 +130,22 @@ public sealed class PrintCheck
             MathF.Max(-p.Bounds.Min.X, p.Bounds.Max.X) - printer.X / 2f, MathF.Max(-p.Bounds.Min.Y, p.Bounds.Max.Y) - printer.Y / 2f);
 
         var big = parts.Where(TooBig).ToList();
-        var off = parts.Except(big).Where(p => Past(p) > Slack).OrderByDescending(Past).ToList();
+        // Each plate is printed by itself and put in the middle as it is exported, so with several what
+        // matters is how much room each one's parts take together, and not where they stand on the screen.
+        var plates = parts.GroupBy(p => p.Object.Plate).OrderBy(g => g.Key).ToList();
+        var off = plates.Count > 1 ? [] : parts.Except(big).Where(p => Past(p) > Slack).OrderByDescending(Past).ToList();
+        var crowded = plates.Count == 1 ? [] : plates.Where(g => !g.Any(TooBig)
+            && g.Select(p => p.Bounds).Aggregate((a, b) => a.Union(b)).Size is var all && (all.X > printer.X + Slack || all.Y > printer.Y + Slack)).ToList();
         var high = parts.Except(big).Where(p => p.Bounds.Max.Z > printer.Z + Slack).OrderByDescending(p => p.Bounds.Max.Z).ToList();
 
         var said = new List<string>();
         if (big.Count > 0) said.Add($"{Names(big)} {(big.Count == 1 ? "is" : "are")} too big for the printable area, {area}.");
         if (off.Count > 0) said.Add($"{Names(off)} {(off.Count == 1 ? "runs" : "run")} {(off.Count == 1 ? "" : "up to ")}{length(Past(off[0]))} off the edge.");
+        if (crowded.Count > 0) said.Add($"What is on plate {string.Join(", ", crowded.Select(g => g.Key))} takes more room than {area}.");
         if (high.Count > 0) said.Add($"{Names(high)} {(high.Count == 1 ? "ends" : "end")} {length(high[0].Bounds.Max.Z)} up, and the printer reaches {length(printer.Z)}.");
         return said.Count == 0
-            ? new(PrintConcern.Fits, PrintState.Good, $"Inside the printable area, {area}.", [])
-            : new(PrintConcern.Fits, PrintState.Bad, string.Join(" ", said), Objects(big.Concat(off).Union(high)));
+            ? new(PrintConcern.Fits, PrintState.Good, plates.Count > 1 ? $"Each of the {plates.Count} plates fits the printable area, {area}." : $"Inside the printable area, {area}.", [])
+            : new(PrintConcern.Fits, PrintState.Bad, string.Join(" ", said), Objects(big.Concat(off).Concat(crowded.SelectMany(g => g)).Union(high)));
     }
 
     private static PrintAnswer Overhang(IReadOnlyList<PrintPart> parts, List<Lazy<Mesh>> worlds, float angle, float bridge, Func<float, string> length, CancellationToken token)

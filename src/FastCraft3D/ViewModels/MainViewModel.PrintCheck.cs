@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Windows.Input;
+using FastCraft3D.Geometry;
 using FastCraft3D.Model;
 using FastCraft3D.Model.Commands;
 
@@ -137,6 +138,10 @@ public sealed partial class MainViewModel
             PrintConcern.Closed => ("Closed", "Repair", "Mend these parts", (Action)(() => RepairThese(answer.Parts))),
             PrintConcern.OnPlate => ("On the plate", found.Lifts.Count > 0 ? "Drop to plate" : "",
                 "Stand them on the plate. Parts that touch, or are an assembly, move together.", () => SetOnPlate(found.Lifts)),
+            // One part that is too big, and not only in the wrong place, can be cut to fit.
+            PrintConcern.Fits when answer.State == PrintState.Bad && IsAdvancedMode && answer.Parts is [var whole] && whole.WorldBounds.Size is var size
+                && SplitToFit.Many(size, new Vector3(plateWidth, plateDepth, plateHeight)) =>
+                ("Fits the printer", "Split to fit", "Cut it into pieces that fit, with pins to line them up", () => { if (SelectThese(answer.Parts)) SplitToFitCommand.Execute(null); }),
             PrintConcern.Fits => ("Fits the printer", "Printable area", "Look at the size of the printable area, and set it to your printer's", () => IsGridPanelOpen = true),
             _ => ("Overhangs", showOverhangs ? "" : "Mark them", "Color the faces that lean out too far, and set the angle", () => ShowOverhangs = true),
         };
