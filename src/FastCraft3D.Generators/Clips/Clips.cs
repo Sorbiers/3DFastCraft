@@ -46,6 +46,9 @@ public sealed class SnapFit : Generator<SnapFit.Settings>
         [Length("Hook length", 1, 10, Hint = "Along the beam: the ramp's run")] float HookLength = 3f,
         [Clearance("Fit", 0.05, 1)] float Fit = 0.2f);
 
+    /// <summary>The least of a hook that has to be behind its catch for it to hold.</summary>
+    private const float Holds = 0.3f;
+
     /// <summary>The most the beam's end can be bent without going past the material's strain.</summary>
     public static float Allowed(Settings s) => 0.67f * Strain(s.Material) * s.Length * s.Length / s.Thickness;
 
@@ -57,6 +60,10 @@ public sealed class SnapFit : Generator<SnapFit.Settings>
                          + "A longer or thinner beam, or a shallower hook.";
 
         if (s.HookLength > s.Length / 2f) yield return "The hook is longer than half the beam.";
+
+        // The catch stands off by the fit, so that much of the hook holds nothing.
+        if (s.Hook < s.Fit + Holds - 1e-3f)
+            yield return $"The hook would not reach its catch. With a fit of {s.Fit:0.##} mm it wants a depth of {s.Fit + Holds:0.##} mm or more.";
     }
 
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
@@ -110,12 +117,27 @@ public sealed class CableClip : Generator<CableClip.Settings>
         [Length("Width", 4, 30, Hint = "Along the cable")] float Width = 8f,
         [Choice("Screw")] ScrewHole Screw = ScrewHole.M3);
 
+    private static float HoleOf(ScrewHole screw) => screw switch { ScrewHole.M3 => 3.4f, ScrewHole.M4 => 4.5f, _ => 0f };
+
+    /// <summary>The least width with a screw: 1.2 mm of the strip on either side of its hole.</summary>
+    private static float WidthFor(ScrewHole screw) => screw == ScrewHole.None ? 0f : HoleOf(screw) + 2.4f;
+
+    /// <summary>A hole wider than the strip cut its ends off, and the clip came out in three pieces.</summary>
+    protected override IEnumerable<string> Check(Settings s, Printer printer)
+    {
+        if (s.Width < WidthFor(s.Screw) - 1e-3f)
+            yield return $"The strip is too narrow for {s.Screw} screws: it wants a width of {WidthFor(s.Screw):0.#} mm or more, or no screw holes.";
+    }
+
+    protected override Settings Adjust(Settings before, Settings after, string changed) =>
+        changed == nameof(Settings.Screw) && after.Width < WidthFor(after.Screw) ? after with { Width = WidthFor(after.Screw) } : after;
+
     protected override Generated Build(Settings s, Printer printer, CancellationToken token)
     {
         float r = s.Cable / 2f + 0.15f;
         float outer = r + s.Wall;
         float pitch = 2 * outer + 1f;
-        float hole = s.Screw switch { ScrewHole.M3 => 3.4f, ScrewHole.M4 => 4.5f, _ => 0f };
+        float hole = HoleOf(s.Screw);
         float tab = hole > 0 ? hole + 6f : 0f;
 
         float left = -outer - tab, right = (s.Count - 1) * pitch + outer + tab;
