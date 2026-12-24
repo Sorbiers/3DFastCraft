@@ -28,6 +28,9 @@ public static class MeshThumbnail
     /// <summary>Where the light comes from - a little above the camera, so the top faces are brightest.</summary>
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.40f, -0.55f, 0.73f));
 
+    /// <summary>What lines are drawn in.</summary>
+    private static readonly Vector3 Ink = new(0.12f, 0.13f, 0.15f);
+
     /// <summary>How much of the picture the model fills, leaving a margin so nothing touches the edge.</summary>
     private const float Fills = 0.86f;
 
@@ -53,6 +56,97 @@ public static class MeshThumbnail
         var above = Vector3.Normalize(Vector3.Cross(side, from));
         var light = Vector3.Normalize(from + 0.6f * above + 0.35f * side);
         return Png(parts, size, from, light, background);
+    }
+
+    /// <summary>
+    /// The parts seen square on from <paramref name="from"/>, with no perspective, on a sheet cut to
+    /// fit them: a drawing of a section rather than an icon. Those that are not <c>Lit</c> are in
+    /// their own colour whichever way they face, so a cut face is one flat colour all over.
+    /// Null when nothing of them is to be seen from there.
+    /// </summary>
+    /// <param name="longest">Pixels along the longer side.</param>
+    /// <param name="lines">Drawn over all of it, dark, a hair thick.</param>
+    public static byte[]? Flat(IReadOnlyList<(Mesh Mesh, Vector3 Colour, bool Lit)> parts, int longest, Vector3 from, Vector3 background,
+                               IReadOnlyList<(Vector3 From, Vector3 To)>? lines = null)
+    {
+        from = Vector3.Normalize(from);
+        var right = Vector3.Cross(-from, Vector3.UnitZ);
+        right = right.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(right);
+        var up = Vector3.Normalize(Vector3.Cross(right, -from));
+        var light = Vector3.Normalize(from + 0.6f * up - 0.35f * right);
+
+        var facing = new List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Colour)>();
+        var low = new Vector2(float.MaxValue);
+        var high = new Vector2(float.MinValue);
+        foreach (var (mesh, colour, lit) in parts)
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                var a = mesh.Positions[mesh.Indices[i]];
+                var b = mesh.Positions[mesh.Indices[i + 1]];
+                var c = mesh.Positions[mesh.Indices[i + 2]];
+                var normal = Vector3.Cross(b - a, c - a);
+                if (normal.LengthSquared() < 1e-12f) continue;
+                normal = Vector3.Normalize(normal);
+                if (lit && Vector3.Dot(normal, from) <= 0f) continue;
+
+                float bright = lit ? 0.32f + 0.68f * MathF.Max(0f, Vector3.Dot(normal, light)) : 1f;
+                facing.Add((Eye(a), Eye(b), Eye(c), colour * bright));
+            }
+        if (facing.Count == 0) return null;
+
+        foreach (var (a, b, c, _) in facing)
+            foreach (var p in new[] { a, b, c })
+            {
+                low = Vector2.Min(low, new Vector2(p.X, p.Y));
+                high = Vector2.Max(high, new Vector2(p.X, p.Y));
+            }
+
+        // Drawn at twice the size and averaged down, or every slope is a staircase.
+        const int fine = 2;
+        var reach = high - low;
+        float scale = longest * fine * Fills / MathF.Max(MathF.Max(reach.X, reach.Y), 1e-3f);
+        int margin = (int)(longest * (1f - Fills) / 2f);
+        int width = Math.Max(1, (int)MathF.Ceiling(reach.X * scale / fine)) + 2 * margin;
+        int height = Math.Max(1, (int)MathF.Ceiling(reach.Y * scale / fine)) + 2 * margin;
+
+        int across = width * fine, down = height * fine;
+        var large = new byte[across * down * 4];
+        var paper = new[] { Tone(background.Z), Tone(background.Y), Tone(background.X), (byte)255 };
+        for (int at = 0; at < large.Length; at++) large[at] = paper[at & 3];
+        var depth = new float[across * down];
+        Array.Fill(depth, float.MaxValue);
+
+        foreach (var (a, b, c, colour) in facing) Fill(large, depth, across, down, Sheet(a), Sheet(b), Sheet(c), colour);
+
+        float half = MathF.Max(longest / 800f, 1f) * fine / 2f;
+        foreach (var (start, end) in lines ?? [])
+        {
+            Vector3 a = Sheet(Eye(start)) with { Z = float.MinValue }, b = Sheet(Eye(end)) with { Z = float.MinValue };
+            var along = new Vector3(b.X - a.X, b.Y - a.Y, 0);
+            if (along.LengthSquared() < 1e-6f) continue;
+
+            // Longer by half its thickness at both ends, or there is a notch at every corner.
+            along = Vector3.Normalize(along) * half;
+            var aside = new Vector3(-along.Y, along.X, 0);
+            (a, b) = (a - along, b + along);
+            Fill(large, depth, across, down, a - aside, b - aside, b + aside, Ink);
+            Fill(large, depth, across, down, a - aside, b + aside, a + aside, Ink);
+        }
+
+        var pixels = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                for (int k = 0; k < 4; k++)
+                {
+                    int first = (y * fine * across + x * fine) * 4 + k, second = first + across * 4;
+                    pixels[(y * width + x) * 4 + k] = (byte)((large[first] + large[first + 4] + large[second] + large[second + 4] + 2) / 4);
+                }
+
+        return Encode(pixels, width, height);
+
+        Vector3 Eye(Vector3 p) => new(Vector3.Dot(p, right), Vector3.Dot(p, up), -Vector3.Dot(p, from));
+        Vector3 Sheet(Vector3 eye) => new(margin * fine + (eye.X - low.X) * scale, margin * fine + (high.Y - eye.Y) * scale, eye.Z);
+        static byte Tone(float value) => (byte)Math.Clamp((int)(value * 255f + 0.5f), 0, 255);
     }
 
     private static byte[]? Png(IReadOnlyList<(Mesh Mesh, Vector3 Colour)> parts, int size, Vector3 From, Vector3 Light, Vector3? background)
@@ -117,9 +211,9 @@ public static class MeshThumbnail
             Array.Fill(depth, float.MaxValue);
 
             foreach (var (a, b, c, colour) in facing)
-                Fill(pixels, depth, size, Screen(a), Screen(b), Screen(c), colour);
+                Fill(pixels, depth, size, size, Screen(a), Screen(b), Screen(c), colour);
 
-            return Encode(pixels, size);
+            return Encode(pixels, size, size);
 
             Vector3 Eye(Vector3 point)
             {
@@ -137,13 +231,13 @@ public static class MeshThumbnail
     }
 
     /// <summary>One triangle into the buffer, nearest to the camera wins.</summary>
-    private static void Fill(byte[] pixels, float[] depth, int size,
+    private static void Fill(byte[] pixels, float[] depth, int width, int height,
                              Vector3 a, Vector3 b, Vector3 c, Vector3 colour)
     {
         int left = Math.Max(0, (int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))));
-        int right = Math.Min(size - 1, (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X))));
+        int right = Math.Min(width - 1, (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X))));
         int top = Math.Max(0, (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))));
-        int bottom = Math.Min(size - 1, (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y))));
+        int bottom = Math.Min(height - 1, (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y))));
 
         float area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
         if (MathF.Abs(area) < 1e-6f) return;
@@ -160,7 +254,7 @@ public static class MeshThumbnail
                 if (wa < 0 || wb < 0 || wc < 0) continue;
 
                 float z = wa * a.Z + wb * b.Z + wc * c.Z;
-                int at = y * size + x;
+                int at = y * width + x;
                 if (z >= depth[at]) continue;
 
                 depth[at] = z;
@@ -173,9 +267,9 @@ public static class MeshThumbnail
         static byte Byte(float value) => (byte)Math.Clamp((int)(value * 255f + 0.5f), 0, 255);
     }
 
-    private static byte[] Encode(byte[] pixels, int size)
+    private static byte[] Encode(byte[] pixels, int width, int height)
     {
-        var picture = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, pixels, size * 4);
+        var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(picture));
 

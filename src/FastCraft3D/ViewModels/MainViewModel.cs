@@ -297,14 +297,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         ApplySubtractCommand = new AsyncRelayCommand(_ => ApplySubtract(), _ => Scene.Selection.Count >= 2);
         CancelSubtractCommand = RelayCommand.Simple(() => IsSubtractMode = false);
         BeginSplitCommand = Track(RelayCommand.Simple(
-            () => { SplitWithConnectors = false; BeginSplit(); }, () => Scene.Selection.Count > 0));
+            () => { SplitWithConnectors = false; SetProfile(false); BeginSplit(); }, () => Scene.Selection.Count > 0));
         BeginConnectCommand = Track(RelayCommand.Simple(BeginConnect, () => Scene.Selection.Count == 2));
         ApplyConnectCommand = AsyncRelayCommand.Simple(ApplyConnect, () => IsConnectMode);
         CancelConnectCommand = RelayCommand.Simple(() => IsConnectMode = false);
         BeginSplitWithConnectorsCommand = Track(RelayCommand.Simple(
-            () => { SplitWithConnectors = true; BeginSplit(); }, () => Scene.Selection.Count > 0));
+            () => { SplitWithConnectors = true; SetProfile(false); BeginSplit(); }, () => Scene.Selection.Count > 0));
         AlignToAxesCommand = RelayCommand.Simple(AlignToAxes, AnythingTurned);
-        ApplySplitCommand = AsyncRelayCommand.Simple(ApplySplit, () => IsSplitMode);
+        ApplySplitCommand = AsyncRelayCommand.Simple(ApplySplit, () => IsSplitPanelOpen);
         CancelSplitCommand = RelayCommand.Simple(() => IsSplitMode = false);
 
         RepairCommand = Track(AsyncRelayCommand.Simple(RepairObjects, () => Scene.Objects.Count > 0));
@@ -2149,6 +2149,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set
         {
             Set(ref isSplitMode, value);
+            if (!value) isProfile = false;
+            RaiseProfile();
             Raise(nameof(SplitPlaneVisible));
             Raise(nameof(IsToolRunning));
             RaiseToolInHand();
@@ -2156,7 +2158,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool SplitPlaneVisible => isSplitMode;
+    public bool SplitPlaneVisible => isSplitMode && !(isProfile && hideProfilePlane);
 
     /// <summary>
     /// Whether a tool has taken the object over.
@@ -6798,6 +6800,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set
         {
             Set(ref splitAxis, value);
+            Raise(nameof(SplitAcrossX));
+            Raise(nameof(SplitAcrossY));
+            Raise(nameof(SplitAcrossZ));
 
             // Straight onto the new axis, with the turn it had let go of: the angles are
             // measured from whichever axis was chosen, so keeping them would mean the plane
@@ -6880,7 +6885,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         SplitOffset = Vector3.Dot(face.Normal, face.Origin);
 
         var (front, back) = DominantAxisLabels();
-        Status = $"Cutting on the face you picked - keeps {front} or {back}";
+        Status = isProfile ? "The plane is on the face you picked - slide it in from there"
+            : $"Cutting on the face you picked - keeps {front} or {back}";
 
         Raise(nameof(KeepFrontLabel));
         Raise(nameof(KeepBackLabel));
@@ -6916,7 +6922,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         // Both, whatever was last chosen, while connectors are on: a connector joins two halves,
         // and throwing one away would leave pins with nothing to go into.
-        get => splitWithConnectors ? SplitKeep.Both : splitKeep;
+        get => IsProfileMode ? profileKeep : splitWithConnectors ? SplitKeep.Both : splitKeep;
         set
         {
             Set(ref splitKeep, value);
@@ -6933,7 +6939,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public Render.SplitOffcut SplitOffcut
     {
-        get => splitOffcut;
+        get => IsProfileMode ? Render.SplitOffcut.Hidden : splitOffcut;
         set
         {
             Set(ref splitOffcut, value);
@@ -7276,13 +7282,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// Whether the face the cut exposes is closed over.
     ///
     /// On by default: an open cut shows the inside of the shell, which reads as a hollow model
-    /// rather than as a solid one that has been cut. Off is worth having anyway - looking into
-    /// the piece is the quickest way to see how thick a wall is, or whether there is anything
-    /// in there at all - and it costs a couple of milliseconds on a scan either way.
+    /// rather than as a solid one that has been cut. It was called "Close the cut face over", and a
+    /// house that was one solid block was taken for a room with it off and a mistake with it on.
+    /// Off is worth having anyway, to see what other parts are inside, and it costs a couple of
+    /// milliseconds on a scan either way.
     /// </summary>
     public bool SplitFillsCut
     {
-        get => splitFillsCut;
+        get => IsProfileMode || splitFillsCut;
         set => Set(ref splitFillsCut, value);
     }
 
@@ -10613,6 +10620,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private async Task ApplySplit()
     {
+        if (isProfile) return; // which only looks
+
         await NotifyApplyingAsync();
 
         var selection = Scene.Selection.ToList();

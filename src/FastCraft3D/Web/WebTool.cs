@@ -46,6 +46,8 @@ internal static class WebTools
                 Length("tolerance", "Clearance", model.SubtractTolerance, v => model.SubtractTolerance = v),
                 Check("keep", "Keep the cutter", model.SubtractKeepsCutter, v => model.SubtractKeepsCutter = v)
             ]);
+        // Only the app's own window has Profile; what may not happen is Split's button turning up for it.
+        if (model.IsProfileMode) return new("profile", "Profile", "", "Looking inside with a plane. Nothing is cut.", null, false, false, []);
         if (model.IsSplitMode) return Split(model);
         if (model.IsExtrudeMode)
             return new("extrude", "Extrude down", "Extrude", "Everything below the plane goes straight down to the plate.", null, true, false,
@@ -100,8 +102,8 @@ internal static class WebTools
                     o => o switch { SplitOffcut.Shown => "Show", SplitOffcut.Faded => "Fade", _ => "Hide" }, v => model.SplitOffcut = v)]
                 : (WebField[])[],
             .. model.SplitCutFaceApplies
-                ? [Check("fills", "Close the cut face over", model.SplitFillsCut, v => model.SplitFillsCut = v) with
-                    { Tip = "Off leaves the cut open, so you can see into the piece - how thick a wall is, or whether anything is in there" }]
+                ? [Check("fills", "Show solid parts as solid", model.SplitFillsCut, v => model.SplitFillsCut = v) with
+                    { Tip = "Fills the cut wherever there is material. Off shows only the outer skin, so a solid part looks like an empty shell - for seeing what is inside" }]
                 : (WebField[])[],
             Angle("roll", "Turn X", model.SplitRoll, v => model.SplitRoll = v),
             Angle("pitch", "Y", model.SplitPitch, v => model.SplitPitch = v),

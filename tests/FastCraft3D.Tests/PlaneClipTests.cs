@@ -97,6 +97,51 @@ public class PlaneClipTests
         Assert.True(health.IsWatertight, health.Describe());
     }
 
+    /// <summary>The face apart from the rest is the same face: put back, the half is solid again.</summary>
+    [Fact]
+    public void TheFaceTakenApartIsTheOneThatClosesTheCut()
+    {
+        var ring = Primitives.Torus(20, 6, 48, 24);
+        var (kept, face) = PlaneClip.KeepApart(ring, Matrix4x4.Identity, Vector3.UnitZ, 1);
+
+        Assert.False(kept.CheckHealth().IsWatertight);
+        Assert.All(face.Positions, p => Assert.Equal(1f, p.Z, 3));
+        Assert.True(Mesh.Combine([kept, face]).Welded().CheckHealth().IsWatertight);
+
+        Assert.Equal(0, PlaneClip.KeepApart(ring, Matrix4x4.Identity, Vector3.UnitZ, -50).Face.TriangleCount);
+    }
+
+    /// <summary>Round the outside and round the hole, and none of the lines the face was divided along.</summary>
+    [Fact]
+    public void TheOutlineOfAFaceIsItsEdgesAndThoseOfItsHoles()
+    {
+        var pipe = FastCraft3D.Geometry.Csg.LocalCsg.Apply(
+            Primitives.Box(60, 20, 20), Primitives.Box(80, 10, 10), FastCraft3D.Geometry.Csg.BooleanOp.Subtract);
+        var lines = PlaneClip.Outline(PlaneClip.KeepApart(pipe, Matrix4x4.Identity, Vector3.UnitX, 0).Face);
+
+        Assert.Equal(4 * 20 + 4 * 10, lines.Sum(l => Vector3.Distance(l.From, l.To)), 2);
+        Assert.Empty(PlaneClip.Outline(new Mesh()));
+    }
+
+    /// <summary>
+    /// A turret down through a roof: both faces lie in the plane of the cut, and which was seen
+    /// changed from pixel to pixel.
+    /// </summary>
+    [Fact]
+    public void FacesInTheSamePlaceAreLayeredTheSmallerOnTopAndTheRestStayLevel()
+    {
+        static Mesh Face(float size, float x, float z) => PlaneClip.KeepApart(
+            Cube(size), Matrix4x4.CreateTranslation(x, 0, z), Vector3.UnitY, 0).Face;
+
+        Mesh wall = Face(20, 0, 0), pin = Face(4, 0, 0), core = Face(2, 0, 0), beside = Face(10, 15, 0), missed = new();
+
+        Assert.Equal([2, 0, 0, 1, 0], PlaneClip.Layers([core, beside, wall, pin, missed], Vector3.UnitY));
+
+        // Two of a size still have to be told apart, and a deep pile is not lifted without end.
+        Assert.Equal([0, 1], PlaneClip.Layers([wall, Face(20, 0, 0)], Vector3.UnitY));
+        Assert.Equal(12, PlaneClip.Layers(Enumerable.Range(1, 40).Select(i => Face(i, 0, 0)).ToList(), Vector3.UnitY).Max());
+    }
+
     /// <summary>
     /// A model with a hole of its own leaves a cut that does not come full circle. That opening
     /// is left as it is rather than filled with a guess - but everything else still gets cut.

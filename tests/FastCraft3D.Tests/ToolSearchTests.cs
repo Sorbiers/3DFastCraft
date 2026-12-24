@@ -45,6 +45,8 @@ public class ToolSearchTests
     [InlineData("rounded edges", "Edit/Round")]
     [InlineData("fillet", "Edit/Round")]
     [InlineData("chamfer", "Edit/Round")]
+    [InlineData("cross-section", "View/Profile")]
+    [InlineData("see inside", "View/Profile")]
     [InlineData("cut in half", "Tools/Split")]
     [InlineData("how do I cut it in two", "Tools/Split")]
     [InlineData("join two parts", "Tools/Merge")]

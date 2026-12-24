@@ -49,7 +49,8 @@ new features in phase 2.
   - [x] List an object's faces and holes, so nobody works out coordinates by hand.
 - [x] **Print check panel**: closed, on the plate, fits the printer, overhangs - all in one place. The
       checks are there already.
-- [ ] **Cross-section view**
+- [x] **Profile** (was Cross-section view): Split's plane to look inside with, the cut marked in a color,
+      and a flat picture of it.
 - [ ] **Open in slicer**: export and open the result in the slicer installed here, in one step.
 - [ ] **User feedback**: an easy way to report a problem or ask for something, from inside the app.
       Before the videos of phase 5 bring new people in.
@@ -113,3 +114,13 @@ Not decided, and not to be started without deciding.
 - **Scripts from a model.** Blender's MCP server lets a model run any Python in it, which reaches what
   no list of tools does. The question is safety: such code can do anything the person can, so it would
   need a language of our own or a sandbox, and the person's yes.
+- **Editing with Profile open.** Parts the plane does not touch could be moved and changed while the
+  rest is cut open; those it cuts or hides stay locked. Profile would have to be a view that stays on,
+  as Overhangs is, and no longer a tool, and close when Split opens.
+- **Walk view.** Stand inside the model at its own scale - at 1:87 the eyes are about 20 mm above the
+  floor - and look round with the mouse, walk with WASD, Esc to go back. For houses, rooms, scenery and
+  terrain, and for the videos. Only a camera: no collisions, gravity or stairs at first. Its keys must
+  not clash with the shortcuts.
+- **VR headset (WebXR)**, in the browser version, after Walk view if at all. Headsets allow it only on a
+  secure (https) page, which a link from one's own PC is not, and it needs a very high frame rate and a
+  headset to test with.

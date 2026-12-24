@@ -115,6 +115,7 @@
     <StreamGeometry x:Key="RowLocked">M5,7 L5,4.5 A3,3 0 0 1 11,4.5 L11,7 M3,7 L13,7 L13,15 L3,15 Z</StreamGeometry>
     <StreamGeometry x:Key="IconDrawing">M3,3 L21,3 L21,21 L3,21 Z M6,12 L12,12 L12,18 L6,18 Z M6,6 L12,6 L12,9 L6,9 Z M15,12 L18,12 L18,18 L15,18 Z M14,6 L18,9</StreamGeometry>
     <StreamGeometry x:Key="IconKeyboard">M2,7 L22,7 L22,18 L2,18 Z M5,10 L6,10 M9,10 L10,10 M13,10 L14,10 M17,10 L19,10 M5,13 L6,13 M9,13 L10,13 M13,13 L14,13 M17,13 L19,13 M7,16 L17,16</StreamGeometry>
+    <StreamGeometry x:Key="IconProfile">M3,5 L21,5 L21,19 L3,19 Z M8,10 L16,10 L16,14 L8,14 Z M3,10 L8,5 M3,17 L8,12 M8,17 L10,14 M12,10 L17,5 M14,19 L19,14 M16,12 L21,7</StreamGeometry>
     <StreamGeometry x:Key="IconSplit">M4,10 L20,10 M4,14 L20,14 M12,3 L12,7 M12,17 L12,21</StreamGeometry>
     <StreamGeometry x:Key="IconDuplicate">M8,3 L20,3 L20,15 M4,7 L16,7 L16,21 L4,21 Z</StreamGeometry>
     <StreamGeometry x:Key="IconDelete">M5,6 L19,6 M9,6 L9,3 L15,3 L15,6 M7,6 L8,21 L16,21 L17,6 M11,10 L11,17 M14,10 L14,17</StreamGeometry>

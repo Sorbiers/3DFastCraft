@@ -54,6 +54,73 @@ public static class PlaneClip
     }
 
     /// <summary>
+    /// As <see cref="Keep"/>, with the face that closes the cut in a mesh of its own, so that it can be
+    /// drawn in its own way: see <see cref="Layers"/>. Empty when the plane misses the solid.
+    /// </summary>
+    public static (Mesh Kept, Mesh Face) KeepApart(Mesh mesh, Matrix4x4 transform, Vector3 normal, float offset)
+    {
+        normal = Vector3.Normalize(normal);
+
+        var cuts = new List<(Vector3 From, Vector3 To)>();
+        var kept = Cut(mesh, transform, normal, offset, cuts);
+        var face = new Mesh();
+        if (cuts.Count >= 3) Cap(face, cuts, normal, offset);
+
+        return (kept, face);
+    }
+
+    /// <summary>The lines round a cut face and round each hole in it: the edges only one of its triangles has.</summary>
+    public static List<(Vector3 From, Vector3 To)> Outline(Mesh face)
+    {
+        var edges = new Dictionary<(Vector3, Vector3), int>();
+        for (int t = 0; t + 2 < face.Indices.Count; t += 3)
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3 a = face.Positions[face.Indices[t + k]], b = face.Positions[face.Indices[t + (k + 1) % 3]];
+                if (a == b) continue;
+                var edge = First(a, b) ? (a, b) : (b, a);
+                edges[edge] = edges.GetValueOrDefault(edge) + 1;
+            }
+
+        return edges.Where(e => e.Value % 2 == 1).Select(e => e.Key).ToList();
+    }
+
+    /// <summary>More than this and lifting the topmost would bring it through what stands in front of it.</summary>
+    private const int MostLayers = 12;
+
+    /// <summary>
+    /// Which cut face is drawn over which, the higher over the lower, for faces cut by one plane.
+    ///
+    /// They all lie in it. Where two parts go into each other - a turret down through a roof - their
+    /// faces are in the same place, and which one was seen changed from pixel to pixel and flickered
+    /// as the camera moved. The smaller goes on top: the other way round, a pin inside a block would
+    /// be covered up altogether. Faces that do not overlap are left level.
+    /// </summary>
+    public static int[] Layers(IReadOnlyList<Mesh> faces, Vector3 normal)
+    {
+        Vector3 u = Across(Vector3.Normalize(normal));
+        Vector3 v = Vector3.Cross(Vector3.Normalize(normal), u);
+        var boxes = faces.Select(f => Bounds.FromPoints(f.Positions.Select(p => new Vector3(Vector3.Dot(p, u), Vector3.Dot(p, v), 0)))).ToList();
+        var areas = faces.Select(f => f.ComputeSurfaceArea()).ToList();
+
+        var layers = new int[faces.Count];
+        var under = new List<int>();
+        foreach (int i in Enumerable.Range(0, faces.Count).Where(i => !boxes[i].IsEmpty).OrderByDescending(i => areas[i]))
+        {
+            foreach (int below in under)
+                if (Overlap(boxes[i], boxes[below])) layers[i] = Math.Max(layers[i], Math.Min(layers[below] + 1, MostLayers));
+            under.Add(i);
+        }
+
+        return layers;
+
+        // Side by side is not overlapping: a row of parts that touch would be a staircase.
+        static bool Overlap(Bounds a, Bounds b) =>
+            MathF.Min(a.Max.X, b.Max.X) - MathF.Max(a.Min.X, b.Min.X) > 1e-3f
+            && MathF.Min(a.Max.Y, b.Max.Y) - MathF.Max(a.Min.Y, b.Min.Y) > 1e-3f;
+    }
+
+    /// <summary>
     /// The part on the side the normal points to, left open, with the closed rings round the opening.
     ///
     /// For building something onto the cut rather than capping it - walls down to the plate, pins

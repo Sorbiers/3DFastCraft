@@ -2790,6 +2790,9 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.SplitKeep)
             or nameof(MainViewModel.SplitOffcut)
             or nameof(MainViewModel.SplitFillsCut)
+            or nameof(MainViewModel.ShowProfile)
+            or nameof(MainViewModel.OutlineProfile)
+            or nameof(MainViewModel.ProfileColour)
             or nameof(MainViewModel.Selected))
         {
             RefreshSplitPreview();
@@ -2818,7 +2821,7 @@ public partial class MainWindow : Window
             splitPlaneVisual = null;
         }
 
-        if (!viewModel.IsSplitMode && !viewModel.IsExtrudeMode) return;
+        if (!viewModel.SplitPlaneVisible && !viewModel.IsExtrudeMode) return;
 
         var selection = viewModel.Scene.Selection;
         if (selection.Count == 0) return;
@@ -2859,12 +2862,6 @@ public partial class MainWindow : Window
         };
 
         OverlayGroup.Children.Add(splitPlaneVisual);
-    }
-
-    private void OnSplitAxisChanged(object sender, RoutedEventArgs e)
-    {
-        if (sender is RadioButton { Tag: string tag } && Enum.TryParse(tag, out Axis axis))
-            viewModel.SplitAxis = axis;
     }
 
     private void OnSplitKeepChanged(object sender, RoutedEventArgs e)
@@ -3082,7 +3079,7 @@ public partial class MainWindow : Window
 
         long started = Stopwatch.GetTimestamp();
         renderer.ShowSplit(viewModel.Scene.Selection, normal, offset, keep, offcut,
-                           plane is null && viewModel.SplitFillsCut);
+                           plane is null && viewModel.SplitFillsCut, viewModel.CutFaceColour, viewModel.CutFacesOutlined);
 
         splitPreviewWait = Math.Clamp(Stopwatch.GetElapsedTime(started).TotalMilliseconds * 4, 60, 600);
         splitPreviewClock.Restart();

@@ -89,8 +89,18 @@ public sealed class SceneRenderer : IDisposable
     /// <summary>Stand-ins for the objects a split is being set up on: what stays, then what goes.</summary>
     private readonly Dictionary<SceneObject, List<MeshGeometryModel3D>> splitParts = new();
 
+    /// <summary>The faces the cut exposes, apart from what stays, so that one can be drawn over another.</summary>
+    private readonly Dictionary<SceneObject, (MeshGeometryModel3D Model, Mesh Face)> splitFaces = new();
+
     /// <summary>The cut being previewed, kept so a moved or edited object can be redone.</summary>
     private (Vector3 Normal, float Offset, bool Ghost, bool Fill)? split;
+
+    /// <summary>What Profile marks the cut faces in; null for each part's own colour.</summary>
+    private Vector3? splitFaceColour;
+
+    /// <summary>The lines round the cut faces, when Profile asks for them.</summary>
+    private readonly Dictionary<SceneObject, LineGeometryModel3D> splitOutlines = new();
+    private bool splitOutlined;
 
     /// <summary>What a tool has in hand, while everything else stands aside. See Focus.</summary>
     private IReadOnlyList<SceneObject>? focus;
@@ -631,9 +641,11 @@ public sealed class SceneRenderer : IDisposable
     /// took the transparent plane marker with it and left the whole thing looking broken.
     /// </summary>
     public void ShowSplit(IReadOnlyList<SceneObject> targets, Vector3 normal, float offset,
-                          SplitKeep keep, SplitOffcut offcut, bool fill)
+                          SplitKeep keep, SplitOffcut offcut, bool fill, Vector3? faceColour = null, bool outlined = false)
     {
         Invalidate();
+        splitFaceColour = faceColour;
+        splitOutlined = outlined;
 
         // Keeping both halves throws nothing away, so there is nothing to fade or hide.
         bool showing = offcut is not SplitOffcut.Shown
@@ -655,6 +667,25 @@ public sealed class SceneRenderer : IDisposable
             Release(stale);
 
         foreach (var o in targets) Rebuild(o);
+        LayerSplitFaces();
+    }
+
+    /// <summary>Lifts the cut faces that lie in the same place over one another, or they flicker.</summary>
+    private void LayerSplitFaces()
+    {
+        if (split is not { } plane) return;
+
+        var faces = splitFaces.Values.ToList();
+        var layers = PlaneClip.Layers(faces.Select(f => f.Face).ToList(), plane.Normal);
+        for (int i = 0; i < faces.Count; i++)
+        {
+            // In the depth buffer and not in space: how far apart two faces have to be to be told
+            // apart grows with the distance, and a gap that did from afar would show close by.
+            // By the slope too, since the faces' triangles are not the same ones, and seen from
+            // the side their depths differ the more.
+            faces[i].Model.DepthBias = -8 * layers[i];
+            faces[i].Model.SlopeScaledDepthBias = -layers[i];
+        }
     }
 
     /// <summary>
@@ -1030,7 +1061,9 @@ public sealed class SceneRenderer : IDisposable
     {
         if (split is not { } plane || !visuals.TryGetValue(o, out var visual)) return;
 
-        var stays = PlaneClip.Keep(o.Mesh, o.Transform, plane.Normal, plane.Offset, plane.Fill);
+        var (stays, face) = plane.Fill
+            ? PlaneClip.KeepApart(o.Mesh, o.Transform, plane.Normal, plane.Offset)
+            : (PlaneClip.Keep(o.Mesh, o.Transform, plane.Normal, plane.Offset, cap: false), new Mesh());
         // The off cut is left open where it was cut. Its cap would sit exactly on top of the
         // kept piece's, one solid and one drawn through, and two surfaces in the same place
         // flicker between each other as the camera moves.
@@ -1061,6 +1094,16 @@ public sealed class SceneRenderer : IDisposable
 
         Fill(parts[0], stays);
         if (goes is not null) Fill(parts[1], goes);
+
+        if (!splitFaces.TryGetValue(o, out var closing))
+        {
+            closing.Model = NewPart(o, ghost: false);
+            root.Children.Add(closing.Model);
+        }
+        splitFaces[o] = (closing.Model, face);
+        DressFace(o, closing.Model);
+        Fill(closing.Model, face);
+        OutlineFace(o, face);
 
         static void Fill(MeshGeometryModel3D part, Mesh piece)
         {
@@ -1097,6 +1140,57 @@ public sealed class SceneRenderer : IDisposable
         part.WireframeColor = Color.FromArgb(0x99, 0x1E, 0x26, 0x30);
     }
 
+    /// <summary>
+    /// The line round one cut face. Over every layer the faces are lifted by, so where two parts
+    /// overlap the edge of the lower one is seen as well.
+    /// </summary>
+    private void OutlineFace(SceneObject o, Mesh face)
+    {
+        RemoveFaceOutline(o);
+        if (!splitOutlined || face.TriangleCount == 0) return;
+
+        var lines = new LineBuilder();
+        foreach (var (from, to) in PlaneClip.Outline(face))
+            lines.AddLine(new SharpDX.Vector3(from.X, from.Y, from.Z), new SharpDX.Vector3(to.X, to.Y, to.Z));
+
+        var shown = new LineGeometryModel3D
+        {
+            Geometry = lines.ToLineGeometry3D(),
+            Color = Color.FromRgb(0x1F, 0x21, 0x26),
+            Thickness = 1.4,
+            DepthBias = -200,
+            IsHitTestVisible = false
+        };
+        splitOutlines[o] = shown;
+        root.Children.Add(shown);
+    }
+
+    private void RemoveFaceOutline(SceneObject o)
+    {
+        if (!splitOutlines.Remove(o, out var shown)) return;
+        root.Children.Remove(shown);
+        shown.Dispose();
+    }
+
+    /// <summary>
+    /// A marked face gives off its colour rather than being lit: under a light the red of a profile
+    /// was brown from one side and pink from the other.
+    /// </summary>
+    private void DressFace(SceneObject o, MeshGeometryModel3D face)
+    {
+        Dress(o, face, ghost: false);
+        if (splitFaceColour is not { } colour) return;
+
+        var none = new SharpDX.Color4(0, 0, 0, 1);
+        face.Material = new PhongMaterial
+        {
+            EmissiveColor = new SharpDX.Color4(colour.X, colour.Y, colour.Z, 1f),
+            DiffuseColor = none,
+            AmbientColor = none,
+            SpecularColor = none
+        };
+    }
+
     /// <summary>The half on its way out: the object's own colour, drawn through.</summary>
     private static PhongMaterial GhostMaterial(SceneObject o) => new()
     {
@@ -1109,6 +1203,8 @@ public sealed class SceneRenderer : IDisposable
     private void Drop(SceneObject o)
     {
         if (!splitParts.Remove(o, out var parts)) return;
+        if (splitFaces.Remove(o, out var closing)) parts.Add(closing.Model);
+        RemoveFaceOutline(o);
 
         foreach (var part in parts)
         {
@@ -1133,6 +1229,7 @@ public sealed class SceneRenderer : IDisposable
         foreach (var (o, parts) in splitParts)
             for (int i = 0; i < parts.Count; i++)
                 Dress(o, parts[i], ghost: i == 1);
+        foreach (var (o, closing) in splitFaces) DressFace(o, closing.Model);
     }
 
     /// <summary>
@@ -1231,6 +1328,10 @@ public sealed class SceneRenderer : IDisposable
         // goes through here, and without this it stopped working the moment the preview was on.
         foreach (var (sceneObject, parts) in splitParts)
             if (parts.Any(part => ReferenceEquals(part, model)))
+                return sceneObject;
+
+        foreach (var (sceneObject, closing) in splitFaces)
+            if (ReferenceEquals(closing.Model, model))
                 return sceneObject;
 
         return null;
@@ -1335,7 +1436,11 @@ public sealed class SceneRenderer : IDisposable
 
         // The stand-ins are cut in world space, so anything that moves or reshapes the object
         // means cutting it again rather than moving them with it.
-        if (e.PropertyName is nameof(SceneObject.Mesh) or nameof(SceneObject.Transform)) Rebuild(o);
+        if (e.PropertyName is nameof(SceneObject.Mesh) or nameof(SceneObject.Transform))
+        {
+            Rebuild(o);
+            LayerSplitFaces();
+        }
         else RefreshSplitLook();
     }
 

@@ -1166,6 +1166,9 @@
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Plate" Tag="{StaticResource IconPlate}"
                                   IsChecked="{Binding ShowPlate}"
                                   ToolTip="Show or hide the build plate" />
+                    <Button Style="{StaticResource ToolButton}" Content="Profile" Tag="{StaticResource IconProfile}"
+                            Command="{Binding BeginProfileCommand}" AutomationProperties.AutomationId="Profile"
+                            ToolTip="Look inside with a plane, as Split's but cutting nothing: slide and turn it, mark what it goes through in a color, and save a picture of it. Works on what is selected." />
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Overhangs" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconOverhang}"
                                   IsChecked="{Binding ShowOverhangs, Mode=TwoWay}" MinWidth="76"
                                   AutomationProperties.Name="Overhangs"
@@ -1794,6 +1797,71 @@
                        Cursor="SizeNS" Opacity="0" ToolTip="Drag to resize the list"
                        DragDelta="OnObjectListGripDrag" />
 
+                <!-- Profile: Split's plane, to look inside with. No Split button, and one side always gone. -->
+                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
+                        AutomationProperties.AutomationId="ProfilePanel"
+                        Visibility="{Binding IsProfileMode, Converter={StaticResource BoolToVisibility}}">
+                    <view:ColumnFlow StripHeight="40">
+                        <TextBlock view:BarSkin.In="Hidden" Text="Profile" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="Axis" Style="{StaticResource FieldLabel}" />
+                            <RadioButton GroupName="ProfileAxis" Content="X" Margin="0,0,8,0" IsChecked="{Binding SplitAcrossX, Mode=TwoWay}" />
+                            <RadioButton GroupName="ProfileAxis" Content="Y" Margin="0,0,8,0" IsChecked="{Binding SplitAcrossY, Mode=TwoWay}" />
+                            <RadioButton GroupName="ProfileAxis" Content="Z" IsChecked="{Binding SplitAcrossZ, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Slider view:BarSkin.In="Hidden" Minimum="{Binding SplitMinimum}" Maximum="{Binding SplitMaximum}"
+                                Value="{Binding SplitOffset, Mode=TwoWay}" />
+                        <TextBlock view:BarSkin.In="Hidden" Margin="0,0,0,6" Foreground="#FF5A5F66">
+                            <Run Text="Offset " /><Run Text="{Binding SplitOffset, StringFormat=N2}" /><Run Text=" mm" />
+                        </TextBlock>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="Keep" Style="{StaticResource FieldLabel}" />
+                            <RadioButton GroupName="ProfileKeep" Content="{Binding KeepFrontLabel}" Margin="0,0,8,0" IsChecked="{Binding ProfileKeepsFront, Mode=TwoWay}" />
+                            <RadioButton GroupName="ProfileKeep" Content="{Binding KeepBackLabel}" IsChecked="{Binding ProfileKeepsBack, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <CheckBox view:BarSkin.Text="Hide plane" Content="Hide the cutting plane" Margin="0,0,0,6"
+                                  IsChecked="{Binding HideProfilePlane, Mode=TwoWay}" AutomationProperties.AutomationId="HideProfilePlane"
+                                  ToolTip="Take the orange sheet away and leave its handles, to see the model in its own colors" />
+                        <CheckBox Content="Show profile" Margin="0,0,0,6"
+                                  IsChecked="{Binding ShowProfile, Mode=TwoWay}" AutomationProperties.AutomationId="ShowProfile"
+                                  ToolTip="Mark what the plane goes through in one color. Off leaves each part its own" />
+                        <CheckBox view:BarSkin.Text="Outlines" Content="Show outlines" Margin="0,0,0,6"
+                                  IsChecked="{Binding OutlineProfile, Mode=TwoWay}" AutomationProperties.AutomationId="OutlineProfile"
+                                  ToolTip="A dark line round each part where it is cut, so parts that touch can be told apart. In the snapshot too" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                                    Visibility="{Binding ShowProfile, Converter={StaticResource BoolToVisibility}}">
+                            <Border Width="22" Height="22" Margin="0,0,8,0" BorderBrush="#FF33383F" BorderThickness="1"
+                                    Background="{Binding ProfileColour, Converter={StaticResource ColourToBrush}}" ToolTip="The color of the profile" />
+                            <ItemsControl ItemsSource="{Binding OverhangSwatches}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SwatchButton}" Width="22"
+                                                Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
+                                                ToolTip="{Binding Name}" CommandParameter="{Binding Colour}"
+                                                Command="{Binding DataContext.SetProfileColourCommand,
+                                                                  RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Custom..." Command="{Binding PickProfileColourCommand}" Margin="6,0,0,0" Padding="8,1" ToolTip="Pick any color" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Snapshot..." Style="{StaticResource PanelButton}" Command="{Binding SaveProfileCommand}"
+                                    AutomationProperties.AutomationId="ProfileSnapshot"
+                                    ToolTip="Save a flat picture (PNG), seen square on to the plane whichever way the view is turned. With Show profile on, only the profile; off, all that is left of the model" />
+                            <Button Content="Close" Style="{StaticResource PanelButton}" Command="{Binding CloseProfileCommand}" />
+                        </StackPanel>
+                    </view:ColumnFlow>
+                </Border>
+
                 <!-- Split panel, shown only while a split is being set up. Blue like every other
                      tool's panel; beige is kept for printing advice. -->
                 <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
@@ -1802,7 +1870,7 @@
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsSplitMode}" Value="True">
+                                <DataTrigger Binding="{Binding IsSplitPanelOpen}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
@@ -1812,9 +1880,9 @@
                         <TextBlock view:BarSkin.In="Hidden" Text="Split with a plane" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="Axis" Style="{StaticResource FieldLabel}" />
-                            <RadioButton x:Name="SplitAxisX" Content="X" Margin="0,0,8,0" Checked="OnSplitAxisChanged" Tag="X" />
-                            <RadioButton x:Name="SplitAxisY" Content="Y" Margin="0,0,8,0" Checked="OnSplitAxisChanged" Tag="Y" />
-                            <RadioButton x:Name="SplitAxisZ" Content="Z" IsChecked="True" Checked="OnSplitAxisChanged" Tag="Z" />
+                            <RadioButton x:Name="SplitAxisX" GroupName="SplitAxis" Content="X" Margin="0,0,8,0" IsChecked="{Binding SplitAcrossX, Mode=TwoWay}" />
+                            <RadioButton x:Name="SplitAxisY" GroupName="SplitAxis" Content="Y" Margin="0,0,8,0" IsChecked="{Binding SplitAcrossY, Mode=TwoWay}" />
+                            <RadioButton x:Name="SplitAxisZ" GroupName="SplitAxis" Content="Z" IsChecked="{Binding SplitAcrossZ, Mode=TwoWay}" />
                         </StackPanel>
                         <Slider view:BarSkin.In="Hidden" Minimum="{Binding SplitMinimum}" Maximum="{Binding SplitMaximum}"
                                 Value="{Binding SplitOffset, Mode=TwoWay}" />
@@ -1944,11 +2012,11 @@
                             <TextBlock Text="Both halves are kept." Foreground="#FF7A8088" Margin="0,4,0,0" />
                         </StackPanel>
 
-                        <CheckBox view:BarSkin.In="Hidden" Content="Close the cut face over" Margin="0,0,0,8"
+                        <CheckBox view:BarSkin.In="Hidden" Content="Show solid parts as solid" Margin="0,0,0,8"
                                   IsEnabled="{Binding SplitCutFaceApplies}"
                                   IsChecked="{Binding SplitFillsCut, Mode=TwoWay}"
                                   AutomationProperties.AutomationId="SplitFillsCut"
-                                  ToolTip="Off leaves the cut open, so you can see into the piece - how thick a wall is, or whether anything is in there" />
+                                  ToolTip="Fills the cut wherever there is material. Off shows only the outer skin, so a solid part looks like an empty shell - for seeing what is inside" />
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Split" Style="{StaticResource PanelButton}" Command="{Binding ApplySplitCommand}" />
                             <Button Content="Cancel" Style="{StaticResource PanelButton}" Command="{Binding CancelSplitCommand}" />
