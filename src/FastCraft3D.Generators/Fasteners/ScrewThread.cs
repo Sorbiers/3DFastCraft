@@ -3,14 +3,69 @@ using FastCraft3D.Geometry;
 
 namespace FastCraft3D.Generators.Fasteners;
 
-/// <summary>The ISO metric coarse sizes, and Custom for anything else. The names are <see cref="Threads.Metric"/>'s.</summary>
-public enum ThreadSize { M3, M4, M5, M6, M8, M10, M12, M16, M20, Custom }
+/// <summary>
+/// The ISO metric coarse sizes, the inch ones, the trapezoidal ones, and Custom for anything else, each
+/// shown under the name <see cref="Threads"/> has it by.
+/// </summary>
+public enum ThreadSize
+{
+    M3, M4, M5, M6, M8, M10, M12, M16, M20,
+    [ShownAs("#4-40")] No4,
+    [ShownAs("#6-32")] No6,
+    [ShownAs("#8-32")] No8,
+    [ShownAs("#10-24")] No10,
+    [ShownAs("1/4-20")] Quarter,
+    [ShownAs("5/16-18")] FiveSixteenths,
+    [ShownAs("3/8-16")] ThreeEighths,
+    [ShownAs("1/2-13")] Half,
+    [ShownAs("5/8-11")] FiveEighths,
+    [ShownAs("3/4-10")] ThreeQuarters,
+    [ShownAs("Tr8 x 1.5")] Tr8,
+    [ShownAs("Tr10 x 2")] Tr10,
+    [ShownAs("Tr12 x 3")] Tr12,
+    [ShownAs("Tr16 x 4")] Tr16,
+    [ShownAs("Tr20 x 4")] Tr20,
+    [ShownAs("Tr24 x 5")] Tr24,
+    [ShownAs("Tr30 x 6")] Tr30,
+    Custom
+}
+
+internal static class ThreadSizes
+{
+    private static readonly Dictionary<ThreadSize, MetricSize> known =
+        Enum.GetValues<ThreadSize>().Where(z => z != ThreadSize.Custom)
+            .Zip(Threads.Metric.Concat(Threads.Inch).Concat(Threads.Trapezoidal)).ToDictionary(p => p.First, p => p.Second);
+
+    /// <summary>The size's numbers, or null for Custom.</summary>
+    public static MetricSize? Of(ThreadSize size) => known.TryGetValue(size, out var m) ? m : null;
+
+    /// <summary>
+    /// The form that goes with a size just chosen: a trapezoidal size has only its own, and any other is
+    /// standard or printable, whichever it was.
+    /// </summary>
+    public static ThreadForm FormFor(ThreadSize size, ThreadForm was) =>
+        Of(size) is not { } m || m.Form == was ? was
+        : m.Form == ThreadForm.Trapezoidal || was == ThreadForm.Trapezoidal ? m.Form : was;
+
+    /// <summary>The size that goes with a form just chosen: one of the other family's becomes Custom, with its numbers kept.</summary>
+    public static ThreadSize SizeFor(ThreadSize size, ThreadForm form) =>
+        Of(size) is { } m && (m.Form == ThreadForm.Trapezoidal) != (form == ThreadForm.Trapezoidal) ? ThreadSize.Custom : size;
+}
+
+/// <summary><see cref="ThreadForm"/>, as the panel names them.</summary>
+public enum ThreadProfile
+{
+    // No degree signs: a model naming one over MCP, and a file named after the part, get them wrong.
+    [ShownAs("Standard, 60 degrees")] Standard,
+    Trapezoidal,
+    [ShownAs("45 degrees, no supports")] Printable
+}
 
 /// <summary>
 /// A threaded rod, a bolt, a nut, or the cutter for a threaded hole, built by
 /// <see cref="Threads"/>.
 ///
-/// A metric size brings its pitch and its nut's width and height with it, so the usual case is two
+/// A known size brings its pitch and its nut's width and height with it, so the usual case is two
 /// choices; Custom opens the diameter and pitch for anything else. The cutter is made hanging from
 /// its mouth, so with a part selected it can be cut straight into that part's top.
 /// </summary>
@@ -20,16 +75,18 @@ public sealed class ScrewThread : Generator<ScrewThread.Settings>
     public override int Version => 1;
     public override string Category => "Fasteners";
     public override string Title => "Thread";
-    public override string Summary => "A threaded rod, a bolt, a nut, or a cutter to Subtract for a threaded hole.";
+    public override string Summary => "A threaded rod, a bolt, a nut, or a cutter to Subtract for a threaded hole: metric, inch, trapezoidal, or one that prints without supports.";
     public override bool IsBeta => false;
 
     public sealed record Settings(
         [Choice("Part")] ThreadKind Kind = ThreadKind.Rod,
-        [Choice("Size", Hint = "ISO metric coarse. Custom opens the diameter and pitch.")] ThreadSize Size = ThreadSize.M8,
+        [Choice("Size", Hint = "Metric coarse, inch coarse (UNC) or trapezoidal (Tr). Custom opens the diameter and pitch.")] ThreadSize Size = ThreadSize.M8,
+        [Choice("Profile", Hint = "Standard fits bought screws and nuts. Trapezoidal is for moving things: lead screws and clamps. 45 degrees prints upright without supports, and fits only another of its kind.")] ThreadProfile Profile = ThreadProfile.Standard,
         [Length("Diameter", ThreadOptions.MinimumDiameter, ThreadOptions.MaximumDiameter, Hint = "The nominal major diameter: 8 for M8"),
          ShowWhen(nameof(Size), ThreadSize.Custom)] float Diameter = 8f,
         [Length("Pitch", ThreadOptions.MinimumPitch, 10, Hint = "From one crest to the next"),
          ShowWhen(nameof(Size), ThreadSize.Custom)] float Pitch = 1.25f,
+        [Toggle("Left-hand", Hint = "Tightens by turning to the left. Its nut has to be left-hand too.")] bool LeftHand = false,
         [Length("Length", ThreadOptions.MinimumLength, ThreadOptions.MaximumLength, Hint = "Along the thread; under the head, for a bolt"),
          ShowWhen(nameof(Kind), ThreadKind.Rod, ThreadKind.Bolt, ThreadKind.HoleCutter)] float Length = 20f,
         [Clearance("Clearance", 0, ThreadOptions.MaximumClearance, Fit = PrinterFit.Thread,
@@ -46,11 +103,21 @@ public sealed class ScrewThread : Generator<ScrewThread.Settings>
         {
             ($"{m.Name} nut", Adjust(Default, Default with { Kind = ThreadKind.Nut, Size = SizeOf(m) }, nameof(Settings.Size))),
             ($"{m.Name} bolt", Adjust(Default, Default with { Kind = ThreadKind.Bolt, Size = SizeOf(m), Length = m.Diameter * 2.5f }, nameof(Settings.Size)))
-        });
+        }).Concat(
+        [
+            ("1/4-20 nut", Adjust(Default, Default with { Kind = ThreadKind.Nut, Size = ThreadSize.Quarter }, nameof(Settings.Size))),
+            ("1/4-20 bolt, camera", Adjust(Default, Default with { Kind = ThreadKind.Bolt, Size = ThreadSize.Quarter, Length = 12 }, nameof(Settings.Size))),
+            ("Tr12 x 3 screw", Adjust(Default, Default with { Size = ThreadSize.Tr12, Length = 80 }, nameof(Settings.Size))),
+            ("Tr12 x 3 nut", Adjust(Default, Default with { Kind = ThreadKind.Nut, Size = ThreadSize.Tr12 }, nameof(Settings.Size))),
+            ("M12 bolt, no supports", Adjust(Default, Default with { Kind = ThreadKind.Bolt, Size = ThreadSize.M12, Profile = ThreadProfile.Printable, Length = 30 }, nameof(Settings.Size))),
+            ("M12 nut, no supports", Adjust(Default, Default with { Kind = ThreadKind.Nut, Size = ThreadSize.M12, Profile = ThreadProfile.Printable }, nameof(Settings.Size)))
+        ]);
 
     protected override Settings Adjust(Settings before, Settings after, string changed)
     {
-        if (changed != nameof(Settings.Size) || Metric(after.Size) is not { } m) return after;
+        if (changed == nameof(Settings.Profile) && ThreadSizes.SizeFor(after.Size, (ThreadForm)after.Profile) is var size && size != after.Size)
+            return after with { Size = size, Diameter = ThreadSizes.Of(after.Size)!.Value.Diameter, Pitch = ThreadSizes.Of(after.Size)!.Value.Pitch };
+        if (changed != nameof(Settings.Size) || ThreadSizes.Of(after.Size) is not { } m) return after;
 
         return after with
         {
@@ -58,7 +125,8 @@ public sealed class ScrewThread : Generator<ScrewThread.Settings>
             Pitch = m.Pitch,
             AcrossFlats = m.AcrossFlats,
             NutHeight = m.NutHeight,
-            HeadHeight = m.HeadHeight
+            HeadHeight = m.HeadHeight,
+            Profile = (ThreadProfile)ThreadSizes.FormFor(after.Size, (ThreadForm)after.Profile)
         };
     }
 
@@ -111,9 +179,16 @@ public sealed class ScrewThread : Generator<ScrewThread.Settings>
 
         if (!sane.Engages)
             notes.Add("With this much clearance a rod's crests pass inside a nut's, and it would slide straight through.");
+        if (sane.Form == ThreadForm.Printable)
+            notes.Add("No part of the thread leans out more than 45 degrees, so it prints upright without supports. It fits only another thread of this profile, not a bought one.");
+        // Half as deep as a standard one of its pitch: under a line's width there is little for the nut to hold by.
+        if (sane.Form == ThreadForm.Printable && sane.Depth < 0.4f)
+            notes.Add($"Its teeth are only {sane.Depth:0.##} mm deep. M10 or 3/8 inch and up holds better, or a Custom size with a coarser pitch: up to {sane.MaximumPitch:0.#} mm here.");
+        if (sane.LeftHand)
+            notes.Add("Left-hand: it goes in by turning to the left, and only into another left-hand thread.");
         if (sane.Pitch < 1f)
             notes.Add("A pitch under 1 mm is finer than most filament printers draw cleanly. Print it slowly "
-                      + "with fine layers, or on a resin printer; M6 and up print far more reliably.");
+                      + "with fine layers, or on a resin printer; M6 or 1/4 inch and up print far more reliably.");
 
         return notes;
     }
@@ -121,14 +196,16 @@ public sealed class ScrewThread : Generator<ScrewThread.Settings>
     /// <summary>The thread these settings ask for, before it is held to what can be made.</summary>
     internal static ThreadOptions Options(Settings s)
     {
-        var m = Metric(s.Size);
+        var m = ThreadSizes.Of(s.Size);
         return new ThreadOptions(
             s.Kind, m?.Diameter ?? s.Diameter, m?.Pitch ?? s.Pitch, s.Length, s.Clearance,
-            s.Body, s.AcrossFlats, s.NutHeight) { HeadHeight = s.HeadHeight };
+            s.Body, s.AcrossFlats, s.NutHeight)
+        {
+            HeadHeight = s.HeadHeight, LeftHand = s.LeftHand,
+            // A trapezoidal size with another profile - typed over MCP, or in a file - is still one.
+            Form = ThreadSizes.FormFor(s.Size, (ThreadForm)s.Profile)
+        };
     }
-
-    private static MetricSize? Metric(ThreadSize size) =>
-        size == ThreadSize.Custom ? null : Threads.Metric.First(m => m.Name == size.ToString());
 
     private static ThreadSize SizeOf(MetricSize m) => Enum.Parse<ThreadSize>(m.Name);
 }

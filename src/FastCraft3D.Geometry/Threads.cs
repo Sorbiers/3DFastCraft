@@ -17,18 +17,34 @@ public enum ThreadKind
     HoleCutter
 }
 
+/// <summary>The shape of the thread's teeth.</summary>
+public enum ThreadForm
+{
+    /// <summary>The 60 degree V of ISO metric and of the inch sizes: what is bought.</summary>
+    Standard,
+
+    /// <summary>ISO 2904's, steep and flat-topped: lead screws, vices and presses.</summary>
+    Trapezoidal,
+
+    /// <summary>Shallow enough to print standing with nothing under it. It fits only its own kind.</summary>
+    Printable
+}
+
 public enum NutBody
 {
     Hexagon,
     Round
 }
 
-/// <param name="Name">M3, M8 and so on.</param>
-/// <param name="Pitch">The ISO coarse pitch.</param>
-/// <param name="AcrossFlats">The spanner size of an ISO 4032 nut.</param>
-/// <param name="NutHeight">The height of an ISO 4032 nut.</param>
-/// <param name="HeadHeight">The height of an ISO 4017 hexagon bolt's head, which is as wide as the nut.</param>
-public readonly record struct MetricSize(string Name, float Diameter, float Pitch, float AcrossFlats, float NutHeight, float HeadHeight);
+/// <param name="Name">M3, 1/4-20, Tr8 x 1.5 and so on.</param>
+/// <param name="Pitch">The ISO coarse pitch, for a metric size.</param>
+/// <param name="AcrossFlats">The spanner size of its nut: ISO 4032's, for a metric size.</param>
+/// <param name="NutHeight">The height of that nut.</param>
+/// <param name="HeadHeight">The height of a hexagon bolt's head, ISO 4017's for a metric size, which is made as wide as the nut.</param>
+public readonly record struct MetricSize(string Name, float Diameter, float Pitch, float AcrossFlats, float NutHeight, float HeadHeight)
+{
+    public ThreadForm Form { get; init; }
+}
 
 /// <param name="Diameter">The nominal major diameter - 8 for M8. The clearance is taken off it, not added to it.</param>
 /// <param name="Length">Along Z, for a rod or a hole cutter; under the head, for a bolt.</param>
@@ -65,14 +81,19 @@ public readonly record struct ThreadOptions(
     /// </summary>
     public float HeadHeight { get; init; }
 
+    public ThreadForm Form { get; init; }
+
+    /// <summary>Tightened by turning it to the left: a bicycle's left pedal, one end of a turnbuckle.</summary>
+    public bool LeftHand { get; init; }
+
     /// <summary>
     /// The coarsest pitch a diameter takes. Much coarser and the teeth are cut so deep that the
     /// core left inside them is thinner than they are tall.
     /// </summary>
     public float MaximumPitch => Diameter / 3f;
 
-    /// <summary>How deep the thread is cut: five eighths of the fundamental triangle, as ISO 68-1 has it.</summary>
-    public float Depth => Threads.DepthPerPitch * Pitch;
+    /// <summary>How deep the thread is cut: for a standard one five eighths of the fundamental triangle, as ISO 68-1 has it.</summary>
+    public float Depth => (float)Threads.Profile.Of(Form).Depth * Pitch;
 
     /// <summary>How long the threaded part is along Z.</summary>
     public float ThreadLength => Kind == ThreadKind.Nut ? NutHeight : Length;
@@ -103,7 +124,8 @@ public readonly record struct ThreadOptions(
     public bool Engages => RodOutside > NutBore;
 
     public string SizeName =>
-        Threads.Find(Diameter, Pitch) is { } metric ? metric.Name : $"{Diameter:0.##} x {Pitch:0.##}";
+        (Threads.Find(Diameter, Pitch, Form) is { } known ? known.Name : $"{(Form == ThreadForm.Trapezoidal ? "Tr" : "")}{Diameter:0.##} x {Pitch:0.##}")
+        + (Form == ThreadForm.Printable ? " 45-degree" : "") + (LeftHand ? " LH" : "");
 
     public string Name => Kind switch
     {
@@ -151,8 +173,9 @@ public readonly record struct ThreadOptions(
 /// Each vertex is named by the lines it sits on, and two cells that name the same one share it -
 /// no welding by distance, which is what lets near-coincident points merge wrongly.
 ///
-/// The profile is ISO 68-1's basic one: 60 degree flanks, a flat crest an eighth of the pitch wide
-/// and a flat root a quarter wide, and right-handed. Both ends are led in: the thread's depth
+/// The usual profile is ISO 68-1's basic one: 60 degree flanks, a flat crest an eighth of the pitch wide
+/// and a flat root a quarter wide. Another <see cref="ThreadForm"/> only moves its four corners. All are
+/// made right-handed, and a left-handed one is that mirrored. Both ends are led in: the thread's depth
 /// fades to nothing over the last pitch, so it starts cleanly rather than on a knife-edge.
 /// </summary>
 public static class Threads
@@ -174,36 +197,129 @@ public static class Threads
         new("M20", 20f, 2.5f, 30f, 18f, 12.5f)
     ];
 
-    /// <summary>The metric size with this diameter and pitch, if there is one.</summary>
-    public static MetricSize? Find(float diameter, float pitch)
+    /// <summary>
+    /// The coarse inch threads, UNC, of ASME B1.1, with the common hexagon nuts: machine screw nuts up to
+    /// #10 and finished ones from a quarter. A small screw's own head is narrower than its nut.
+    /// </summary>
+    public static readonly MetricSize[] Inch =
+    [
+        new("#4-40", 2.845f, 0.635f, 6.35f, 2.4f, 1.5f),
+        new("#6-32", 3.505f, 0.794f, 7.94f, 2.8f, 2.4f),
+        new("#8-32", 4.166f, 0.794f, 8.73f, 3.2f, 2.8f),
+        new("#10-24", 4.826f, 1.058f, 9.53f, 3.2f, 3f),
+        new("1/4-20", 6.35f, 1.27f, 11.11f, 5.6f, 4f),
+        new("5/16-18", 7.938f, 1.411f, 12.7f, 6.8f, 5.2f),
+        new("3/8-16", 9.525f, 1.588f, 14.29f, 8.3f, 6f),
+        new("1/2-13", 12.7f, 1.954f, 19.05f, 11.1f, 7.9f),
+        new("5/8-11", 15.875f, 2.309f, 23.81f, 13.9f, 9.9f),
+        new("3/4-10", 19.05f, 2.54f, 28.58f, 16.3f, 11.9f)
+    ];
+
+    /// <summary>
+    /// ISO 2904 trapezoidal sizes. There is no standard nut for them, so these are half as tall again as
+    /// the screw is thick, which is about what a plastic one wants to carry a load.
+    /// </summary>
+    public static readonly MetricSize[] Trapezoidal =
+    [
+        new("Tr8 x 1.5", 8f, 1.5f, 14f, 12f, 5.3f) { Form = ThreadForm.Trapezoidal },
+        new("Tr10 x 2", 10f, 2f, 17f, 15f, 6.4f) { Form = ThreadForm.Trapezoidal },
+        new("Tr12 x 3", 12f, 3f, 20f, 18f, 7.5f) { Form = ThreadForm.Trapezoidal },
+        new("Tr16 x 4", 16f, 4f, 27f, 24f, 10f) { Form = ThreadForm.Trapezoidal },
+        new("Tr20 x 4", 20f, 4f, 32f, 30f, 12.5f) { Form = ThreadForm.Trapezoidal },
+        new("Tr24 x 5", 24f, 5f, 38f, 36f, 15f) { Form = ThreadForm.Trapezoidal },
+        new("Tr30 x 6", 30f, 6f, 46f, 45f, 19f) { Form = ThreadForm.Trapezoidal }
+    ];
+
+    /// <summary>
+    /// The size with this diameter and pitch, if there is one. A printable thread is made at the metric and
+    /// inch sizes too, and is called after them.
+    /// </summary>
+    public static MetricSize? Find(float diameter, float pitch, ThreadForm form = ThreadForm.Standard)
     {
-        foreach (var m in Metric)
+        foreach (var m in form == ThreadForm.Trapezoidal ? Trapezoidal : [.. Metric, .. Inch])
             if (MathF.Abs(m.Diameter - diameter) < 1e-3f && MathF.Abs(m.Pitch - pitch) < 1e-3f)
                 return m;
 
         return null;
     }
 
+    /// <summary>
+    /// A thread's shape along one pitch, all of it in pitches: how wide the crest, a flank and the root
+    /// are, and how deep the root is.
+    /// </summary>
+    internal readonly record struct Profile(double Crest, double Flank, double Root, double Depth)
+    {
+        /// <summary>
+        /// The printable one's flanks lean a little less than 45 degrees, to leave room for the lead-in,
+        /// which leans the crest as well: at 45 already, the first turn came to over 50.
+        /// </summary>
+        public static Profile Of(ThreadForm form) => form switch
+        {
+            ThreadForm.Trapezoidal => new(0.36602540, 0.13397460, 0.36602540, 0.5),
+            ThreadForm.Printable => new(0.16, 0.33, 0.18, 0.28),
+            _ => new(1.0 / 8.0, 5.0 / 16.0, 1.0 / 4.0, DepthPerPitch)
+        };
+
+        /// <summary>
+        /// Where along each pitch it turns a corner: into a flank, the root, a flank, the crest. With the
+        /// crest made narrower at both ends by <paramref name="play"/>, or wider if that is less than nothing.
+        /// </summary>
+        public double[] Corners(double play) => [play, Crest - play, Crest + Flank - play, 1.0 - Flank + play];
+
+        /// <summary>
+        /// How far down it is at this point along the thread, from 0 on the crest to 1 in the root.
+        /// <paramref name="t"/> is in pitches, with the crest starting on the whole numbers.
+        /// </summary>
+        public double Share(double t, double play)
+        {
+            t -= play;
+            t -= Math.Floor(t);
+            double crest = Crest - 2 * play, root = Root + 2 * play;
+            if (t <= crest) return 0.0;
+            if (t <= crest + Flank) return (t - crest) / Flank;
+            if (t <= crest + Flank + root) return 1.0;
+            return (1.0 - t) / Flank;
+        }
+    }
+
     /// <summary>The part, centred on its own origin with its axis along Z. A bolt has its head down.</summary>
     public static Mesh Build(ThreadOptions options)
     {
+        var made = RightHanded(options);
+        if (!options.LeftHand) return made;
+
+        // Seen in a mirror, and so with every triangle the other way round.
+        var turned = new List<int>(made.Indices.Count);
+        for (int i = 0; i + 2 < made.Indices.Count; i += 3) turned.AddRange([made.Indices[i], made.Indices[i + 2], made.Indices[i + 1]]);
+        return new Mesh(made.Positions.Select(p => p with { Y = -p.Y }), turned);
+    }
+
+    private static Mesh RightHanded(ThreadOptions options)
+    {
         var o = options.Sane();
+        var form = Profile.Of(o.Form);
 
         double radius = o.Diameter / 2.0;
         double pitch = o.Pitch;
-        double depth = DepthPerPitch * pitch;
+        double depth = form.Depth * pitch;
         double gap = o.Clearance / 4.0;
         double height = o.ThreadLength;
         int segments = Segments(radius);
 
-        // Lead in over a pitch, or less on a part too short to spare it at both ends.
-        double lead = Math.Min(pitch, height / 3.0);
+        // Moving a surface in by the gap opens a gently sloping flank with it, and hardly opens a
+        // trapezoid's, which is nearly level: a screw with all its clearance over the crests bound on its
+        // sides. So its teeth are made thinner too, by as much as would open a standard thread's.
+        double play = o.Form == ThreadForm.Trapezoidal ? Math.Min(0.5 * gap / pitch, 0.1) : 0.0;
+
+        // Lead in over a pitch, or less on a part too short to spare it at both ends. Over two for one to
+        // be printed without support, since the lead-in is a slope as well.
+        double lead = Math.Min(o.Form == ThreadForm.Printable ? 2 * pitch : pitch, height / 3.0);
         double Fade(double z) => Math.Clamp(Math.Min(z, height - z) / lead, 0.0, 1.0);
 
         if (o.Kind is ThreadKind.Rod or ThreadKind.Bolt)
         {
             var rod = new HelicalSurface(pitch, height, lead, segments,
-                (t, z) => radius - gap - depth + depth * (1.0 - Share(t)) * Fade(z));
+                (t, z) => radius - gap - depth + depth * (1.0 - form.Share(t, play)) * Fade(z), form.Corners(play));
             rod.Build(outward: true);
             rod.Disc(top: false);
 
@@ -229,7 +345,7 @@ public static class Threads
         // nut is never tighter than its numbers, whatever the segment count.
         double outwards = 1.0 / Math.Cos(Math.PI / segments);
         var hole = new HelicalSurface(pitch, height, lead, segments,
-            (t, z) => (radius + gap - depth * Share(t) * Fade(z)) * outwards);
+            (t, z) => (radius + gap - depth * form.Share(t, -play) * Fade(z)) * outwards, form.Corners(-play));
 
         if (o.Kind == ThreadKind.HoleCutter)
         {
@@ -256,26 +372,6 @@ public static class Threads
     }
 
     /// <summary>
-    /// How far down the profile the surface is at this point along the thread, from 0 on the crest
-    /// to 1 in the root. <paramref name="t"/> is in pitches, with the crest starting on the whole numbers.
-    /// </summary>
-    private static double Share(double t)
-    {
-        t -= Math.Floor(t);
-        if (t <= Crest) return 0.0;
-        if (t <= Crest + Flank) return (t - Crest) / Flank;
-        if (t <= Crest + Flank + Root) return 1.0;
-        return (1.0 - t) / Flank;
-    }
-
-    private const double Crest = 1.0 / 8.0;
-    private const double Root = 1.0 / 4.0;
-    private const double Flank = 5.0 / 16.0;
-
-    /// <summary>Where along each pitch the profile turns a corner: into a flank, the root, a flank, the crest.</summary>
-    private static readonly double[] Corners = [0.0, Crest, Crest + Flank, Crest + Flank + Root];
-
-    /// <summary>
     /// The thread's surface over angle and height, and the ends that close it.
     ///
     /// The helical lines are numbered upwards: line j is corner j % 4 of turn j / 4, and it reaches
@@ -294,7 +390,7 @@ public static class Threads
         private readonly double snap;
         private readonly Func<double, double, double> radius;
 
-        /// <summary>Where along a pitch the profile turns its corners. A worm's are not a screw's.</summary>
+        /// <summary>Where along a pitch the profile turns its corners.</summary>
         private readonly double[] corners;
 
         private readonly Dictionary<(int, int, int), int> ids = new();
@@ -308,9 +404,9 @@ public static class Threads
         /// <param name="lead">How far the lead-in runs from each end.</param>
         /// <param name="radius">The radius at a phase along the thread, in pitches, and a height.</param>
         public HelicalSurface(double pitch, double height, double lead, int segments,
-                              Func<double, double, double> radius, double[]? corners = null)
+                              Func<double, double, double> radius, double[] corners)
         {
-            this.corners = corners ?? Corners;
+            this.corners = corners;
             this.pitch = pitch;
             this.height = height;
             this.segments = segments;

@@ -112,7 +112,33 @@ The test models and guides of phase 4 are the material for the videos.
 
 ## 6. Then: look at Simply 3D
 
-- [ ] Go through its features and list the ones worth having here, for a decision on each.
+- [x] Go through its features and list the ones worth having here, for a decision on each. Done on
+      24 December 2026 with [Simply3D](https://github.com/p3tr0s/Simply3D) 0.4.3, from its README and
+      releases. It is GPL-3.0: its ideas may be used, its code may not.
+
+For 5.0.0:
+
+- [ ] **Printer presets**: pick the printer, and the plate gets its size and height. With phase 3
+- [x] **More threads**: inch sizes (UNC), trapezoidal, left-hand, and a 45 degree profile that prints
+      without supports
+
+To be decided:
+
+- **Box selection**: drag a box round the parts to select them
+
+Nice to have:
+
+- [ ] **Split to fit the printer**: a part too big for the plate cut into pieces that fit, joined by pins
+      or pegs, each piece on a plate of its own. Several plates shown side by side would be a step of
+      its own: there is one plate in the view now, and a part's plate is only a number
+- [ ] **Print check: thin walls**, and places that start in mid-air
+- [ ] **Sketch on a face**, then add to the part or cut into it
+
+Not now: **paint on the model** with a brush or a fill, for printing in several filaments. Booleans,
+repair and saving would all have to carry the paint, not only the view.
+
+Left for later: live holes, support fins, gyroid, PLY files, springs, an update check. Not wanted:
+sculpting, sums in number boxes.
 
 ## Future
 

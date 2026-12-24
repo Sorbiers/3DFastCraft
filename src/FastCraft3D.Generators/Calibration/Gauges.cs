@@ -90,6 +90,7 @@ public sealed class ThreadFitTest : Generator<ThreadFitTest.Settings>
 
     public sealed record Settings(
         [Choice("Size")] ThreadSize Size = ThreadSize.M8,
+        [Choice("Profile", Hint = "Each wants a clearance of its own: test the one you will print")] ThreadProfile Profile = ThreadProfile.Standard,
         [Length("Diameter", 3, 30), ShowWhen(nameof(Size), ThreadSize.Custom)] float Diameter = 8f,
         [Length("Pitch", 0.5, 4), ShowWhen(nameof(Size), ThreadSize.Custom)] float Pitch = 1.25f,
         [Number("First clearance", 0, 1, UnitText = "mm", Hint = "On the diameter, between bolt and nut")] float From = 0.1f,
@@ -107,10 +108,16 @@ public sealed class ThreadFitTest : Generator<ThreadFitTest.Settings>
 
     private static (float Diameter, float Pitch) Thread(Settings s)
     {
-        foreach (var m in Threads.Metric)
-            if (m.Name == s.Size.ToString()) return (m.Diameter, m.Pitch);
-        return (s.Diameter, s.Pitch);
+        return ThreadSizes.Of(s.Size) is { } m ? (m.Diameter, m.Pitch) : (s.Diameter, s.Pitch);
     }
+
+    protected override Settings Adjust(Settings before, Settings after, string changed) => changed switch
+    {
+        nameof(Settings.Size) => after with { Profile = (ThreadProfile)ThreadSizes.FormFor(after.Size, (ThreadForm)after.Profile) },
+        nameof(Settings.Profile) when ThreadSizes.SizeFor(after.Size, (ThreadForm)after.Profile) == ThreadSize.Custom && ThreadSizes.Of(after.Size) is { } m =>
+            after with { Size = ThreadSize.Custom, Diameter = m.Diameter, Pitch = m.Pitch },
+        _ => after
+    };
 
     protected override IEnumerable<string> Check(Settings s, Printer printer)
     {
@@ -128,7 +135,8 @@ public sealed class ThreadFitTest : Generator<ThreadFitTest.Settings>
         float body = d + 2 * MathF.Max(4f, d * 0.5f);
         float ring = (body - d) / 2f;
         var parts = new List<(string, string, Mesh, Matrix4x4?)>();
-        string size = s.Size == ThreadSize.Custom ? $"M{d:0.#}" : s.Size.ToString();
+        var form = ThreadSizes.FormFor(s.Size, (ThreadForm)s.Profile);
+        string size = ThreadSizes.Of(s.Size)?.Name ?? $"{(form == ThreadForm.Trapezoidal ? "Tr" : "M")}{d:0.#}";
 
         for (int i = 0; i < s.Pairs; i++)
         {
@@ -140,7 +148,7 @@ public sealed class ThreadFitTest : Generator<ThreadFitTest.Settings>
             foreach (var kind in new[] { ThreadKind.Bolt, ThreadKind.Nut })
             {
                 var options = new ThreadOptions(kind, d, pitch, MathF.Max(8f, 1.5f * d), c, NutBody.Round, body, MathF.Max(4f, 0.8f * d))
-                    { HeadHeight = MathF.Max(3f, 0.6f * d) }.Sane();
+                    { HeadHeight = MathF.Max(3f, 0.6f * d), Form = form }.Sane();
                 var mesh = Threads.Build(options);
                 if (mesh.TriangleCount == 0 || !mesh.CheckHealth().IsWatertight)
                     throw new Refusal($"The {(kind == ThreadKind.Nut ? "nut" : "bolt")} at {text} mm does not close. A slightly different size.");
