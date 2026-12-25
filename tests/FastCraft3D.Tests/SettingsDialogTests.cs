@@ -51,6 +51,19 @@ public class SettingsDialogTests
         Assert.DoesNotContain("Axes", Shown());
         Assert.Contains("Axes and grid labels", Shown());
         Assert.Contains("Shadows", Shown());
+
+        // What its menu had a page of its own for, beside this window.
+        pages.SelectedIndex = 2;
+        Settle();
+        Assert.Contains("Snapping", Shown());
+        var snapping = All<CheckBox>(pages).Single(c => AutomationProperties.GetAutomationId(c) == "SettingsSnapping");
+        snapping.IsChecked = true;
+        Assert.Equal(1, model.SnapStep);
+        All<CheckBox>(pages).Single(c => AutomationProperties.GetAutomationId(c) == "SettingsCollision").IsChecked = true;
+        Assert.True(model.StopOnContact);
+        model.UiMode = model.UiModes.Single(m => m.Level == UiLevel.Advanced);
+        Settle();
+        Assert.DoesNotContain("Snapping", Shown());
     });
 
     [Fact]

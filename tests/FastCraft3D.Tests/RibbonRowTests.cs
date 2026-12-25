@@ -202,10 +202,22 @@ public class RibbonRowTests(ITestOutputHelper output)
 
         scroller.ScrollToEnd();
         Settle();
-        model.BeginProfileCommand.Execute(null);
+        model.Scene.Objects[0].IsSelected = true;
+        model.RefreshSelection();
+        model.BeginSplitCommand.Execute(null);
+        Settle();
+        AssertInSight("SplitPanel");
+        if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder) Save(side, Path.Combine(folder, "side-whole.png"));
+
+        // And one of those that stay open while working, asked for the same way.
+        model.IsProfileOpen = true;
         Settle();
         AssertInSight("ProfilePanel");
-        if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder) Save(side, Path.Combine(folder, "side-whole.png"));
+        side.Height = 1100;
+        window.Height = root.Height = 1100;
+        Settle();
+        if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } again) Save(side, Path.Combine(again, "side-profile.png"));
+        side.Height = window.Height = root.Height = 700;
 
         void AssertInSight(string id)
         {

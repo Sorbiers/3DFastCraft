@@ -46,6 +46,43 @@
             </Setter>
         </Style>
 
+        <!-- The same, staying down until what it waits for is done. -->
+        <Style x:Key="PanelToggle" TargetType="ToggleButton">
+            <Setter Property="MinWidth" Value="62" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF2C3037" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Chrome" Background="#FFDFE8F3" BorderThickness="1"
+                                BorderBrush="#FFA9BCD4" CornerRadius="3" Padding="10,4">
+                            <TextBlock Text="{TemplateBinding Content}" FontSize="12"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFCDDBEC" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFB9CCE3" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceChosen}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#FFA8AEB6" />
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFF1F4F8" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#FFDCE2EA" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="ToolButton" TargetType="Button">
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="MinWidth" Value="68" />
@@ -450,35 +487,6 @@
             </Setter>
         </Style>
 
-        <!-- An on/off switch, as 3D Builder's settings had: a pill with a knob, and the word beside it. -->
-        <Style x:Key="SwitchToggle" TargetType="ToggleButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <Border x:Name="Track" Width="42" Height="20" CornerRadius="10" BorderThickness="1.5"
-                                    BorderBrush="#FF33383F" Background="Transparent">
-                                <Ellipse x:Name="Knob" Width="10" Height="10" Fill="#FF33383F"
-                                         HorizontalAlignment="Left" Margin="4,0" />
-                            </Border>
-                            <TextBlock x:Name="Word" Text="Off" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="#FF5A5F66" />
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="#FF1D5FA8" />
-                                <Setter TargetName="Track" Property="BorderBrush" Value="#FF1D5FA8" />
-                                <Setter TargetName="Knob" Property="Fill" Value="White" />
-                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
-                                <Setter TargetName="Word" Property="Text" Value="On" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- A drop-down button of the ribbon: as a ribbon button, with an arrow after its name. See RibbonGroup. -->
         <Style x:Key="RibbonMenuButton" TargetType="ToggleButton">
             <Setter Property="MinWidth" Value="68" />
@@ -569,36 +577,6 @@
                     <Setter Property="view:Pictogram.Lines" Value="{StaticResource PicCutY}" />
                 </DataTrigger>
             </Style.Triggers>
-        </Style>
-
-        <!-- Units as a set of round choices in two columns, as 3D Builder's settings had them: a list
-             whose rows draw as radio buttons, so the choice is the list's selection. -->
-        <Style x:Key="RadioList" TargetType="ListBox">
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="ItemsPanel">
-                <Setter.Value>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="2" />
-                    </ItemsPanelTemplate>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="ItemContainerStyle">
-                <Setter.Value>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="Cursor" Value="Hand" />
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <RadioButton Content="{Binding}" Margin="0,4" IsHitTestVisible="False" Focusable="False"
-                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" />
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
@@ -1351,9 +1329,9 @@
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Plate" Tag="{StaticResource IconPlate}"
                                   IsChecked="{Binding ShowPlate}"
                                   ToolTip="Show or hide the build plate" />
-                    <Button Style="{StaticResource ToolButton}" Content="Profile" Tag="{StaticResource IconProfile}"
-                            Command="{Binding BeginProfileCommand}" AutomationProperties.AutomationId="Profile"
-                            ToolTip="Look inside with a plane, as Split's but cutting nothing: slide and turn it, mark what it goes through in a color, and save a picture of it. Works on what is selected, or on everything if nothing is." />
+                    <ToggleButton Style="{StaticResource ToolToggle}" Content="Profile" Tag="{StaticResource IconProfile}"
+                                  IsChecked="{Binding IsProfileOpen, Mode=TwoWay}" AutomationProperties.Name="Profile" AutomationProperties.AutomationId="Profile"
+                                  ToolTip="Look inside with a plane that cuts nothing: slide and turn it, mark what it goes through in a color, and save a picture of it. Parts can be selected, moved and changed with it open. To look into some of them only, hide the rest." />
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Overhangs" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconOverhang}"
                                   IsChecked="{Binding ShowOverhangs, Mode=TwoWay}" MinWidth="76"
                                   AutomationProperties.Name="Overhangs"
@@ -1609,7 +1587,7 @@
                 </ToggleButton.Style>
             </ToggleButton>
             <Popup x:Name="ClassicMenu" PlacementTarget="{Binding ElementName=ClassicMenuButton}" Placement="Bottom"
-                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Closed="OnClassicMenuClosed"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
                    IsOpen="{Binding IsChecked, ElementName=ClassicMenuButton, Mode=TwoWay}">
                 <Border Background="White" BorderBrush="#FFD8DBE0" BorderThickness="1" Margin="0,0,8,8" TextElement.FontSize="14">
                     <Border.Effect>
@@ -1645,31 +1623,11 @@
                                 ToolTip="The links that open this scene and the web projects in a browser on another computer" />
                         <Button Style="{StaticResource MenuRowButton}" Content="Feedback" Tag="{StaticResource IconFeedback}"
                                 Click="OnClassicFeedback" ToolTip="Report a problem, suggest something or ask" />
-                        <ToggleButton x:Name="ClassicSettingsToggle" Style="{StaticResource MenuRowButton}" Content="Settings"
-                                      Tag="{StaticResource IconSettings}" ToolTip="Units, snapping and collision" />
+                        <Button Style="{StaticResource MenuRowButton}" Content="Settings" Tag="{StaticResource IconSettings}"
+                                Click="OnClassicSettings" ToolTip="Units, snapping, collision, the view, printing and AI" />
                         <Button Style="{StaticResource MenuRowButton}" Content="About" Tag="{StaticResource IconAbout}"
                                 Click="OnClassicAbout" ToolTip="Version, license and where the source lives" />
                     </StackPanel>
-
-                    <!-- Settings, beside the menu as 3D Builder opened them. App color mode is left
-                         out: the app has only the light one. -->
-                    <Border Width="250" Background="#FFF6F7F9" BorderBrush="#FFE3E6EA" BorderThickness="1,0,0,0" Padding="18,14"
-                            Visibility="{Binding IsChecked, ElementName=ClassicSettingsToggle, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="Units" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,0,0,4" />
-                            <ListBox Style="{StaticResource RadioList}" ItemsSource="{Binding Units}"
-                                     SelectedItem="{Binding Unit, Mode=TwoWay}" AutomationProperties.Name="Units"
-                                     ToolTip="The unit the boxes read in. Models are stored and exported in millimeters." />
-
-                            <TextBlock Text="Snapping" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
-                            <ToggleButton Style="{StaticResource SwitchToggle}" IsChecked="{Binding Snapping, Mode=TwoWay}"
-                                          AutomationProperties.Name="Snapping" ToolTip="Moves snap to whole millimeters" />
-
-                            <TextBlock Text="Collision" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
-                            <ToggleButton Style="{StaticResource SwitchToggle}" IsChecked="{Binding StopOnContact, Mode=TwoWay}"
-                                          AutomationProperties.Name="Collision" ToolTip="A part being moved stops where it meets another rather than passing through it (C)" />
-                        </StackPanel>
-                    </Border>
                     </StackPanel>
                 </Border>
             </Popup>
@@ -1994,79 +1952,10 @@
                 <ScrollViewer x:Name="SideScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <StackPanel view:LabelColumn.Fit="True" view:OpensInSight.IsOn="True">
 
-                <!-- Profile: Split's plane, to look inside with. No Split button, and one side always gone. -->
-                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
-                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
-                        AutomationProperties.AutomationId="ProfilePanel"
-                        Visibility="{Binding IsProfileMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow StripHeight="40">
-                        <TextBlock view:BarSkin.In="Hidden" Text="Profile" FontWeight="SemiBold" Margin="0,0,0,12" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <TextBlock Text="Axis" Style="{StaticResource FieldLabel}" Width="60" />
-                            <view:Choices>
-                                <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPlaneX}" view:Pictogram.Lines="{StaticResource PicBlock}" GroupName="ProfileAxis" Content="X" IsChecked="{Binding SplitAcrossX, Mode=TwoWay}" />
-                                <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPlaneY}" view:Pictogram.Lines="{StaticResource PicBlock}" GroupName="ProfileAxis" Content="Y" IsChecked="{Binding SplitAcrossY, Mode=TwoWay}" />
-                                <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPlaneZ}" view:Pictogram.Lines="{StaticResource PicBlock}" GroupName="ProfileAxis" Content="Z" IsChecked="{Binding SplitAcrossZ, Mode=TwoWay}" />
-                            </view:Choices>
-                        </StackPanel>
-                        <Slider Margin="0,0,0,8" view:BarSkin.In="Hidden" Minimum="{Binding SplitMinimum}" Maximum="{Binding SplitMaximum}"
-                                Value="{Binding SplitOffset, Mode=TwoWay}" />
-                        <TextBlock view:BarSkin.In="Hidden" Margin="0,0,0,12" Foreground="#FF5A5F66">
-                            <Run Text="Offset " /><Run Text="{Binding SplitOffset, StringFormat=N2}" /><Run Text=" mm" />
-                        </TextBlock>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <TextBlock Text="Keep" Style="{StaticResource FieldLabel}" Width="60" />
-                            <view:Choices>
-                                <RadioButton Style="{StaticResource HalfRadio}" GroupName="ProfileKeep" Content="{Binding KeepFrontLabel}" IsChecked="{Binding ProfileKeepsFront, Mode=TwoWay}" />
-                                <RadioButton Style="{StaticResource HalfRadio}" GroupName="ProfileKeep" Content="{Binding KeepBackLabel}" IsChecked="{Binding ProfileKeepsBack, Mode=TwoWay}" />
-                            </view:Choices>
-                        </StackPanel>
-
-                        <CheckBox view:BarSkin.Text="Hide plane" Content="Hide the cutting plane" Margin="0,4,0,8"
-                                  IsChecked="{Binding HideProfilePlane, Mode=TwoWay}" AutomationProperties.AutomationId="HideProfilePlane"
-                                  ToolTip="Take the orange sheet away and leave its handles, to see the model in its own colors" />
-                        <CheckBox Content="Show profile" Margin="0,4,0,8"
-                                  IsChecked="{Binding ShowProfile, Mode=TwoWay}" AutomationProperties.AutomationId="ShowProfile"
-                                  ToolTip="Mark what the plane goes through in one color. Off leaves each part its own" />
-                        <CheckBox view:BarSkin.Text="Outlines" Content="Show outlines" Margin="0,4,0,8"
-                                  IsChecked="{Binding OutlineProfile, Mode=TwoWay}" AutomationProperties.AutomationId="OutlineProfile"
-                                  ToolTip="A dark line round each part where it is cut, so parts that touch can be told apart. In the snapshot too" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12"
-                                    Visibility="{Binding ShowProfile, Converter={StaticResource BoolToVisibility}}">
-                            <Border Width="22" Height="22" Margin="0,0,8,0" BorderBrush="#FF33383F" BorderThickness="1"
-                                    Background="{Binding ProfileColour, Converter={StaticResource ColourToBrush}}" ToolTip="The color of the profile" />
-                            <ItemsControl ItemsSource="{Binding OverhangSwatches}" Focusable="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource SwatchButton}" Width="22"
-                                                Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
-                                                ToolTip="{Binding Name}" CommandParameter="{Binding Colour}"
-                                                Command="{Binding DataContext.SetProfileColourCommand,
-                                                                  RelativeSource={RelativeSource AncestorType=Window}}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Button Content="Custom..." Style="{StaticResource PanelButton}" Command="{Binding PickProfileColourCommand}" Margin="8,0,0,0" ToolTip="Pick any color" />
-                        </StackPanel>
-                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-                            <Button Content="Snapshot..." Style="{StaticResource PanelButton}" Command="{Binding SaveProfileCommand}"
-                                    AutomationProperties.AutomationId="ProfileSnapshot"
-                                    ToolTip="Save a flat picture (PNG), seen square on to the plane whichever way the view is turned. With Show profile on, only the profile; off, all that is left of the model" />
-                            <Button Content="Close" Style="{StaticResource PanelButton}" Command="{Binding CloseProfileCommand}" />
-                        </StackPanel>
-                    </view:ColumnFlow>
-                </Border>
-
                 <!-- Split panel, shown only while a split is being set up. Blue like every other
                      tool's panel; beige is kept for printing advice. -->
                 <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
-                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3">
+                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3" AutomationProperties.AutomationId="SplitPanel">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -2465,6 +2354,9 @@
                                 <ComboBoxItem Content="5 mm" />
                             </ComboBox>
                         </StackPanel>
+                        <CheckBox Content="Show parts from above" Margin="0,4,0,8" IsChecked="{Binding SketchOverParts, Mode=TwoWay}"
+                                  IsEnabled="{Binding HasPartsToSketchOver}" AutomationProperties.AutomationId="SketchOverParts"
+                                  ToolTip="Lay the outlines of what is on the plate under the sketch, as seen from straight above and to scale, to draw by. With Profile open, as it has cut them" />
                         <TextBlock Text="{Binding SketchMessage}" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
                         <TextBlock Text="{Binding SketchReadout}" TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,12" />
                         <WrapPanel Margin="0,0,0,12">
@@ -3381,6 +3273,83 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Profile: a plane to look inside with. A way of looking, as Overhangs is: parts are
+                     selected and changed with it open. See MainViewModel.Profile. -->
+                <Border Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                        BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
+                        AutomationProperties.AutomationId="ProfilePanel"
+                        Visibility="{Binding IsProfileOpen, Converter={StaticResource BoolToVisibility}}">
+                    <view:ColumnFlow>
+                        <TextBlock Text="Profile" FontWeight="SemiBold" Margin="0,0,0,12" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <TextBlock Text="Axis" Style="{StaticResource FieldLabel}" Width="60" />
+                            <view:Choices>
+                                <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPlaneX}" view:Pictogram.Lines="{StaticResource PicBlock}" GroupName="ProfileAxis" Content="X" IsChecked="{Binding SplitAcrossX, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPlaneY}" view:Pictogram.Lines="{StaticResource PicBlock}" GroupName="ProfileAxis" Content="Y" IsChecked="{Binding SplitAcrossY, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPlaneZ}" view:Pictogram.Lines="{StaticResource PicBlock}" GroupName="ProfileAxis" Content="Z" IsChecked="{Binding SplitAcrossZ, Mode=TwoWay}" />
+                            </view:Choices>
+                        </StackPanel>
+                        <Slider Margin="0,0,0,8" Minimum="{Binding SplitMinimum}" Maximum="{Binding SplitMaximum}"
+                                Value="{Binding SplitOffset, Mode=TwoWay}" />
+                        <TextBlock Margin="0,0,0,8" Foreground="#FF5A5F66">
+                            <Run Text="Offset " /><Run Text="{Binding SplitOffset, StringFormat=N2}" /><Run Text=" mm" />
+                        </TextBlock>
+                        <ToggleButton Style="{StaticResource PanelToggle}" Content="Put on a face" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                      IsChecked="{Binding ProfilePicksFace, Mode=TwoWay}" AutomationProperties.AutomationId="ProfileOnFace"
+                                      ToolTip="Then click a face: the plane goes flat on it, and slides in from there" />
+                        <TextBlock Text="The selected part has the handles now. Deselect it to get the plane's back; the slider works either way."
+                                   TextWrapping="Wrap" Foreground="#FF5A6470" FontSize="11" Margin="0,0,0,12"
+                                   Visibility="{Binding ProfileHandlesAway, Converter={StaticResource BoolToVisibility}}" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <TextBlock Text="Keep" Style="{StaticResource FieldLabel}" Width="60" />
+                            <view:Choices>
+                                <RadioButton Style="{StaticResource HalfRadio}" GroupName="ProfileKeep" Content="{Binding KeepFrontLabel}" IsChecked="{Binding ProfileKeepsFront, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource HalfRadio}" GroupName="ProfileKeep" Content="{Binding KeepBackLabel}" IsChecked="{Binding ProfileKeepsBack, Mode=TwoWay}" />
+                            </view:Choices>
+                        </StackPanel>
+
+                        <CheckBox Content="Hide the cutting plane" Margin="0,4,0,8"
+                                  IsChecked="{Binding HideProfilePlane, Mode=TwoWay}" AutomationProperties.AutomationId="HideProfilePlane"
+                                  ToolTip="Take the orange sheet away and leave its handles, to see the model in its own colors" />
+                        <CheckBox Content="Show profile" Margin="0,4,0,8"
+                                  IsChecked="{Binding ShowProfile, Mode=TwoWay}" AutomationProperties.AutomationId="ShowProfile"
+                                  ToolTip="Mark what the plane goes through in one color. Off leaves each part its own" />
+                        <CheckBox Content="Show outlines" Margin="0,4,0,8"
+                                  IsChecked="{Binding OutlineProfile, Mode=TwoWay}" AutomationProperties.AutomationId="OutlineProfile"
+                                  ToolTip="A dark line round each part where it is cut, so parts that touch can be told apart. In the snapshot too" />
+                        <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowProfile, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Border Width="22" Height="22" Margin="0,0,8,0" BorderBrush="#FF33383F" BorderThickness="1"
+                                    Background="{Binding ProfileColour, Converter={StaticResource ColourToBrush}}" ToolTip="The color of the profile" />
+                            <ItemsControl ItemsSource="{Binding OverhangSwatches}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SwatchButton}" Width="22"
+                                                Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
+                                                ToolTip="{Binding Name}" CommandParameter="{Binding Colour}"
+                                                Command="{Binding DataContext.SetProfileColourCommand,
+                                                                  RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <Button Content="Custom..." Style="{StaticResource PanelButton}" Command="{Binding PickProfileColourCommand}" HorizontalAlignment="Left" ToolTip="Pick any color" />
+                        </StackPanel>
+                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                            <Button Content="Snapshot..." Style="{StaticResource PanelButton}" Command="{Binding SaveProfileCommand}"
+                                    AutomationProperties.AutomationId="ProfileSnapshot"
+                                    ToolTip="Save a flat picture (PNG), seen square on to the plane whichever way the view is turned. With Show profile on, only the profile; off, all that is left of the model" />
+                            <Button Content="Close" Style="{StaticResource PanelButton}" Command="{Binding CloseProfileCommand}" />
+                        </StackPanel>
+                    </view:ColumnFlow>
+                </Border>
+
                 <!-- Overhangs: which faces will need support, and how they are marked. Not a tool
                      either - Close here is the same switch as the ribbon's own toggle. -->
                 <Border Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
@@ -4025,7 +3994,7 @@
             <Border VerticalAlignment="Bottom" HorizontalAlignment="Center"
                     Margin="0,0,0,18" Padding="6,4" CornerRadius="6"
                     Background="#F2FFFFFF" BorderBrush="#FFC8CCD2" BorderThickness="1"
-                    Visibility="{Binding IsSplitMode, Converter={StaticResource BoolToVisibility}}">
+                    Visibility="{Binding ShowPlaneBar, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <ToggleButton Style="{StaticResource ModeButton}" ToolTip="Slide the plane along its own facing"
                                   AutomationProperties.Name="Move the plane"
@@ -4093,7 +4062,7 @@
             <Grid Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
             <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" CornerRadius="2"
                     Background="#F7FFFFFF" BorderBrush="#FFD5D9DE" BorderThickness="1"
-                    Visibility="{Binding IsSplitMode, Converter={StaticResource BoolToVisibility}}">
+                    Visibility="{Binding ShowPlaneBar, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <ToggleButton Style="{StaticResource ClassicModeButton}" ToolTip="Slide the plane along its own facing"
                                   AutomationProperties.Name="Move the plane"

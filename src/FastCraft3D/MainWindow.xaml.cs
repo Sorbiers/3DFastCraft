@@ -856,6 +856,7 @@ public partial class MainWindow : Window
         if (!gizmo.TryBeginDrag(e.GetPosition(GizmoLayer), e.OriginalSource)) return;
 
         GizmoLayer.CaptureMouse();
+        ProfileFollowsDrag();
         e.Handled = true;
     }
 
@@ -915,6 +916,7 @@ public partial class MainWindow : Window
         // A Library part resized by its handles is made again at that size, now it is let go.
         viewModel.SettleHeldSize();
         viewModel.RefreshSelection();
+        ProfileFollowsDrag();
         e.Handled = true;
     }
 
@@ -1133,6 +1135,12 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>With Profile open, a part taken up is shown whole and one let go of is cut: at once, not when the throttle allows.</summary>
+    private void ProfileFollowsDrag()
+    {
+        if (viewModel.ProfileCuts) RefreshSplitPreview(now: true);
+    }
+
     /// <summary>Keeps the split handles on the plane, and hides them outside split mode.</summary>
     private bool splitPreviewStale;
     private bool connectorMarksStale;
@@ -1143,9 +1151,9 @@ public partial class MainWindow : Window
     {
         if (splitGizmo is null) return;
 
-        var selection = viewModel.Scene.Selection;
+        var selection = viewModel.PlaneSubjects;
         bool extrude = viewModel.IsExtrudeMode;
-        bool on = (viewModel.IsSplitMode || extrude) && selection.Count > 0;
+        bool on = (viewModel.IsSplitMode || extrude || viewModel.ProfileHandles) && selection.Count > 0;
 
         // Centred on everything the plane will cut, not on whichever object came first.
         var bounds = Bounds.Empty;
@@ -1171,7 +1179,7 @@ public partial class MainWindow : Window
 
         if (gizmo is null) return;
         if (gizmo.NeedsReposition || gizmo.IsStale()) gizmo.Reposition();
-        if (viewModel.IsSplitMode || viewModel.IsExtrudeMode) splitGizmo?.Reposition();
+        if (viewModel.IsSplitMode || viewModel.IsExtrudeMode || viewModel.ProfileHandles) splitGizmo?.Reposition();
         SettleSplitPreview();
         SettleConnectorMarks();
         if (viewModel.IsEmbossMode || viewModel.IsEngraveMode || viewModel.IsWallMountMode || viewModel.IsEditHoleMode) placeGizmo?.Reposition();
@@ -1491,6 +1499,14 @@ public partial class MainWindow : Window
             return; // unhandled, so the camera gesture takes over
         }
 
+        // Profile's plane is to go on the next face clicked.
+        if (viewModel.ProfilePicksFace && viewModel.ProfileCuts)
+        {
+            viewModel.PutProfileOn(target, ToVector3(hit!.PointHit), NormalAt(hit));
+            e.Handled = true;
+            return;
+        }
+
         // Measuring takes over the click before anything else does; the tape is the only
         // thing a click means while it is out.
         if (viewModel.IsMeasureMode)
@@ -1688,7 +1704,7 @@ public partial class MainWindow : Window
         void Consider(Vector3 p, double reach)
         {
             float depth = Vector3.Dot(p, view);
-            if (depth > hidden) return;
+            if (depth > hidden || viewModel.TakenAwayByProfile(p)) return;
             if (Vector3.Cross(p - origin, direction).Length() > reachMm * 2) return;
             if (!projector.TryProject(p, out var at)) return;
 
@@ -2022,6 +2038,7 @@ public partial class MainWindow : Window
             // A few pixels of slop so a click with a shaky hand is still a click.
             if (IsClick(screen, dragStartScreen)) return;
             dragMoved = true;
+            ProfileFollowsDrag();
 
             if (!viewModel.CanDragParts)
                 viewModel.Status = "Move lock is on - choose Move in the bar below to drag a part, or use its arrows";
@@ -2152,6 +2169,7 @@ public partial class MainWindow : Window
         dragObjects = [];
         dragBefore = [];
         viewModel.RefreshSelection();
+        ProfileFollowsDrag();
     }
 
     /// <summary>
@@ -2670,6 +2688,8 @@ public partial class MainWindow : Window
             if (e.PropertyName != "ConnectorPoints") renderer?.ShowHandFace(viewModel.HandView?.Face);
         }
 
+        if (e.PropertyName is nameof(MainViewModel.SketchBackdrop)) renderer?.ShowSketchBackdrop(viewModel.SketchBackdrop);
+
         if (e.PropertyName is nameof(MainViewModel.SplitGizmoMode) && splitGizmo is not null)
             splitGizmo.Mode = viewModel.SplitGizmoMode;
 
@@ -2679,6 +2699,8 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.SplitOffset)
             or nameof(MainViewModel.IsExtrudeMode)
             or nameof(MainViewModel.ExtrudeHeightMillimetres)
+            or nameof(MainViewModel.ProfileCuts)
+            or nameof(MainViewModel.ProfileHandles)
             or nameof(MainViewModel.Selected))
         {
             RefreshSplitGizmo();
@@ -2695,6 +2717,8 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.SplitKeep)
             or nameof(MainViewModel.SplitOffcut)
             or nameof(MainViewModel.SplitFillsCut)
+            or nameof(MainViewModel.ProfileCuts)
+            or nameof(MainViewModel.ProfileKeep)
             or nameof(MainViewModel.ShowProfile)
             or nameof(MainViewModel.OutlineProfile)
             or nameof(MainViewModel.ProfileColour)
@@ -2708,6 +2732,7 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.SplitNormal)
             or nameof(MainViewModel.SplitOffset)
             or nameof(MainViewModel.SplitPlaneVisible)
+            or nameof(MainViewModel.ProfileCuts)
             or nameof(MainViewModel.IsExtrudeMode)
             or nameof(MainViewModel.ExtrudeHeightMillimetres))
         {
@@ -2728,7 +2753,7 @@ public partial class MainWindow : Window
 
         if (!viewModel.SplitPlaneVisible && !viewModel.IsExtrudeMode) return;
 
-        var selection = viewModel.Scene.Selection;
+        var selection = viewModel.PlaneSubjects;
         if (selection.Count == 0) return;
 
         // One plane cuts everything selected, so the slab has to span the whole group.
@@ -2930,7 +2955,7 @@ public partial class MainWindow : Window
     {
         if (renderer is null) return;
 
-        if (!viewModel.IsSplitMode && viewModel.ConnectorPlane is null)
+        if (!viewModel.IsSplitMode && viewModel.ConnectorPlane is null && !viewModel.ProfileCuts)
         {
             splitPreviewStale = false;
             RefreshFocus();
@@ -2957,10 +2982,23 @@ public partial class MainWindow : Window
     private void SettleSplitPreview()
     {
         if (!splitPreviewStale || renderer is null) return;
-        if (!viewModel.IsSplitMode && viewModel.ConnectorPlane is null) return;
+        bool splitting = viewModel.IsSplitMode || viewModel.ConnectorPlane is not null;
+        if (!splitting && !viewModel.ProfileCuts) return;
         if (splitPreviewClock.Elapsed.TotalMilliseconds < splitPreviewWait) return;
 
         splitPreviewStale = false;
+
+        if (!splitting)
+        {
+            long began = Stopwatch.GetTimestamp();
+            // Whole while it is dragged, to be seen where it goes, and cut again when it is let go.
+            bool dragging = gizmo is { IsDragging: true } || dragTarget is not null && dragMoved && viewModel.CanDragParts;
+            renderer.ShowSplit(viewModel.ProfileSubjects(dragging ? viewModel.Scene.Selection : []), viewModel.SplitNormal, viewModel.SplitOffset,
+                               viewModel.ProfileKeep, SplitOffcut.Hidden, fill: true, viewModel.CutFaceColour, viewModel.OutlineProfile, traced: true);
+            splitPreviewWait = Math.Clamp(Stopwatch.GetElapsedTime(began).TotalMilliseconds * 4, 60, 600);
+            splitPreviewClock.Restart();
+            return;
+        }
 
         // Placing by hand, the part on top is not drawn at all - see RefreshFocus - and the face
         // the two share is drawn in its place, so there is no half to fade.
@@ -2984,7 +3022,7 @@ public partial class MainWindow : Window
 
         long started = Stopwatch.GetTimestamp();
         renderer.ShowSplit(viewModel.Scene.Selection, normal, offset, keep, offcut,
-                           plane is null && viewModel.SplitFillsCut, viewModel.CutFaceColour, viewModel.CutFacesOutlined);
+                           plane is null && viewModel.SplitFillsCut);
 
         splitPreviewWait = Math.Clamp(Stopwatch.GetElapsedTime(started).TotalMilliseconds * 4, 60, 600);
         splitPreviewClock.Restart();
@@ -3504,7 +3542,12 @@ public partial class MainWindow : Window
     private void OnClassicMenuItem(object sender, RoutedEventArgs e) => ClassicMenu.IsOpen = false;
 
     /// <summary>The settings beside the menu fold away with it, so it opens as a menu again next time.</summary>
-    private void OnClassicMenuClosed(object? sender, EventArgs e) => ClassicSettingsToggle.IsChecked = false;
+
+    private void OnClassicSettings(object sender, RoutedEventArgs e)
+    {
+        ClassicMenu.IsOpen = false;
+        ShowSettings();
+    }
 
     private void OnClassicAbout(object sender, RoutedEventArgs e)
     {

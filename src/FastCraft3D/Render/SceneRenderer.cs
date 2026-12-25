@@ -107,6 +107,12 @@ public sealed class SceneRenderer : IDisposable
     private readonly Dictionary<SceneObject, LineGeometryModel3D> splitOutlines = new();
     private bool splitOutlined;
 
+    /// <summary>
+    /// Whether a selected part keeps its outline while it is drawn cut, faint. Profile's: a part moved
+    /// to the side that is taken away would be gone, with nothing to say where its handles belong.
+    /// </summary>
+    private bool splitTraced;
+
     /// <summary>What a tool has in hand, while everything else stands aside. See Focus.</summary>
     private IReadOnlyList<SceneObject>? focus;
 
@@ -646,11 +652,13 @@ public sealed class SceneRenderer : IDisposable
     /// took the transparent plane marker with it and left the whole thing looking broken.
     /// </summary>
     public void ShowSplit(IReadOnlyList<SceneObject> targets, Vector3 normal, float offset,
-                          SplitKeep keep, SplitOffcut offcut, bool fill, Vector3? faceColour = null, bool outlined = false)
+                          SplitKeep keep, SplitOffcut offcut, bool fill, Vector3? faceColour = null, bool outlined = false, bool traced = false)
     {
         Invalidate();
+        bool dressed = splitFaceColour == faceColour && splitOutlined == outlined && splitTraced == traced;
         splitFaceColour = faceColour;
         splitOutlined = outlined;
+        splitTraced = traced;
 
         // Keeping both halves throws nothing away, so there is nothing to fade or hide.
         bool showing = offcut is not SplitOffcut.Shown
@@ -664,6 +672,7 @@ public sealed class SceneRenderer : IDisposable
         }
 
         // Held facing the half that survives, so everything below reads the same way round.
+        var before = split;
         split = keep is SplitKeep.Front
             ? (normal, offset, offcut is SplitOffcut.Faded, fill)
             : (-normal, -offset, offcut is SplitOffcut.Faded, fill);
@@ -671,7 +680,11 @@ public sealed class SceneRenderer : IDisposable
         foreach (var stale in splitParts.Keys.Where(o => !targets.Contains(o)).ToList())
             Release(stale);
 
-        foreach (var o in targets) Rebuild(o);
+        // Only what is not cut there already: one moved or reshaped has been cut again as it changed,
+        // and with Profile open this is asked for at every click that selects something.
+        bool same = dressed && before == split;
+        foreach (var o in targets)
+            if (!same || !splitParts.ContainsKey(o)) Rebuild(o);
         LayerSplitFaces();
     }
 
@@ -879,7 +892,7 @@ public sealed class SceneRenderer : IDisposable
 
         // The outline is a model of its own rather than part of the solid, so left alone it
         // would hang in the air round an object that is no longer drawn.
-        if (outlines.TryGetValue(o, out var line)) line.Visibility = visual.Visibility;
+        if (outlines.TryGetValue(o, out var line)) line.Visibility = OutlineShown(o, visual);
 
         // Likewise the reflection: nothing stood aside or hidden belongs on the plate either way up.
         UpdateMirror(o);
@@ -978,6 +991,36 @@ public sealed class SceneRenderer : IDisposable
     }
 
     private GroupModel3D? sketchShown;
+
+    private LineGeometryModel3D? sketchBackdrop;
+
+    /// <summary>
+    /// The parts seen from above, under the sketch and over the plate; null takes them away. Apart
+    /// from the sketch itself, which is built again at every move of the pointer.
+    /// </summary>
+    public void ShowSketchBackdrop(IReadOnlyList<Geometry.Drawings.Line2>? lines)
+    {
+        Invalidate();
+        if (sketchBackdrop is not null)
+        {
+            root.Children.Remove(sketchBackdrop);
+            sketchBackdrop.Dispose();
+            sketchBackdrop = null;
+        }
+        if (lines is not { Count: > 0 }) return;
+
+        const float lift = 0.03f;
+        var drawn = new LineBuilder();
+        foreach (var (a, c) in lines) drawn.AddLine(new SharpDX.Vector3(a.X, a.Y, lift), new SharpDX.Vector3(c.X, c.Y, lift));
+        sketchBackdrop = new LineGeometryModel3D
+        {
+            Geometry = drawn.ToLineGeometry3D(),
+            Color = Color.FromRgb(0x4A, 0x52, 0x5C),
+            Thickness = 1.0,
+            IsHitTestVisible = false
+        };
+        root.Children.Add(sketchBackdrop);
+    }
 
     /// <summary>
     /// Draws a sketch on the plate: the finished outlines in blue, what is being drawn in orange up
@@ -1106,7 +1149,7 @@ public sealed class SceneRenderer : IDisposable
             // The object itself stands down while its halves stand in for it, and its outline
             // with it: that traces the whole shape, including the half being taken off.
             ShowOrHide(o, visual);
-            RemoveOutline(o);
+            UpdateOutline(o);
         }
 
         Fill(parts[0], stays);
@@ -1237,7 +1280,7 @@ public sealed class SceneRenderer : IDisposable
         Drop(o);
 
         if (visuals.TryGetValue(o, out var visual)) ShowOrHide(o, visual);
-        UpdateOutline(o);
+        UpdateOutline(o); // and a faint one back to what it was
     }
 
     /// <summary>Puts a changed view setting or colour onto whatever the split is standing in with.</summary>
@@ -1476,7 +1519,13 @@ public sealed class SceneRenderer : IDisposable
     {
         // Nothing to trace: the split is showing two halves in the object's place, and an
         // outline of the whole shape round them would draw the half that is being taken off.
-        if (splitParts.ContainsKey(o)) return;
+        // Profile wants just that, faintly, for the part in hand.
+        bool faint = splitParts.ContainsKey(o);
+        if (faint && !(splitTraced && o.IsSelected))
+        {
+            RemoveOutline(o);
+            return;
+        }
 
         bool damaged = !o.Health.IsWatertight;
 
@@ -1497,8 +1546,7 @@ public sealed class SceneRenderer : IDisposable
         // whose assembly was picked or let go of keeps its outline and changes its colour.
         if (outlines.TryGetValue(o, out var traced))
         {
-            traced.Color = colour;
-            traced.Thickness = damaged ? 2.2 : showEdges && !o.IsSelected ? 1.0 : 1.4;
+            Dressed(traced);
             return;
         }
 
@@ -1518,17 +1566,26 @@ public sealed class SceneRenderer : IDisposable
         var outline = new LineGeometryModel3D
         {
             Geometry = builder.ToLineGeometry3D(),
-            Color = colour,
-            Thickness = damaged ? 2.2 : showEdges && !o.IsSelected ? 1.0 : 1.4,
             Transform = MeshConverter.ToTransform(o.Transform),
             IsHitTestVisible = false // picking must still hit the solid underneath
         };
 
+        Dressed(outline);
         outlines[o] = outline;
         root.Children.Add(outline);
 
-        if (visuals.TryGetValue(o, out var solid)) outline.Visibility = solid.Visibility;
+        void Dressed(LineGeometryModel3D line)
+        {
+            // Lines are not drawn through here, so faint is a colour half way to the background's.
+            line.Color = faint ? Color.FromRgb((byte)((colour.R + 0xB0) / 2), (byte)((colour.G + 0xB4) / 2), (byte)((colour.B + 0xBA) / 2)) : colour;
+            line.Thickness = faint ? 1.0 : damaged ? 2.2 : showEdges && !o.IsSelected ? 1.0 : 1.4;
+            if (visuals.TryGetValue(o, out var solid)) line.Visibility = OutlineShown(o, solid);
+        }
     }
+
+    /// <summary>With the part it goes round - but for one drawn cut, whose own solid is out of the picture.</summary>
+    private Visibility OutlineShown(SceneObject o, MeshGeometryModel3D solid) =>
+        splitTraced && splitParts.ContainsKey(o) && !o.IsHidden ? Visibility.Visible : solid.Visibility;
 
     private void RemoveOutline(SceneObject o)
     {

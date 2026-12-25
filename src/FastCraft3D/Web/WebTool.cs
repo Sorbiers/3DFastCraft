@@ -47,8 +47,6 @@ internal static class WebTools
                 Length("tolerance", "Clearance", model.SubtractTolerance, v => model.SubtractTolerance = v),
                 Check("keep", "Keep the cutter", model.SubtractKeepsCutter, v => model.SubtractKeepsCutter = v)
             ]);
-        // Only the app's own window has Profile; what may not happen is Split's button turning up for it.
-        if (model.IsProfileMode) return new("profile", "Profile", "", "Looking inside with a plane. Nothing is cut.", null, false, false, []);
         if (model.IsSplitMode) return Split(model);
         if (model.IsExtrudeMode)
             return new("extrude", "Extrude down", "Extrude", "Everything below the plane goes straight down to the plate.", null, true, false,

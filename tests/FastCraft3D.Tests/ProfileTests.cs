@@ -5,13 +5,14 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FastCraft3D.Geometry;
 using FastCraft3D.Model;
+using FastCraft3D.Model.Commands;
 using FastCraft3D.Render;
 using FastCraft3D.ViewModels;
 using Xunit;
 
 namespace FastCraft3D.Tests;
 
-/// <summary>Split's plane to look inside with: it never cuts, and its picture is of what is there.</summary>
+/// <summary>A plane to look inside with: it never cuts, it is in nobody's way, and its picture is of what is there.</summary>
 public class ProfileTests
 {
     private static void WithModel(Action<MainViewModel> body)
@@ -39,11 +40,15 @@ public class ProfileTests
     [Fact]
     public void ItNeverCutsNotByEnterNorByTheSplitButton() => WithModel(model =>
     {
-        Assert.False(model.BeginProfileCommand.CanExecute(null));
-        var part = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        // Nothing to look into, and the button comes up again.
+        int told = 0;
+        model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(model.IsProfileOpen)) told++; };
+        model.IsProfileOpen = true;
+        Assert.Equal((false, 1), (model.IsProfileOpen, told));
 
-        model.BeginProfileCommand.Execute(null);
-        Assert.True(model.IsProfileMode && model.IsSplitMode && !model.IsSplitPanelOpen);
+        var part = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        model.IsProfileOpen = true;
+        Assert.True(model.IsProfileOpen && model.ProfileCuts && !model.IsSplitPanelOpen);
 
         Assert.False(model.ApplyActiveTool());
         Assert.False(model.ApplySplitCommand.CanExecute(null));
@@ -52,68 +57,177 @@ public class ProfileTests
         Assert.False(model.Undo.CanUndo);
 
         Assert.True(model.CancelActiveTool());
-        Assert.False(model.IsProfileMode);
+        Assert.False(model.IsProfileOpen);
+        Assert.False(model.CancelActiveTool());
     });
 
-    /// <summary>Nothing selected is everything shown, and nothing is selected again afterwards.</summary>
+    /// <summary>It is a way of looking and not a tool: nothing stands down for it.</summary>
     [Fact]
-    public void WithNothingSelectedItLooksIntoEverythingShown() => WithModel(model =>
+    public void WithItOpenPartsAreSelectedMovedAndChangedAndThePlaneStaysPut() => WithModel(model =>
     {
-        var one = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
-        var two = Add(model, Primitives.Box(20, 20, 20), new Vector3(40, 0, 0), Vector3.One);
-        var hidden = Add(model, Primitives.Box(20, 20, 20), new Vector3(90, 0, 0), Vector3.One);
-        hidden.IsHidden = true;
-        model.Scene.ClearSelection();
+        var one = Add(model, Primitives.Box(20, 20, 20), new Vector3(0, 0, 10), Vector3.One);
+        var two = Add(model, Primitives.Box(20, 20, 20), new Vector3(60, 0, 10), Vector3.One);
         model.RefreshSelection();
+        model.IsProfileOpen = true;
+        model.SplitAxis = Axis.X;
+        model.SplitOffset = 5;
 
-        Assert.True(model.BeginProfileCommand.CanExecute(null));
-        model.BeginProfileCommand.Execute(null);
-        Assert.True(model.IsProfileMode);
-        Assert.Equal([one, two], model.Scene.Selection);
-
-        // A click beside the parts lets go of them, but not of the profile.
-        model.Scene.ClearSelection();
-        model.RefreshSelection();
-        Assert.Equal([one, two], model.Scene.Selection);
-
-        model.CloseProfileCommand.Execute(null);
-        Assert.False(model.IsProfileMode);
+        Assert.True(model.NothingInHand && !model.IsToolRunning);
+        // The plane's handles are out while no part has its own.
         Assert.Empty(model.Scene.Selection);
-
-        // What was selected before stays so, by the button and by Escape.
-        two.IsSelected = true;
+        Assert.True(model.ProfileHandles && model.ShowPlaneBar && !model.ShowManipulatorBar);
+        one.IsSelected = true;
         model.RefreshSelection();
-        model.BeginProfileCommand.Execute(null);
-        Assert.Equal([two], model.Scene.Selection);
-        Assert.True(model.CancelActiveTool());
-        Assert.Equal([two], model.Scene.Selection);
+        Assert.True(!model.ProfileHandles && !model.ShowPlaneBar && model.ShowManipulatorBar && model.ProfileHandlesAway);
+
+        // Moved far along the plane's own way, which stays: neither back to the middle nor held in by the parts.
+        Move(model, one, new Vector3(-100, 0, 10));
+        Assert.Equal(5f, model.SplitOffset);
+        Move(model, two, new Vector3(-60, 0, 10));
+        Assert.Equal(5f, model.SplitOffset);
+        Assert.True(model.SplitMinimum <= -110 && model.SplitMaximum >= 5);
+
+        Assert.True(model.DeleteCommand.CanExecute(null));
+        model.DeleteCommand.Execute(null);
+        Assert.Same(two, Assert.Single(model.Scene.Objects));
+        Assert.True(model.IsProfileOpen);
+        model.UndoCommand.Execute(null);
+        Assert.Equal(2, model.Scene.Objects.Count);
+        Assert.Equal(5f, model.SplitOffset);
     });
 
     [Fact]
-    public void OneSideIsAlwaysHiddenAndTheCutFilledAndSplitKeepsItsOwnChoices() => WithModel(model =>
+    public void OnlyWhatReachesTheSideTakenAwayIsCutAndWhatIsDraggedIsWhole() => WithModel(model =>
     {
-        Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
-        model.SplitFillsCut = false;
+        var left = Add(model, Primitives.Box(20, 20, 20), new Vector3(-40, 0, 10), Vector3.One);
+        var across = Add(model, Primitives.Box(20, 20, 20), new Vector3(0, 0, 10), Vector3.One);
+        var right = Add(model, Primitives.Box(20, 20, 20), new Vector3(40, 0, 10), Vector3.One);
+        var hidden = Add(model, Primitives.Box(20, 20, 20), new Vector3(0, 40, 10), Vector3.One);
+        hidden.IsHidden = true;
+        model.IsProfileOpen = true;
+        model.SplitAxis = Axis.X;
+        model.SplitOffset = 0;
 
-        model.BeginProfileCommand.Execute(null);
-        Assert.Equal((SplitKeep.Back, SplitOffcut.Hidden, true), (model.SplitKeep, model.SplitOffcut, model.SplitFillsCut));
+        // The far half stays: right of the plane is taken away.
+        Assert.Equal(SplitKeep.Back, model.ProfileKeep);
+        Assert.Equal([across, right], model.ProfileSubjects([]));
+        Assert.Equal([right], model.ProfileSubjects([across]));
+        Assert.True(model.TakenAwayByProfile(new Vector3(5, 0, 0)));
+        Assert.False(model.TakenAwayByProfile(new Vector3(-5, 0, 0)));
+
         model.ProfileKeepsFront = true;
-        Assert.Equal(SplitKeep.Front, model.SplitKeep);
+        Assert.Equal([left, across], model.ProfileSubjects([]));
+        Assert.True(model.TakenAwayByProfile(new Vector3(-5, 0, 0)));
+
+        // Turned, it goes by the box as the plane sees it.
+        model.SplitYaw = 45;
+        Assert.Contains(across, model.ProfileSubjects([]));
+
+        // Dropped where it cannot be seen, that is said.
+        model.SplitYaw = 0;
+        model.SplitOffset = 0;
+        right.IsSelected = true;
+        model.RefreshSelection();
+        Move(model, right, new Vector3(-80, 0, 10));
+        Assert.Contains("taken away", model.Status);
+    });
+
+    /// <summary>A tool wants the part whole, and the tape wants it open.</summary>
+    [Fact]
+    public void AToolIsGivenPartsWholeAndTheTapeTheCut() => WithModel(model =>
+    {
+        var part = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        model.IsProfileOpen = true;
+        part.IsSelected = true;
+        model.RefreshSelection();
+
+        model.BeginMeasureCommand.Execute(null);
+        Assert.True(model.IsMeasureMode && model.ProfileCuts && model.SplitPlaneVisible && !model.ProfileHandles);
+        Assert.True(model.CancelActiveTool()); // the tape first
+        Assert.True(!model.IsMeasureMode && model.IsProfileOpen);
+
+        // A tool with a plane of its own has it round what is selected, not round all the plate.
+        Assert.Single(model.PlaneSubjects);
+        Add(model, Primitives.Box(20, 20, 20), new Vector3(80, 0, 0), Vector3.One).IsSelected = false;
+        Assert.Equal(2, model.PlaneSubjects.Count);
+        model.IsLayMode = true;
+        Assert.Same(part, Assert.Single(model.PlaneSubjects));
+        Assert.True(model.IsProfileOpen && !model.ProfileCuts && !model.SplitPlaneVisible);
+        Assert.False(model.TakenAwayByProfile(new Vector3(0, 0, 50)));
+        model.IsLayMode = false;
+        Assert.True(model.ProfileCuts);
+    });
+
+    [Fact]
+    public void SplitTakesThePlaneOverAndKeepsItsOwnChoices() => WithModel(model =>
+    {
+        var part = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        model.SplitFillsCut = false;
+        model.IsProfileOpen = true;
+        model.ProfileKeepsFront = true;
+        Assert.Equal(SplitKeep.Front, model.ProfileKeep);
 
         Assert.NotNull(model.CutFaceColour);
         model.ShowProfile = false;
         Assert.Null(model.CutFaceColour);
-
         Assert.True(model.SplitPlaneVisible);
         model.HideProfilePlane = true;
         Assert.False(model.SplitPlaneVisible);
-        model.CloseProfileCommand.Execute(null);
 
+        part.IsSelected = true;
+        model.RefreshSelection();
         model.BeginSplitCommand.Execute(null);
-        Assert.True(model.IsSplitPanelOpen && model.SplitPlaneVisible);
+        Assert.True(model.IsSplitPanelOpen && model.SplitPlaneVisible && !model.IsProfileOpen);
         Assert.Equal((SplitKeep.Both, SplitOffcut.Faded, false), (model.SplitKeep, model.SplitOffcut, model.SplitFillsCut));
         Assert.True(model.ApplySplitCommand.CanExecute(null));
+
+        // And the other way round.
+        model.IsProfileOpen = true;
+        Assert.True(model.IsProfileOpen && !model.IsSplitMode);
     });
+
+    [Fact]
+    public void ThePlaneGoesOnAFaceClickedOnlyWhenAsked() => WithModel(model =>
+    {
+        var part = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        model.ProfilePicksFace = true;
+        Assert.False(model.ProfilePicksFace); // not open
+        model.IsProfileOpen = true;
+        model.ProfilePicksFace = true;
+
+        // The cut itself is no face of the part's.
+        model.PutProfileOn(part, new Vector3(1, 1, 0), Vector3.UnitZ);
+        Assert.True(model.ProfilePicksFace);
+        Assert.Contains("the cut itself", model.Status);
+
+        model.PutProfileOn(part, new Vector3(10, 1, 1), Vector3.UnitX);
+        Assert.False(model.ProfilePicksFace);
+        Assert.Equal((Vector3.UnitX, 10f), (model.SplitNormal, model.SplitOffset));
+
+        model.ProfilePicksFace = true;
+        Assert.True(model.CancelActiveTool());
+        Assert.True(model.IsProfileOpen && !model.ProfilePicksFace);
+    });
+
+    /// <summary>Another project's parts may all be on the side that is taken away: an empty plate, for all anybody can see.</summary>
+    [Fact]
+    public void AnotherProjectClosesIt() => WithModel(model =>
+    {
+        var part = Add(model, Primitives.Box(20, 20, 20), default, Vector3.One);
+        model.IsProfileOpen = true;
+        Move(model, part, new Vector3(5, 0, 0));
+        model.UndoCommand.Execute(null);
+        Assert.True(model.IsProfileOpen);
+        model.Undo.Clear();
+        Assert.False(model.IsProfileOpen);
+    });
+
+    private static void Move(MainViewModel model, SceneObject o, Vector3 to)
+    {
+        var before = TransformState.Capture(o);
+        o.Position = to;
+        model.Undo.Execute(TransformCommand.CreateIfChanged("Move", [o], [before])!);
+    }
 
     /// <summary>
     /// A square pipe lying along X and a taller post beside it, to the back, cut across X and seen from
@@ -129,7 +243,7 @@ public class ProfileTests
         // Behind the plane, and so not cut: in its own colour.
         Add(model, Primitives.Box(10, 10, 40), new Vector3(-30, 15, 20), new Vector3(0.1f, 0.9f, 0.1f));
 
-        model.BeginProfileCommand.Execute(null);
+        model.IsProfileOpen = true;
         model.SplitAxis = Axis.X;
         model.SplitOffset = 0;
 
@@ -176,7 +290,7 @@ public class ProfileTests
     {
         Add(model, Primitives.Box(20, 20, 10), new Vector3(0, 0, 5), Vector3.One);
         Add(model, Primitives.Box(20, 20, 10), new Vector3(0, 0, 15), Vector3.One);
-        model.BeginProfileCommand.Execute(null);
+        model.IsProfileOpen = true;
         model.SplitAxis = Axis.X;
 
         (byte R, byte G, byte B) Joint()
@@ -186,15 +300,9 @@ public class ProfileTests
             return (pixels[i + 2], pixels[i + 1], pixels[i]);
         }
 
-        Assert.False(model.CutFacesOutlined);
         Assert.Equal(((byte)255, (byte)20, (byte)13), Joint());
         model.OutlineProfile = true;
-        Assert.True(model.CutFacesOutlined);
         Assert.True(Joint().R < 160, $"{Joint()}");
-
-        model.CloseProfileCommand.Execute(null);
-        model.BeginSplitCommand.Execute(null);
-        Assert.False(model.CutFacesOutlined);
     });
 
     /// <summary>A mirrored part is wound the other way before it is placed, and must not be drawn inside out.</summary>
@@ -202,7 +310,7 @@ public class ProfileTests
     public void AMirroredPartIsDrawnAsAnyOther() => WithModel(model =>
     {
         var part = Add(model, Primitives.Box(20, 20, 20), default, new Vector3(0.1f, 0.2f, 0.9f));
-        model.BeginProfileCommand.Execute(null);
+        model.IsProfileOpen = true;
         model.SplitAxis = Axis.Z;
         model.SplitOffset = 2;
         model.ShowProfile = false;

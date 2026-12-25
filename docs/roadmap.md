@@ -60,7 +60,6 @@ new features in phase 2.
 
 The guide is last because its pictures show everything above it.
 
-- [ ] **Toolbar size**: full, compact or auto
 - [ ] **Dark theme**
 - [ ] **Every tool's panel revised**: friendlier, with a preview wherever there is none
 - [ ] **The tools guide on the site** revised, the pages Codex added first

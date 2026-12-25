@@ -245,6 +245,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         WireAssemblies();
         WireListFilter();
         WirePrintCheck();
+        WireProfile();
+        WireSketchBackdrop();
         Scene.Objects.CollectionChanged += (_, _) => RefreshSelection();
         Scene.Objects.CollectionChanged += (_, _) => RaiseHiddenAndLocked();
 
@@ -297,12 +299,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         ApplySubtractCommand = new AsyncRelayCommand(_ => ApplySubtract(), _ => Scene.Selection.Count >= 2);
         CancelSubtractCommand = RelayCommand.Simple(() => IsSubtractMode = false);
         BeginSplitCommand = Track(RelayCommand.Simple(
-            () => { SplitWithConnectors = false; SetProfile(false); BeginSplit(); }, () => Scene.Selection.Count > 0));
+            () => { SplitWithConnectors = false; BeginSplit(); }, () => Scene.Selection.Count > 0));
         BeginConnectCommand = Track(RelayCommand.Simple(BeginConnect, () => Scene.Selection.Count == 2));
         ApplyConnectCommand = AsyncRelayCommand.Simple(ApplyConnect, () => IsConnectMode);
         CancelConnectCommand = RelayCommand.Simple(() => IsConnectMode = false);
         BeginSplitWithConnectorsCommand = Track(RelayCommand.Simple(
-            () => { SplitWithConnectors = true; SetProfile(false); BeginSplit(); }, () => Scene.Selection.Count > 0));
+            () => { SplitWithConnectors = true; BeginSplit(); }, () => Scene.Selection.Count > 0));
         AlignToAxesCommand = RelayCommand.Simple(AlignToAxes, AnythingTurned);
         ApplySplitCommand = AsyncRelayCommand.Simple(ApplySplit, () => IsSplitPanelOpen);
         CancelSplitCommand = RelayCommand.Simple(() => IsSplitMode = false);
@@ -2145,9 +2147,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         get => isSplitMode;
         set
         {
+            if (value) CloseProfile(); // which has the plane
             Set(ref isSplitMode, value);
-            if (!value) isProfile = false;
-            RaiseProfile();
+            Raise(nameof(IsSplitPanelOpen));
             Raise(nameof(SplitPlaneVisible));
             Raise(nameof(IsToolRunning));
             RaiseToolInHand();
@@ -2155,7 +2157,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool SplitPlaneVisible => isSplitMode && !(isProfile && hideProfilePlane);
+    public bool SplitPlaneVisible => isSplitMode || ProfileCuts && !hideProfilePlane;
 
     /// <summary>
     /// Whether a tool has taken the object over.
@@ -2228,6 +2230,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         Raise(nameof(IsToolInHand));
         Raise(nameof(NothingInHand));
+        RaiseProfileCuts();
     }
 
     /// <summary>
@@ -7010,7 +7013,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public bool PickSplitPlane(SceneObject target, Vector3 worldPoint, Vector3 worldNormal)
     {
-        if (!isSplitMode) return false;
+        if (!isSplitMode && !isProfile) return false;
 
         var face = FacePatch.Find(target.ToWorldMesh(), worldPoint, worldNormal);
         if (face is null) return false;
@@ -7022,7 +7025,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         SplitNormal = face.Normal;
         RaiseSplitAngles();
-        RecomputeSplitRange(SelectionWorldBounds(), splitNormal);
+        RecomputeSplitRange(PlaneBounds(), splitNormal);
 
         // The offset the split works in is measured along the normal from the plate's origin,
         // which is exactly where the face's own plane sits.
@@ -7066,7 +7069,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         // Both, whatever was last chosen, while connectors are on: a connector joins two halves,
         // and throwing one away would leave pins with nothing to go into.
-        get => IsProfileMode ? profileKeep : splitWithConnectors ? SplitKeep.Both : splitKeep;
+        get => splitWithConnectors ? SplitKeep.Both : splitKeep;
         set
         {
             Set(ref splitKeep, value);
@@ -7083,7 +7086,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public Render.SplitOffcut SplitOffcut
     {
-        get => IsProfileMode ? Render.SplitOffcut.Hidden : splitOffcut;
+        get => splitOffcut;
         set
         {
             Set(ref splitOffcut, value);
@@ -7433,7 +7436,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public bool SplitFillsCut
     {
-        get => IsProfileMode || splitFillsCut;
+        get => splitFillsCut;
         set => Set(ref splitFillsCut, value);
     }
 
@@ -7505,7 +7508,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         else if (IsSketchMode) IsSketchMode = false;
         else if (IsExtrudeMode) IsExtrudeMode = false;
         else if (IsConnectMode) IsConnectMode = false;
-        else if (IsProfileMode) EndProfile();
         else if (IsSplitMode) IsSplitMode = false;
         else if (IsMeasureMode) { IsMeasureMode = false; said = "Stopped measuring"; }
         else if (IsEngraveMode) IsEngraveMode = false;
@@ -7518,6 +7520,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         else if (IsEditHoleMode) IsEditHoleMode = false;
         else if (IsSurfaceInfoMode) { IsSurfaceInfoMode = false; said = "Closed Surface"; }
         else if (IsSubtractMode) IsSubtractMode = false;
+        // Last: it is open behind whatever tool is in hand, and that one goes first.
+        else if (ProfilePicksFace) { ProfilePicksFace = false; said = "The plane stays where it is"; }
+        else if (isProfile) { CloseProfile(); said = "Closed Profile"; }
         else return false;
 
         Status = said ?? "Canceled - nothing was changed";
@@ -7615,11 +7620,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         splitTurn = angles;
         SplitNormal = Vector3.Transform(PlaneSplit.NormalFor(splitAxis), MeshTransform.Rotation(angles));
-        RecomputeSplitRange(SelectionWorldBounds(), splitNormal);
+        RecomputeSplitRange(PlaneBounds(), splitNormal);
         SplitOffset = Vector3.Dot(splitNormal, pivot);
 
         RaiseSplitAngles();
-        Status = $"Split plane turned {SplitRoll:0.##}, {SplitPitch:0.##}, {SplitYaw:0.##} deg";
+        Status = $"Plane turned {SplitRoll:0.##}, {SplitPitch:0.##}, {SplitYaw:0.##} deg";
     }
 
     private void RaiseSplitAngles()
@@ -7632,7 +7637,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// <summary>The point of the plane nearest what it is cutting, which is what it turns about.</summary>
     private Vector3 SplitPlanePoint()
     {
-        var bounds = SelectionWorldBounds();
+        var bounds = PlaneBounds();
 
         Vector3 centre = bounds.IsEmpty ? Vector3.Zero : bounds.Center;
         return centre - splitNormal * (Vector3.Dot(splitNormal, centre) - splitOffset);
@@ -8146,6 +8151,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 sketchDragged = null;
                 if (!sketchLeavesForSolid) ViewRestoreRequested?.Invoke();
             }
+            DrawnFromAbove = DrawFromAbove();
 
             Raise(nameof(IsToolRunning));
             RaiseToolInHand();
@@ -10795,9 +10801,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void ResetSplitOffset()
     {
-        if (Scene.Selection.Count == 0) return;
+        if (PlaneBounds().IsEmpty) return;
 
-        RecomputeSplitRange(SelectionWorldBounds(), splitNormal);
+        RecomputeSplitRange(PlaneBounds(), splitNormal);
         SplitOffset = (SplitMinimum + SplitMaximum) / 2f;
     }
 
@@ -10811,8 +10817,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private async Task ApplySplit()
     {
-        if (isProfile) return; // which only looks
-
         await NotifyApplyingAsync();
 
         var selection = Scene.Selection.ToList();
@@ -12184,7 +12188,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         damaged = null;
         Raise(nameof(HasDamagedObjects));
 
-        if (IsProfileMode && Scene.Selection.Count == 0) TakeAllForProfile();
         var selection = Scene.Selection;
         Selected = selection.Count == 1 ? selection[0] : null;
 
@@ -12212,6 +12215,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(HasManySelected));
         RaiseGroup();
         Raise(nameof(ShowManipulatorBar));
+        RaiseProfileHandles();
         Raise(nameof(SelectionSummary));
         Raise(nameof(SubtractSummary));
         Raise(nameof(UndoLabel));

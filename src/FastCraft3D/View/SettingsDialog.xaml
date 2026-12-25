@@ -170,6 +170,15 @@
                                      Hint="On: a click adds or removes that one object and leaves the rest selected. Off: a click selects only what was clicked.">
                         <CheckBox IsChecked="{Binding StickySelection, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsSticky" />
                     </view:SettingRow>
+                    <!-- Beginner and Advanced have both in the bar under the view, with steps to choose from. -->
+                    <view:SettingRow Title="Snapping" Hint="Moves snap to whole millimeters"
+                                     Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
+                        <CheckBox IsChecked="{Binding Snapping, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsSnapping" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Collision" Hint="A part being moved stops where it meets another instead of passing through it (C)"
+                                     Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}">
+                        <CheckBox IsChecked="{Binding StopOnContact, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsCollision" />
+                    </view:SettingRow>
                     <view:SettingRow Title="Drag parts only with Move"
                                      Hint="On: a part can be dragged only while Move is chosen in the bar under the view, so a click never shifts it. Classic mode always lets you drag.">
                         <CheckBox IsChecked="{Binding LockFreeMove, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsLockMove" />
