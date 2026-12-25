@@ -25,14 +25,15 @@ internal sealed record WebTool(
 
 /// <param name="Kind">length, angle, number, text, choice, check, radio, slider, button, note or hidden.</param>
 /// <param name="Row">Those with the same row, other than nought, belong on one line.</param>
+/// <param name="Picture">What is drawn on a check or a radio, as on the app's own: the solid part and the lines, by their names in Icons.xaml without "Pic", or "-" for none.</param>
 internal sealed record WebField(string Id, string Label, string Kind, object? Value, IReadOnlyList<WebChoice>? Choices = null,
-    string? Unit = null, int Row = 0, bool Enabled = true, string? Tip = null, double Min = 0, double Max = 0, double Step = 0)
+    string? Unit = null, int Row = 0, bool Enabled = true, string? Tip = null, double Min = 0, double Max = 0, double Step = 0, string? Picture = null)
 {
     /// <summary>Takes what a client put in it. Null for one only to be read.</summary>
     [JsonIgnore] public Action<string>? Take { get; init; }
 }
 
-internal sealed record WebChoice(string Id, string Label);
+internal sealed record WebChoice(string Id, string Label, string? Picture = null);
 
 /// <summary>The tools whose panels are written into the app's window. The rest have one of their own - see WebPanel.</summary>
 internal static class WebTools
@@ -88,7 +89,7 @@ internal static class WebTools
     private static WebTool Split(MainViewModel model) => new("split", model.SplitWithConnectors ? "Split with connectors" : "Split", "Split",
         "Drag the arrows to slide the plane and the rings to tilt it, or click a face to cut along it.", "face", true, model.SplitWithConnectors,
         [
-            Choice("axis", "Across", model.SplitAxis, [Axis.X, Axis.Y, Axis.Z], a => a.ToString(), v => model.SplitAxis = v),
+            Choice("axis", "Across", model.SplitAxis, [Axis.X, Axis.Y, Axis.Z], a => a.ToString(), v => model.SplitAxis = v).With("PlaneX Block", "PlaneY Block", "PlaneZ Block"),
             Length("offset", "At", model.SplitOffset, v => model.SplitOffset = v) with
                 { Tip = "How far along its own facing the plane sits, from the middle of the plate" },
             // The app's slider, from one end of what is selected to the other.
@@ -96,10 +97,11 @@ internal static class WebTools
                 { Kind = "slider", Min = model.SplitMinimum, Max = model.SplitMaximum, Step = 0.1 },
             .. model.SplitKeepChoosable ? [Choice("keep", "Keep", model.SplitKeep, [SplitKeep.Both, SplitKeep.Front, SplitKeep.Back],
                 k => k switch { SplitKeep.Front => Capital(model.KeepFrontLabel), SplitKeep.Back => Capital(model.KeepBackLabel), _ => "Both" },
-                v => model.SplitKeep = v)] : (WebField[])[],
+                v => model.SplitKeep = v).With(Halves(model))] : (WebField[])[],
             .. model.SplitOffcutApplies && model.SplitKeepChoosable
                 ? [Choice("offcut", "Discarded", model.SplitOffcut, [SplitOffcut.Shown, SplitOffcut.Faded, SplitOffcut.Hidden],
-                    o => o switch { SplitOffcut.Shown => "Show", SplitOffcut.Faded => "Fade", _ => "Hide" }, v => model.SplitOffcut = v)]
+                    o => o switch { SplitOffcut.Shown => "Show", SplitOffcut.Faded => "Fade", _ => "Hide" }, v => model.SplitOffcut = v)
+                    .With("Whole CutZ", "HalfBottom FadedTop", "HalfBottom HiddenTop")]
                 : (WebField[])[],
             .. model.SplitCutFaceApplies
                 ? [Check("fills", "Show solid parts as solid", model.SplitFillsCut, v => model.SplitFillsCut = v) with
@@ -129,7 +131,7 @@ internal static class WebTools
         {
             new("connectors", "Connectors", "note", "heading"),
             new("style", "Kind", "choice", model.ConnectorsArePins ? "pins" : model.ConnectorsArePegs ? "pegs" : model.ConnectorsAreScrew ? "screw" : "bricks",
-                [new("pins", "Separate pins"), new("pegs", "Pegs on one half"), new("screw", "Screw"), new("bricks", "Brick studs")])
+                [new("pins", "Separate pins", "Pins PinsBlocks"), new("pegs", "Pegs on one half", "Pegs PegsBlocks"), new("screw", "Screw", "Stud StudBlocks"), new("bricks", "Brick studs", "Bricks BricksBlocks")])
             {
                 Take = v =>
                 {
@@ -141,7 +143,7 @@ internal static class WebTools
             }
         };
         if (model.ConnectorsArePegs)
-            fields.Add(new("pegs", "Peg shape", "choice", model.ConnectorPegSquare ? "square" : "round", [new("round", "Round"), new("square", "Square")])
+            fields.Add(new("pegs", "Peg shape", "choice", model.ConnectorPegSquare ? "square" : "round", [new("round", "Round", "Round Round"), new("square", "Square", "Square Square")])
                 { Take = v => { if (v == "square") model.ConnectorPegSquare = true; else model.ConnectorPegRound = true; } });
         if (model.ConnectorsAreBricks)
         {
@@ -150,7 +152,7 @@ internal static class WebTools
             return fields;
         }
         fields.Add(new("way", "Direction", "choice", model.ConnectorsVertical ? "v" : model.ConnectorsHorizontal ? "h" : "p",
-            [new("p", "Square to cut"), new("v", "Vertical"), new("h", "Horizontal")])
+            [new("p", "Square to cut", "Across TiltedCut"), new("v", "Vertical", "Upright TiltedCut"), new("h", "Horizontal", "Level TiltedCut")])
         {
             Take = v =>
             {
@@ -200,7 +202,12 @@ internal static class WebTools
     [
         new("tool", "Draw", "choice", model.CurrentSketchTool.ToString(),
             new[] { SketchTool.Line, SketchTool.Arc, SketchTool.Curve, SketchTool.Freehand, SketchTool.Rectangle, SketchTool.Circle }
-                .Select(k => new WebChoice(k.ToString(), k.ToString())).ToList())
+                .Select(k => new WebChoice(k.ToString(), k.ToString(), k switch
+                {
+                    SketchTool.Rectangle => "Box Box",
+                    SketchTool.Circle => "Round Round",
+                    _ => $"{k} {k}Lines"
+                })).ToList())
         {
             Take = v =>
             {
@@ -310,8 +317,8 @@ internal static class WebTools
         {
             fields.Add(new("text", "Text", "text", model.EmbossText) { Take = v => model.EmbossText = v });
             fields.Add(Choice("font", "Font", model.EmbossFont, model.EmbossFonts, f => f, f => model.EmbossFont = f));
-            fields.Add(Check("bold", "Bold", model.EmbossBold, v => model.EmbossBold = v) with { Row = 1 });
-            fields.Add(Check("italic", "Italic", model.EmbossItalic, v => model.EmbossItalic = v) with { Row = 1 });
+            fields.Add(Check("bold", "Bold", model.EmbossBold, v => model.EmbossBold = v) with { Row = 1, Picture = "Bold Bold" });
+            fields.Add(Check("italic", "Italic", model.EmbossItalic, v => model.EmbossItalic = v) with { Row = 1, Picture = "Italic Italic" });
             fields.Add(Length("spacing", "Spacing", model.EmbossSpacing, v => model.EmbossSpacing = v));
         }
         if (model.ShowsDrawing)
@@ -407,9 +414,9 @@ internal static class WebTools
             ]
             :
             [
-                Check("x", "X", model.CentreAxisX, v => model.CentreAxisX = v) with { Row = 1 },
-                Check("y", "Y", model.CentreAxisY, v => model.CentreAxisY = v) with { Row = 1 },
-                Check("z", "Z", model.CentreAxisZ, v => model.CentreAxisZ = v) with { Row = 1 }
+                Check("x", "X", model.CentreAxisX, v => model.CentreAxisX = v) with { Row = 1, Picture = "AlongX AlongXLines" },
+                Check("y", "Y", model.CentreAxisY, v => model.CentreAxisY = v) with { Row = 1, Picture = "AlongY AlongYLines" },
+                Check("z", "Z", model.CentreAxisZ, v => model.CentreAxisZ = v) with { Row = 1, Picture = "AlongZ AlongZLines" }
             ]);
 
     private static WebTool EditHole(MainViewModel model)
@@ -431,7 +438,7 @@ internal static class WebTools
         var fields = new List<WebField>
         {
             Number("count", "Keyholes", model.KeyholeCount, v => model.KeyholeCount = (int)v),
-            new("layout", "Arranged", "choice", model.KeyholeVertical ? "v" : "h", [new("h", "Horizontal"), new("v", "Vertical")])
+            new("layout", "Arranged", "choice", model.KeyholeVertical ? "v" : "h", [new("h", "Horizontal", "SideBySide SideBySide"), new("v", "Vertical", "OneAbove OneAbove")])
                 { Take = v => model.KeyholeVertical = v == "v" },
             Length("apart", "Apart", model.KeyholeApart, v => model.KeyholeApart = v),
             Length("slot", "Slot", model.KeyholeSlot, v => model.KeyholeSlot = v),
@@ -471,6 +478,18 @@ internal static class WebTools
 
     private static WebField Press(string id, string label, ICommand command) =>
         new(id, label, "button", null, Enabled: command.CanExecute(null)) { Take = _ => command.Execute(null) };
+
+    /// <summary>A picture for each of a field's choices, in their order.</summary>
+    private static WebField With(this WebField field, params string[] pictures) =>
+        field with { Choices = [.. field.Choices!.Zip(pictures, (choice, picture) => choice with { Picture = picture })] };
+
+    /// <summary>Both halves, then the one in front of the plane and the one behind, as they lie now.</summary>
+    private static string[] Halves(MainViewModel model)
+    {
+        string front = Capital(model.KeepFrontLabel), back = Capital(model.KeepBackLabel);
+        string cut = front is "Left" or "Right" ? "CutX" : front is "Front" or "Back" ? "CutY" : "CutZ";
+        return [$"Whole {cut}", $"Half{front} Half{front}Lines", $"Half{back} Half{back}Lines"];
+    }
 
     private static WebField Check(string id, string label, bool value, Action<bool> take) =>
         new(id, label, "check", value) { Take = v => take(v == "true") };

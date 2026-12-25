@@ -5,27 +5,46 @@ using FastCraft3D.View;
 
 namespace FastCraft3D.ViewModels;
 
-/// <summary>The Settings window, and the printer profile reaching the tools outside the Library.</summary>
+/// <summary>The printer profiles, and the one in use reaching the tools outside the Library.</summary>
 public sealed partial class MainViewModel
 {
-    private ICommand? openSettings;
+    private ICommand? printerProfiles;
 
-    public ICommand OpenSettingsCommand => openSettings ??= Track(RelayCommand.Simple(OpenSettings, () => NothingInHand));
+    // The profiles' own file, so that a test can stand in for this machine's.
+    internal Func<PrinterProfiles> LoadPrinterProfiles { get; set; } = () => PrinterProfile.LoadAll();
+    internal Action<PrinterProfiles> SavePrinterProfiles { get; set; } = profiles => PrinterProfile.SaveAll(profiles);
 
-    /// <summary>The printer in use, as the Settings window or the Library's panel last left it.</summary>
+    public ICommand PrinterProfilesCommand => printerProfiles ??= Track(RelayCommand.Simple(() =>
+    {
+        if (EditPrinterProfiles(Application.Current?.MainWindow)) TestPrinterProfile();
+    }, () => NothingInHand));
+
+    /// <summary>The printer in use, as the Printer profiles window or the Library's panel last left it.</summary>
     public Printer Printer => CurrentPrinter;
 
-    private void OpenSettings()
+    /// <summary>The Printer profiles window. True when its test print was asked for, which is opened once there is no window over the plate.</summary>
+    internal bool EditPrinterProfiles(Window? over)
     {
-        var dialog = new SettingsDialog(PrinterProfile.LoadAll()) { Owner = Application.Current?.MainWindow };
-        if (dialog.ShowDialog() != true || dialog.Result is not { } profiles) return;
+        var dialog = new PrinterProfilesDialog(LoadPrinterProfiles()) { Owner = over };
+        if (dialog.ShowDialog() != true || dialog.Result is not { } profiles) return false;
 
-        PrinterProfile.SaveAll(profiles);
+        TakeUp(profiles);
+        return dialog.PrintTest;
+    }
+
+    internal void TestPrinterProfile()
+    {
+        if (GeneratorRegistry.Find("calibration.profile") is { } test) InsertGeneratedCommand.Execute(test);
+    }
+
+    /// <summary>Another of the profiles kept, by its name.</summary>
+    internal void UsePrinterProfile(string name) => TakeUp(LoadPrinterProfiles() with { Current = name });
+
+    private void TakeUp(PrinterProfiles profiles)
+    {
+        SavePrinterProfiles(profiles);
         UsePrinter(profiles.InUse);
         Status = $"Printing with {profiles.InUse.Name}: {PrinterProfile.Describe(profiles.InUse)}";
-
-        if (dialog.PrintTest && GeneratorRegistry.Find("calibration.profile") is { } test)
-            InsertGeneratedCommand.Execute(test);
     }
 
     /// <summary>

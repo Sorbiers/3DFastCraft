@@ -1163,6 +1163,7 @@ public partial class MainWindow : Window
         // size. Those inputs miss a resize that the viewport has not finished applying yet -
         // which is what left the handles stranded in a corner.
         LightTheView();
+        CoverWithShadows();
         SettleAnchors();
 
         if (gizmo is null) return;
@@ -1537,12 +1538,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Only the part it was started on: the rest of the plate stands aside, and a click that
-        // misses the hole should not go and pick something else up.
         if (viewModel.IsEditHoleMode)
         {
-            if (viewModel.Scene.Selection.Contains(target))
-                viewModel.PickEditHole(target, ToVector3(hit!.PointHit), NormalAt(hit));
+            viewModel.PickEditHole(target, ToVector3(hit!.PointHit), NormalAt(hit));
             e.Handled = true;
             return;
         }
@@ -2561,7 +2559,8 @@ public partial class MainWindow : Window
         viewModel.PlateWidth, viewModel.PlateDepth, viewModel.PlateHeight,
         viewModel.ShowAxes && !viewModel.IsClassicMode, viewModel.ShowZAxis && !viewModel.IsClassicMode,
         viewModel.ShowGridLabels || viewModel.IsClassicMode,
-        viewModel.Unit.Label, viewModel.Unit.Millimetres, Endless: viewModel.IsClassicMode);
+        viewModel.Unit.Label, viewModel.Unit.Millimetres, Endless: viewModel.IsClassicMode,
+        Reflects: viewModel.IsClassicMode && viewModel.ShowReflections);
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -3280,6 +3279,10 @@ public partial class MainWindow : Window
         Command("Repeat the last tool", "The last tool again, with what it was last given (Ctrl+Space)", "again, same again", viewModel.RepeatLastCommand);
         Command("Export selection", "Export only what is selected", "save stl, 3mf, slicer, print one part", viewModel.ExportSelectionCommand);
 
+        found.Add(new(new("Window/Settings", "Settings", "", "Units, the view, the mouse, printing and AI, in one window",
+                "options, preferences, configure, set up, units, inches, sticky selection, shadows, slicer to use, plate size, bed size"),
+            (System.Windows.Media.Geometry)FindResource("IconSettings"), () => viewModel.NothingInHand, ShowSettings));
+
         void Handles(string label, string tip, string words, GizmoMode mode) =>
             found.Add(new(new("Handles/" + label, label, "", tip, words), null, () => true, () => viewModel.GizmoMode = mode));
 
@@ -3338,7 +3341,8 @@ public partial class MainWindow : Window
         {
             ButtonBase copy;
             if (byId.TryGetValue(id, out var entry)) copy = CustomTab.Mirror(entry.Button);
-            else if (LibraryPart(id) is { } part) copy = CustomTab.ForPart(part, viewModel.InsertGeneratedCommand, (System.Windows.Media.Geometry)FindResource("IconLibrary"));
+            else if (LibraryPart(id) is { } part) copy = CustomTab.ForPart(part, viewModel.InsertGeneratedCommand, (System.Windows.Media.Geometry)FindResource("IconLibrary"),
+                FastCraft3D.Generators.LibraryPictures.Shared);
             else continue;
 
             copy.ContextMenu = CustomCopyMenu(id);
@@ -3414,10 +3418,18 @@ public partial class MainWindow : Window
     private Mcp.WindowMcp? aiLink;
 
     /// <summary>Says whether the scene is shared with AI models, and starts or stops it from there.</summary>
-    private void OnAiLink(object sender, RoutedEventArgs e)
+    private void OnAiLink(object sender, RoutedEventArgs e) => ShowAiLink(this);
+
+    private void ShowAiLink(Window over) =>
+        new AiLinkDialog(aiLink?.Address, StartAiLink, EndAiLink) { Owner = over }.ShowDialog();
+
+    private void OnSettings(object sender, RoutedEventArgs e) => ShowSettings();
+
+    private void ShowSettings()
     {
-        var dialog = new AiLinkDialog(aiLink?.Address, StartAiLink, EndAiLink) { Owner = this };
+        var dialog = new SettingsDialog(viewModel, () => aiLink is not null, ShowAiLink) { Owner = this };
         dialog.ShowDialog();
+        if (dialog.PrintTest) viewModel.TestPrinterProfile();
     }
 
     private async Task<string> StartAiLink()
@@ -3605,6 +3617,24 @@ public partial class MainWindow : Window
         // The fill as it was drawn at its standard 32 per cent, scaled to the level asked for.
         static byte Channel(int standard, float level) =>
             (byte)Math.Clamp(MathF.Round(standard * level / 0.32f), 0f, 255f);
+    }
+
+    private ShadowCover shadowsOver;
+
+    /// <summary>Works the shadows out for all that is on the plate, wherever it stands. Every part's bounds are kept, so asking on each frame costs nothing.</summary>
+    private void CoverWithShadows()
+    {
+        if (!viewModel.ShowShadows) return;
+
+        var wanted = ShadowCover.For(viewModel.Scene.Shown.Select(o => o.WorldBounds));
+        if (wanted == shadowsOver) return;
+
+        shadowsOver = wanted;
+        ShadowMap.OrthoWidth = wanted.Width;
+        ShadowMap.Distance = wanted.Distance;
+        ShadowMap.FarFieldDistance = wanted.Far;
+        ShadowMap.Bias = wanted.Bias;
+        Repaint();
     }
 
     private void LightTheView()

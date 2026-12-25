@@ -295,27 +295,7 @@ public sealed class LibraryView : UserControl
     {
         if (pictures is null || Find(id) is not { } g || drawn.ContainsKey(id) || !drawing.Add(id)) return;
 
-        byte[]? png = await Task.Run(() => pictures.Get(g));
-        ImageSource? source = null;
-
-        if (png is not null)
-        {
-            try
-            {
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = new MemoryStream(png);
-                bitmap.EndInit();
-                bitmap.Freeze();
-                source = bitmap;
-            }
-            catch (Exception)
-            {
-                // A picture that will not decode leaves the tile without one.
-            }
-        }
-
+        var source = await pictures.Image(g);
         drawn[id] = source;
         if (waiting.TryGetValue(id, out var images))
             foreach (var image in images) image.Source = source;

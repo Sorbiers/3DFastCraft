@@ -1,158 +1,107 @@
-using System.Globalization;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using FastCraft3D.Generators;
+using FastCraft3D.Io;
+using FastCraft3D.ViewModels;
 
 namespace FastCraft3D.View;
 
 /// <summary>
-/// The app's settings: for now the printer profiles, each a printer and filament with the fits a
-/// test print found for it. Edited as a copy and handed back whole, so Cancel leaves them as they were.
+/// What the app remembers for whoever uses it, in one place. Each change is taken at once, as the
+/// same switches on the View tab take theirs, so it shows in the view behind; there is nothing to
+/// accept, only a window to close.
 /// </summary>
 public partial class SettingsDialog : Window
 {
-    private readonly List<Printer> printers;
-    private int showing = -1;
+    private readonly MainViewModel model;
+    private readonly Func<bool> aiLinkIsOn;
+    private readonly Action<Window> openAiLink;
     private bool filling;
 
-    public SettingsDialog(PrinterProfiles profiles)
+    /// <param name="aiLinkIsOn">Whether an AI model can reach the window now.</param>
+    /// <param name="openAiLink">Shows the AI link window over this one.</param>
+    public SettingsDialog(MainViewModel model, Func<bool> aiLinkIsOn, Action<Window> openAiLink)
     {
+        this.model = model;
+        this.aiLinkIsOn = aiLinkIsOn;
+        this.openAiLink = openAiLink;
         InitializeComponent();
+        DataContext = model;
 
-        printers = profiles.All.ToList();
-        FillList(Math.Max(0, printers.FindIndex(p => p.Name == profiles.Current)));
+        filling = true;
+        NewProjects.SelectedIndex = model.ProjectFileDefault switch { null => 0, true => 1, false => 2 };
+        filling = false;
+        ListProfiles();
+        ListSlicers();
+        SayAiLink();
     }
 
-    /// <summary>The profiles as left, the one showing in use; null when cancelled.</summary>
-    public PrinterProfiles? Result { get; private set; }
-
-    /// <summary>Whether the test print was asked for, to open once the settings are kept.</summary>
+    /// <summary>Whether the test print of the profile was asked for. It opens in the main window, so this one has closed for it.</summary>
     public bool PrintTest { get; private set; }
 
-    private void FillList(int select)
+    private void OnNewProjects(object sender, SelectionChangedEventArgs e)
+    {
+        if (!filling) model.ProjectFileDefault = NewProjects.SelectedIndex switch { 1 => true, 2 => false, _ => null };
+    }
+
+    private void ListProfiles()
     {
         filling = true;
-        ProfileList.Items.Clear();
-        foreach (var p in printers) ProfileList.Items.Add(p.Name);
-        ProfileList.SelectedIndex = select;
+        var profiles = model.LoadPrinterProfiles();
+        Profiles.ItemsSource = profiles.All.Select(p => p.Name).ToList();
+        Profiles.SelectedItem = profiles.InUse.Name;
         filling = false;
-
-        Show(select);
     }
 
-    private void Show(int index)
+    private void OnProfile(object sender, SelectionChangedEventArgs e)
     {
-        showing = index;
-        var p = printers[index];
-        NameBox.Text = p.Name;
-        NozzleBox.Text = Say(p.Nozzle);
-        LayerBox.Text = Say(p.Layer);
-        SlidingBox.Text = Say(p.XyClearance);
-        HoleBox.Text = Say(p.HoleClearance);
-        PressBox.Text = Say(p.PressFit);
-        BrickBox.Text = Say(p.BrickFit);
-        ThreadBox.Text = Say(p.ThreadClearance);
-        DeleteButton.IsEnabled = printers.Count > 1;
-        ErrorText.Visibility = Visibility.Collapsed;
+        if (!filling && Profiles.SelectedItem is string name) model.UsePrinterProfile(name);
     }
 
-    private static string Say(float value) => value.ToString("0.###", CultureInfo.CurrentCulture);
-
-    /// <summary>What the boxes say, as the profile showing; null, with the reason shown, when a box is not a number.</summary>
-    private Printer? Read()
+    private void OnEditProfiles(object sender, RoutedEventArgs e)
     {
-        var p = printers[showing];
-        float? Number(TextBox box, float least, float most, string what)
-        {
-            if (float.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out float v) && float.IsFinite(v) && v >= least && v <= most)
-                return v;
-
-            ErrorText.Text = $"{what} has to be a number from {least:0.##} to {most:0.##}.";
-            ErrorText.Visibility = Visibility.Visible;
-            box.Focus();
-            return null;
-        }
-
-        if (Number(NozzleBox, Printer.LeastNozzle, Printer.MostNozzle, "Nozzle") is not { } nozzle
-            || Number(LayerBox, Printer.LeastLayer, Printer.MostLayer, "Layer height") is not { } layer
-            || Number(SlidingBox, Printer.LeastClearance, Printer.MostClearance, "Sliding clearance") is not { } sliding
-            || Number(HoleBox, Printer.LeastClearance, Printer.MostClearance, "Hole clearance") is not { } hole
-            || Number(PressBox, Printer.LeastClearance, Printer.MostClearance, "Press fit") is not { } press
-            || Number(BrickBox, Printer.LeastBrickFit, Printer.MostBrickFit, "Brick fit") is not { } brick
-            || Number(ThreadBox, Printer.LeastClearance, Printer.MostClearance, "Thread clearance") is not { } thread)
-            return null;
-
-        string name = string.IsNullOrWhiteSpace(NameBox.Text) ? p.Name : NameBox.Text.Trim();
-        if (printers.Where((_, i) => i != showing).Any(q => q.Name == name))
-        {
-            ErrorText.Text = $"There is a profile called {name} already.";
-            ErrorText.Visibility = Visibility.Visible;
-            NameBox.Focus();
-            return null;
-        }
-
-        return new Printer(nozzle, layer, sliding)
-        {
-            Name = name, HoleClearance = hole, PressFit = press, BrickFit = brick, ThreadClearance = thread
-        }.Saned();
+        PrintTest = model.EditPrinterProfiles(this);
+        if (PrintTest) Close();
+        else ListProfiles();
     }
 
-    /// <summary>Keeps what the boxes say in the profile showing, before another is shown or the window closes.</summary>
-    private bool Keep()
+    private void ListSlicers()
     {
-        if (Read() is not { } p) return false;
-        printers[showing] = p;
-        return true;
+        filling = true;
+        var slicers = model.SlicersToOffer();
+        SlicerList.ItemsSource = slicers;
+        SlicerList.SelectedItem = slicers.FirstOrDefault(s => string.Equals(s.Path, model.SlicerPath, StringComparison.OrdinalIgnoreCase));
+        SlicerList.IsEnabled = slicers.Count > 0;
+        filling = false;
     }
 
-    private void OnProfileChosen(object sender, SelectionChangedEventArgs e)
+    private void OnSlicer(object sender, SelectionChangedEventArgs e)
     {
-        if (filling || ProfileList.SelectedIndex < 0 || ProfileList.SelectedIndex == showing) return;
-
-        int wanted = ProfileList.SelectedIndex;
-        if (!Keep())
-        {
-            // Stays on the one with the mistake in it, so it can be put right.
-            filling = true;
-            ProfileList.SelectedIndex = showing;
-            filling = false;
-            return;
-        }
-
-        FillList(wanted);
+        if (!filling && SlicerList.SelectedItem is Slicer slicer) model.UseSlicer(slicer);
     }
 
-    private void OnNew(object sender, RoutedEventArgs e)
+    private void OnBrowseSlicer(object sender, RoutedEventArgs e)
     {
-        if (!Keep()) return;
-
-        var copy = printers[showing];
-        string name = copy.Name;
-        for (int n = 2; printers.Any(p => p.Name == name); n++) name = $"{copy.Name} {n}";
-
-        printers.Add(copy with { Name = name });
-        FillList(printers.Count - 1);
-        NameBox.SelectAll();
-        NameBox.Focus();
+        if (model.PickSlicer() is not { } picked) return;
+        model.UseSlicer(picked);
+        ListSlicers();
     }
 
-    private void OnDelete(object sender, RoutedEventArgs e)
+    private void SayAiLink() =>
+        AiRow.Hint = (aiLinkIsOn() ? "On: an AI model given the address can work in this window's scene. " : "Off: no AI model can reach this window. ")
+                     + "Connect LM Studio, Claude Code, Cursor and others, and watch each step as it is taken.";
+
+    private void OnAiLink(object sender, RoutedEventArgs e)
     {
-        if (printers.Count < 2) return;
-        printers.RemoveAt(showing);
-        FillList(Math.Min(showing, printers.Count - 1));
+        openAiLink(this);
+        SayAiLink();
     }
 
-    private void OnAccept(object sender, RoutedEventArgs e)
+    /// <summary>A size typed and not yet left would be lost: Esc closes the window with the box still in hand.</summary>
+    protected override void OnClosing(CancelEventArgs e)
     {
-        if (!Keep()) return;
-        Result = new PrinterProfiles(printers.ToList(), printers[showing].Name);
-        DialogResult = true;
-    }
-
-    private void OnPrintTest(object sender, RoutedEventArgs e)
-    {
-        PrintTest = true;
-        OnAccept(sender, e);
+        foreach (var box in new[] { PlateWidthBox, PlateDepthBox, PlateHeightBox })
+            if (box.IsKeyboardFocused) box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        base.OnClosing(e);
     }
 }

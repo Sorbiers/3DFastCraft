@@ -8,15 +8,15 @@ namespace FastCraft3D.View;
 /// <summary>
 /// Asks for a screw hole or an insert pocket.
 ///
-/// With one part selected it cuts into that part where the red cutter is put - it starts at the
-/// middle of the top, and the handles move and turn it; with none, it makes the cutter as an object
-/// of its own, to be taken out with Subtract - which is how a row of them is made.
+/// It cuts into a part where the red cutter is put: a click on the part puts it there, and the handles
+/// move and turn it. With no part selected the first click says which - see <see cref="GoInto"/> -
+/// and without one it makes the cutter as an object of its own, to be taken out with Subtract.
 /// </summary>
 public partial class HoleDialog : ToolPanel
 {
     private readonly Func<HoleOptions?, bool, bool> preview;
-    private readonly string? target;
-    private readonly bool loading;
+    private string? target;
+    private bool loading;
 
     /// <param name="target">The part the hole goes into, or null to make a cutter.</param>
     /// <param name="preview">
@@ -40,7 +40,6 @@ public partial class HoleDialog : ToolPanel
         CounterboredBox.IsChecked = start.Head == HoleHead.Counterbored;
         NutBox.IsChecked = start.NutPocket;
         DepthBox.Put(start.Depth);
-        ThroughBox.IsChecked = target is not null;
         ClearanceBox.Put(start.ExtraClearance);
         CountBox.Text = Math.Max(1, start.Count).ToString(CultureInfo.CurrentCulture);
         RowBox.IsChecked = start.Pattern == HolePattern.Row;
@@ -48,14 +47,29 @@ public partial class HoleDialog : ToolPanel
         SpacingBox.Put(start.Spacing);
         CircleDiameterBox.Put(start.CircleDiameter);
 
-        IntroText.Text = target is null
-            ? "Nothing is selected, so this makes the hole as a cutter to Subtract later. Drag its handles to put it where the hole goes."
-            : $"Into {target}. The red cutter starts at the middle of the top: drag its handles to move it, or turn it into a side or to an angle.";
-        ThroughBox.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
-        AcceptButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
-
+        ShowTarget();
         loading = false;
         Refresh();
+    }
+
+    /// <summary>Which part it is for, once a click has said so.</summary>
+    public void GoInto(string part)
+    {
+        target = part;
+        loading = true;
+        ShowTarget();
+        loading = false;
+        Refresh();
+    }
+
+    private void ShowTarget()
+    {
+        IntroText.Text = target is null
+            ? "Click a part where the hole goes. Or place the red cutter with its handles and press Add, to Subtract it later."
+            : $"Into {target}. Click where the hole goes, or drag the red cutter's handles to move it or turn it to an angle.";
+        ThroughBox.IsChecked = target is not null;
+        ThroughBox.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        AcceptButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Null until the hole is accepted.</summary>

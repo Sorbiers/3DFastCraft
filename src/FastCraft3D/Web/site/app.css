@@ -11,6 +11,13 @@
   --x: #e85462;
   --y: #35c75a;
   --z: #3b9cf0;
+  /* The app's own, from View/Controls.xaml: what the switches, tiles and boxes are drawn in. */
+  --ink: #33383f;
+  --fill: #5b8fcb;
+  --chosen: #c9ddf4;
+  --chosen-edge: #6f9bcb;
+  --on: #1d5fa8;
+  --field-edge: #c3c9d1;
 }
 
 * { box-sizing: border-box; }
@@ -60,12 +67,12 @@ svg.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-w
 #ribbon button[aria-pressed="true"] { background: var(--pressed); border-color: #8fafd0; }
 #tool { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 12px; background: var(--blue); color: #fff; }
 #tool button { padding: 6px 16px; border: 1px solid #fff; border-radius: 3px; }
+#tool .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 #tool button:hover:not(:disabled) { background: var(--blue-dark); }
 #tool button[type="submit"] { background: #fff; color: var(--blue-dark); font-weight: 600; }
 #tool label { display: flex; align-items: center; gap: 6px; }
-#tool input:not([type="checkbox"]), #tool select { width: 66px; padding: 4px 6px; border: 0; border-radius: 2px; font: inherit; color: var(--text); background: #fff; }
+#tool input:not([type="checkbox"]), #tool select { width: 66px; padding: 4px 6px; border: 0; border-radius: 3px; font: inherit; color: var(--text); background: #fff; }
 #tool select { width: auto; }
-#tool input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
 #tool small { opacity: .85; font-size: 12px; }
 #tool p { flex: 1 1 220px; margin: 0; font-size: 13px; }
 
@@ -85,6 +92,20 @@ svg.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-w
 [data-look="advanced"] #project input:hover { border-color: #bccadc; }
 [data-look="advanced"] #look { background: #fff; color: var(--text); border-color: #c8ccd2; }
 [data-look="advanced"] #ribbon { padding: 4px; align-items: stretch; }
+#ribbon.fitting { flex-wrap: nowrap; overflow: hidden; }
+#ribbon.fitting > * { flex: none; }
+.group, .group .items { display: flex; align-items: stretch; }
+.folded::after { content: ""; width: 5px; height: 5px; margin: -3px 0 0 2px; border: solid currentColor; border-width: 0 1.4px 1.4px 0; transform: rotate(45deg); }
+[data-look="advanced"] .folded { position: relative; }
+[data-look="advanced"] #ribbon .folded { padding-right: 18px; }
+[data-look="advanced"] .folded::after { position: absolute; right: 8px; bottom: 11px; margin: 0; }
+.fold { padding: 6px; border-radius: 4px; }
+.fold .items { display: flex; flex-wrap: wrap; width: calc(var(--across) * 98px); }
+.fold .items > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 96px; margin: 1px; padding: 6px 4px; font-size: 11.5px; border: 1px solid transparent; border-radius: 4px; }
+.fold .items > button:hover:not(:disabled) { background: var(--hover); border-color: #bccadc; }
+.fold .rule { flex: 0 0 100%; height: 0; }
+.fold .axis { align-self: center; width: 22px; text-align: center; font-weight: 400; color: var(--dim); }
+.fold .items:has(.axis) { width: calc(var(--across) * 98px - 60px); }
 [data-look="advanced"] #ribbon button { flex-direction: column; justify-content: center; gap: 4px; min-width: 62px; padding: 5px 8px; font-size: 11.5px; border-radius: 4px; }
 [data-look="advanced"] #people span { border-color: #eceef1; }
 
@@ -150,7 +171,7 @@ body:not([data-look="advanced"]) :is(#manip, #planebar) .extra { display: none; 
 
 /* ── side panel ── */
 #side { width: 300px; flex: none; overflow: auto; padding: 10px 12px; background: var(--panel); border-left: 1px solid var(--line); }
-#side h2 { margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
+#side h2 { margin: 16px 0 6px; font-size: 13px; font-weight: 600; }
 #selecting { display: flex; flex-wrap: wrap; gap: 2px; }
 #selecting button { width: 66px; padding: 6px 2px; display: grid; justify-items: center; gap: 4px; font-size: 12px; border: 1px solid transparent; border-radius: 3px; }
 #selecting button[aria-pressed="true"] { background: var(--pressed); border-color: #8fafd0; }
@@ -173,13 +194,14 @@ body:not([data-look="advanced"]) :is(#manip, #planebar) .extra { display: none; 
 #list-menu svg { width: 17px; height: 17px; stroke-width: 2.4; }
 #filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 4px 4px 4px 8px; background: #fff6df; border: 1px solid #ecd9a6; font-size: 12.5px; }
 #filter .plain { margin: 0; padding: 2px 8px; }
-#print { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; }
-#print label { display: flex; align-items: center; gap: 6px; }
+#print { display: grid; grid-template-columns: 62px auto 1fr; align-items: center; justify-items: start; gap: 8px; margin-top: 14px; }
+#print label { color: var(--dim); }
+#print .pick { display: flex; align-items: center; gap: 6px; }
 #print .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); }
-#print select, #print input { padding: 4px 6px; border: 1px solid #c8ccd2; background: #fff; font: inherit; color: var(--text); }
-#print select { width: 104px; }
+#print select, #print input { padding: 4px 6px; border: 1px solid var(--field-edge); border-radius: 3px; background: #fff; font: inherit; color: var(--text); }
+#print select { width: 96px; }
 #print input { width: 58px; }
-#print .plain { margin: 0; padding: 3px 9px; }
+#print .plain { margin: 0; padding: 4px 12px; }
 #spools { width: 300px; max-height: 92vh; overflow: auto; padding: 12px 16px; }
 #spools h2 { margin: 0; font-size: 15px; }
 #spools p { margin: 4px 0 8px; color: var(--dim); font-size: 12.5px; }
@@ -194,7 +216,7 @@ body:not([data-look="advanced"]) :is(#manip, #planebar) .extra { display: none; 
 #objects button svg { width: 15px; height: 15px; }
 #objects button:hover, #objects button[aria-pressed="true"] { opacity: 1; }
 .stack { display: grid; gap: 4px; font-weight: 600; margin-top: 14px; }
-.stack input, #numbers input { width: 100%; padding: 4px 6px; border: 1px solid #c8ccd2; font: inherit; font-weight: 400; background: #fff; color: var(--text); }
+.stack input, #numbers input { width: 100%; padding: 4px 6px; border: 1px solid var(--field-edge); border-radius: 3px; font: inherit; font-weight: 400; background: #fff; color: var(--text); }
 #swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 #swatches button { height: 22px; border: 1px solid #c8ccd2; }
 #swatches button:hover { border-color: var(--text); }
@@ -263,28 +285,69 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 .bin:hover { color: #c22f3d; border-color: #c22f3d; }
 @media (hover: none) { .bin { opacity: 1; } }
 
-/* ── a tool's panel at the side ── */
-:is(#panel, #scene) h2 { margin: 0 0 8px; font-size: 16px; }
-:is(#panel, #scene) p { margin: 6px 0; color: var(--dim); white-space: pre-line; overflow-wrap: anywhere; }
-:is(#panel, #scene) h3 { margin: 14px 0 4px; font-size: 13.5px; font-weight: 600; }
-:is(#panel, #scene) .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 7px 0; }
-:is(#panel, #scene) .line p { margin: 0; color: var(--text); }
-:is(#panel, #scene) label { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+/* ── a tool's panel at the side: 12 between groups, 8 between boxes, 4 between tiles, as the app has it ── */
+:is(#panel, #scene) { padding: 10px; background: #eff5ff; border: 1px solid #b8d2f0; border-radius: 3px; }
+#side :is(#panel, #scene) h2 { margin: 0 0 12px; font-size: 13.5px; }
+:is(#panel, #scene) p { margin: 0 0 12px; color: var(--dim); white-space: pre-line; overflow-wrap: anywhere; }
+:is(#panel, #scene) h3 { margin: 16px 0 8px; font-size: 13.5px; font-weight: 600; }
+:is(#panel, #scene) .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+:is(#panel, #scene) .line p { margin: 0; color: var(--dim); }
+:is(#panel, #scene) label { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 :is(#panel, #scene) .line label { margin: 0; }
-:is(#panel, #scene) label > span { min-width: 78px; }
+:is(#panel, #scene) label > span, :is(#panel, #scene) .named > span { min-width: 62px; color: var(--dim); }
 :is(#panel, #scene) label > span:empty { display: none; }
-:is(#panel, #scene) input:not([type="checkbox"], [type="radio"], [type="range"]), :is(#panel, #scene) select { width: 76px; padding: 4px 6px; border: 1px solid #c8ccd2; border-radius: 2px; background: #fff; font: inherit; color: var(--text); }
-:is(#panel, #scene) select { width: auto; max-width: 100%; min-width: 0; flex: 0 1 auto; }
-:is(#panel, #scene) input.text { flex: 1; width: auto; min-width: 0; }
-:is(#panel, #scene) label.slider, :is(#panel, #scene) input[type="range"] { flex: 1; width: 100%; min-width: 0; accent-color: var(--blue); }
+:is(#panel, #scene) input:not([type="checkbox"], [type="radio"], [type="range"]), :is(#panel, #scene) select { width: 64px; padding: 4px 6px; border: 1px solid var(--field-edge); border-radius: 3px; background: #fff; font: inherit; color: var(--text); text-align: right; }
+:is(#panel, #scene) :is(input, select):hover:not(:disabled) { border-color: #8fa3ba; }
+:is(#panel, #scene) select { width: auto; max-width: 100%; min-width: 0; flex: 0 1 auto; text-align: left; }
+:is(#panel, #scene) input.text { flex: 1; width: auto; min-width: 0; text-align: left; }
+:is(#panel, #scene) label.slider, :is(#panel, #scene) input[type="range"] { flex: 1; width: 100%; min-width: 0; accent-color: var(--on); }
 :is(#panel, #scene) input:disabled, :is(#panel, #scene) select:disabled { opacity: .5; }
-:is(#panel, #scene) small { color: var(--dim); }
-:is(#panel, #scene) button { padding: 6px 14px; border: 1px solid #a9bcd4; border-radius: 3px; background: #dfe8f3; text-align: center; font-weight: 600; }
-:is(#panel, #scene) > button { width: 100%; margin: 3px 0; }
+:is(#panel, #scene) small { color: #9aa0a8; font-size: inherit; }
+:is(#panel, #scene) button { min-width: 62px; padding: 4px 12px; border: 1px solid #a9bcd4; border-radius: 3px; background: #dfe8f3; text-align: center; }
+:is(#panel, #scene) > button { margin: 0 0 12px; }
 :is(#panel, #scene) button:hover:not(:disabled) { background: #cddbec; }
 :is(#panel, #scene) button:active:not(:disabled) { background: #b9cce3; }
-:is(#panel, #scene) button[type="submit"] { background: var(--blue); border-color: var(--blue); color: #fff; }
-:is(#panel, #scene) button[type="submit"]:hover:not(:disabled) { background: var(--blue-dark); }
+:is(#panel, #scene) button[type="submit"] { background: var(--on); border-color: var(--on); color: #fff; }
+:is(#panel, #scene) button[type="submit"]:hover:not(:disabled) { background: #164c88; }
+:is(#panel, #scene) > .line:last-child { margin: 16px 0 0; gap: 4px; }
+
+/* ── switches and pictured choices, everywhere they are ── */
+.check input[type="checkbox"] {
+  appearance: none; flex: none; position: relative; width: 42px; height: 20px; margin: 0; cursor: pointer;
+  border: 1.5px solid var(--ink); border-radius: 10px; background: none;
+}
+.check input[type="checkbox"]::before { content: ""; position: absolute; left: 4px; top: 3.5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.check input[type="checkbox"]:checked { background: var(--on); border-color: var(--on-edge, var(--on)); }
+.check input[type="checkbox"]:checked::before { left: auto; right: 4px; background: #fff; }
+.check { cursor: pointer; }
+.check::after { content: "Off"; width: 24px; }
+.check:has(input:checked)::after { content: "On"; }
+.check:has(input:disabled) { opacity: .45; cursor: default; }
+:is(#panel, #scene) .check > span { color: var(--text); }
+:is(#panel, #scene) > .check > span { flex: 0 1 158px; }
+:is(#panel, #scene) .line .check > span { min-width: 0; }
+.tiles { display: inline-grid; grid-template-columns: repeat(var(--across, 3), 1fr); gap: 4px; }
+:is(#panel, #scene, #tool) .tile {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 52px; margin: 0; padding: 4px 6px;
+  border: 1px solid transparent; border-radius: 3px; font-size: 11.5px; text-align: center; cursor: pointer;
+}
+:is(#panel, #scene, #tool) .tile > span { min-width: 0; color: var(--ink); }
+.tile input { position: absolute; opacity: 0; pointer-events: none; }
+.tile:hover { background: #dce8f6; }
+.tile:has(input:checked) { background: var(--chosen); border-color: var(--chosen-edge); }
+.tile:has(input:focus-visible) { outline: 2px solid var(--on); outline-offset: 1px; }
+.tile:has(input:disabled) { opacity: .45; cursor: default; }
+.picture-of { width: 28px; height: 28px; overflow: visible; }
+.picture-of .solid { fill: var(--fill); fill-rule: evenodd; }
+.picture-of .lines { fill: none; stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
+/* Classic's blue bar: the same in white, and the picture before its name. */
+#tool { --ink: #fff; --fill: rgba(255, 255, 255, .5); --on: #163f80; --on-edge: #fff; --chosen: #163f80; --chosen-edge: #163f80; }
+#tool .tiles { display: flex; }
+#tool .tile { display: flex; gap: 8px; padding: 5px 9px; font-size: 13px; }
+#tool .tile:hover { background: rgba(255, 255, 255, .2); }
+#tool .tile:has(input:checked) { background: var(--chosen); }
+#tool .picture-of { width: 22px; height: 22px; }
+#tool .named { display: flex; align-items: center; gap: 8px; }
 #colour { position: fixed; left: 50%; top: 100px; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 #lineup { padding: 12px; width: 372px; }
 #lineup .line { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
@@ -310,8 +373,6 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 @media (max-width: 820px) {
   #side { width: 210px; }
   #tabs button { padding: 0 10px; font-size: 15px; }
-  #ribbon { flex-wrap: nowrap; overflow-x: auto; }
-  #ribbon button { flex: none; }
 }
 @media (max-width: 560px) { #side { display: none; } #people { display: none; } }
 
@@ -329,13 +390,17 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #ribbon label.scale select { padding: 3px 4px; border: 1px solid #c8ccd2; border-radius: 2px; background: #fff; font: inherit; }
 #scene small { min-width: 34px; text-align: right; }
 #custom-colour { margin-top: 6px; }
-#scene .line label > span { min-width: 0; }
+#scene .line label > span, #panel .line .letter > span { min-width: 0; }
+#scene .line { gap: 8px 6px; }
+#scene .line label { gap: 4px; }
+#scene .line input:not([type="checkbox"]), #panel .line .letter input { width: 54px; }
+:is(#panel, #scene) > .tiles, :is(#panel, #scene) > .line:has(.tiles) { margin-bottom: 12px; }
 
 /* Versions, About and the Blueprint. */
 #keep-version, #versions, #about { width: 340px; padding: 12px 14px; }
 #keep-version h2, #versions h2, #about h2 { margin: 0 0 6px; font-size: 15px; }
 #keep-version p, #versions > p, #about p { margin: 6px 0; color: var(--dim); font-size: 12.5px; }
-#keep-version input { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #c8ccd2; border-radius: 2px; font: inherit; }
+#keep-version input { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #c8ccd2; border-radius: 3px; font: inherit; }
 #keep-version button { margin-top: 8px; }
 #versions ul { max-height: 360px; overflow: auto; list-style: none; margin: 0; padding: 0; }
 #versions li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
@@ -348,9 +413,10 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #blueprint-options { overflow: auto; padding: 18px; background: var(--panel); border-right: 1px solid var(--line); }
 #blueprint-options h1 { margin: 0 0 8px; font-size: 20px; }
 #blueprint-options h3 { margin: 14px 0 4px; font-size: 13px; }
-#blueprint-options label { display: flex; align-items: center; gap: 7px; margin: 5px 0; }
+#blueprint-options label { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+#blueprint-options .check > span { flex: 1; }
 #blueprint-options label.stack { display: grid; gap: 3px; margin: 8px 0; }
-#blueprint-options input:not([type]), #blueprint-options select { padding: 4px 6px; border: 1px solid #c8ccd2; border-radius: 2px; font: inherit; }
+#blueprint-options input:not([type]), #blueprint-options select { padding: 4px 6px; border: 1px solid #c8ccd2; border-radius: 3px; font: inherit; }
 #blueprint-options p { color: var(--dim); white-space: pre-line; }
 #blueprint-options .line { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 #blueprint-options .line button:first-child { padding: 6px 18px; border-radius: 3px; background: var(--blue); color: #fff; }

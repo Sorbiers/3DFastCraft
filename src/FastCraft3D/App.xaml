@@ -5,6 +5,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="View/Icons.xaml" />
+                <ResourceDictionary Source="View/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Every tooltip, wrapped. A tooltip given as plain text is laid out on one line

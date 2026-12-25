@@ -113,6 +113,86 @@ public class ToolFlowTests
         Assert.False(model.PanelHandles);
     });
 
+    private static SceneObject Block(MainViewModel model, string name, float x)
+    {
+        var block = new SceneObject(name, Primitives.Box(20, 20, 20)) { Position = new Vector3(x, 0, 10) };
+        model.Scene.Objects.Add(block);
+        return block;
+    }
+
+    /// <summary>
+    /// The click that starts these says which part it is for, so nothing has to be selected first: the
+    /// only part there is is taken, and of several the one clicked.
+    /// </summary>
+    [Theory]
+    [InlineData("BeginEmbossCommand")]
+    [InlineData("BeginTextureCommand")]
+    [InlineData("BeginMasonryCommand")]
+    [InlineData("BeginEngraveCommand")]
+    [InlineData("BeginWallMountCommand")]
+    [InlineData("BeginEditHoleCommand")]
+    public void AToolThatStartsWithAClickNeedsNothingSelected(string start) => WithModel(model =>
+    {
+        var command = (System.Windows.Input.ICommand)typeof(MainViewModel).GetProperty(start)!.GetValue(model)!;
+        Assert.False(command.CanExecute(null));
+
+        var one = Block(model, "One", 0);
+        model.RefreshSelection();
+        Assert.True(command.CanExecute(null));
+        command.Execute(null);
+        Assert.True(one.IsSelected);
+        model.CancelActiveTool();
+
+        var two = Block(model, "Two", 50);
+        model.Scene.SelectOnly(null);
+        model.RefreshSelection();
+        command.Execute(null);
+        Assert.True(model.IsToolInHand);
+        Assert.Empty(model.Scene.Selection);
+
+        two.IsLocked = true;
+        Assert.False(model.TakeForTool(two));
+        two.IsLocked = false;
+        Assert.True(model.TakeForTool(two));
+        Assert.Same(two, Assert.Single(model.Scene.Selection));
+        Assert.False(model.TakeForTool(one));
+        model.CancelActiveTool();
+
+        // Several selected and it is not plain which is meant, or that the rest would be let go.
+        one.IsSelected = two.IsSelected = true;
+        model.RefreshSelection();
+        Assert.False(command.CanExecute(null));
+    });
+
+    /// <summary>With two blocks and neither selected, the click says which and where: into the side of the second, and through.</summary>
+    [Fact]
+    public void AHoleGoesIntoThePartThatIsClickedWhereItIsClicked() => WithModel(model =>
+    {
+        var one = Block(model, "One", 0);
+        var two = Block(model, "Two", 50);
+        model.RefreshSelection();
+
+        AnswerPanel(model, "AcceptButton", () =>
+        {
+            Assert.Contains(one, model.PreviewOnly!);
+            Assert.True(model.GeneratorFacePick!(two, new Vector3(50, -10, 14), -Vector3.UnitY));
+            Assert.DoesNotContain(one, model.PreviewOnly!);
+            // The other is no longer what this is for.
+            Assert.False(model.GeneratorFacePick!(one, new Vector3(0, -10, 14), -Vector3.UnitY));
+        });
+        Assert.True(model.InsertHoleCommand.CanExecute(null));
+        model.InsertHoleCommand.Execute(null);
+        PumpUntil(() => !model.Scene.Objects.Contains(two) && !model.IsBusy);
+
+        Assert.Contains(one, model.Scene.Objects);
+        var cut = Assert.Single(model.Scene.Objects, o => o != one).ToWorldMesh();
+        Assert.True(cut.CheckHealth().IsWatertight, model.Status);
+        // Nothing left along the way in, from the front to the back, 14 up.
+        var probe = new SceneObject("Probe", Primitives.Box(0.5f, 18, 0.5f)) { Position = new Vector3(50, 0, 14) };
+        Assert.True(FastCraft3D.Geometry.Csg.ManifoldCsg.Intersect(cut, probe.ToWorldMesh()) is not { TriangleCount: > 0 }, "no hole where it was clicked");
+        Assert.Null(model.GeneratorFacePick);
+    });
+
     [Fact]
     public void AHoleGoesWhereTheCutterWasMoved() => WithModel(model =>
     {

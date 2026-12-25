@@ -218,6 +218,28 @@ public class CustomTabTests
         Assert.False(holder.On);
     });
 
+    /// <summary>A door, a window and a dormer had one icon between them. Each has its picture from the Library, once it is drawn.</summary>
+    [Fact]
+    public void ALibraryPartHasItsOwnPicture() => RunSta(() =>
+    {
+        System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        string folder = Directory.CreateTempSubdirectory("fc3d-pictures-").FullName;
+        try
+        {
+            var part = FastCraft3D.Generators.GeneratorRegistry.All.First(g => g.Listed);
+            var icon = System.Windows.Media.Geometry.Parse("M0,0 L1,1");
+            var button = CustomTab.ForPart(part, new MainViewModel().InsertGeneratedCommand, icon, new FastCraft3D.Generators.LibraryPictures(folder));
+            Assert.Same(icon, button.Tag);
+
+            var until = DateTime.UtcNow.AddSeconds(20);
+            while (button.Tag == icon && DateTime.UtcNow < until)
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(10), System.Windows.Threading.DispatcherPriority.Background);
+            Assert.IsAssignableFrom<System.Windows.Media.ImageSource>(button.Tag);
+            Assert.Equal(part.Title, button.Content);
+        }
+        finally { Directory.Delete(folder, true); }
+    });
+
     private sealed class Holder : System.ComponentModel.INotifyPropertyChanged
     {
         private bool on;

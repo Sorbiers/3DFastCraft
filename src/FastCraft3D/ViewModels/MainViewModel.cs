@@ -251,7 +251,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         InsertCommand = Track(new RelayCommand(p => Insert(p)));
         InsertCustomCommand = Track(RelayCommand.Simple(InsertCustom));
         InsertTextCommand = Track(RelayCommand.Simple(InsertText));
-        InsertHoleCommand = Track(AsyncRelayCommand.Simple(InsertHole, () => Scene.Selection.Any(o => !o.IsLocked)));
+        InsertHoleCommand = Track(AsyncRelayCommand.Simple(InsertHole, () => Scene.Selection.Any(o => !o.IsLocked) || CanPickAPart));
         InsertLithophaneCommand = Track(AsyncRelayCommand.Simple(InsertLithophane));
         HullCommand = Track(RelayCommand.Simple(HullSelection, () => Scene.Selection.Count > 0));
         BeginSketchCommand = new RelayCommand(p => BeginSketch(Enum.TryParse<SketchTool>(p as string, out var tool) ? tool : SketchTool.Line));
@@ -316,9 +316,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         SimplifyCommand = Track(AsyncRelayCommand.Simple(SimplifySelection, () => Scene.Selection.Count > 0));
         HollowCommand = Track(AsyncRelayCommand.Simple(HollowSelection, () => Scene.Selection.Count > 0));
         VoronoiCommand = Track(AsyncRelayCommand.Simple(VoronoiSelection, () => Scene.Selection.Count > 0));
-        BeginEmbossCommand = Track(RelayCommand.Simple(BeginEmboss, () => Scene.Selection.Count == 1));
-        BeginMasonryCommand = Track(RelayCommand.Simple(BeginMasonry, () => Scene.Selection.Count == 1));
-        BeginTextureCommand = Track(RelayCommand.Simple(BeginTexture, () => Scene.Selection.Count == 1));
+        BeginEmbossCommand = Track(RelayCommand.Simple(BeginEmboss, () => CanPickAPart));
+        BeginMasonryCommand = Track(RelayCommand.Simple(BeginMasonry, () => CanPickAPart));
+        BeginTextureCommand = Track(RelayCommand.Simple(BeginTexture, () => CanPickAPart));
         BeginLayCommand = Track(RelayCommand.Simple(BeginLay, () => Scene.Selection.Count == 1));
         BestFaceCommand = Track(AsyncRelayCommand.Simple(BestFaceDown, () => Scene.Selection.Count == 1));
         ApplyEmbossCommand = AsyncRelayCommand.Simple(
@@ -345,7 +345,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         PivotToCentreCommand = RelayCommand.Simple(PivotToCentre, () => Scene.Selection.Count == 1);
         BeginMeasureCommand = Track(RelayCommand.Simple(BeginMeasure, () => Scene.Objects.Count > 0));
         CancelMeasureCommand = RelayCommand.Simple(() => IsMeasureMode = false);
-        BeginEngraveCommand = Track(RelayCommand.Simple(BeginEngrave, () => Scene.Selection.Count == 1));
+        BeginEngraveCommand = Track(RelayCommand.Simple(BeginEngrave, () => CanPickAPart));
         ApplyEngraveCommand = AsyncRelayCommand.Simple(ApplyEngrave, () => isEngraveMode && engrave.HasFace);
         CancelEngraveCommand = RelayCommand.Simple(() => IsEngraveMode = false);
 
@@ -3666,9 +3666,40 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             label: "Best face down");
     }
 
+    /// <summary>
+    /// Whether a tool that starts with a click on a part can start: one part is selected, or none is
+    /// and there is one to click. The click says which part it is for, so having to select it first was
+    /// one click more for nothing. Not with several selected, where it is not plain that the rest will
+    /// be let go of.
+    /// </summary>
+    private bool CanPickAPart => Scene.Selection.Count == 1 || (Scene.Selection.Count == 0 && Scene.Shown.Any(o => !o.IsLocked));
+
+    /// <summary>With nothing selected, takes the only part there is; of several, the first click takes one - see <see cref="TakeForTool"/>.</summary>
+    private bool StartOnAPart()
+    {
+        if (!CanPickAPart) return false;
+        if (Scene.Selection.Count == 0 && Scene.Shown.Where(o => !o.IsLocked).Take(2).ToList() is [var only])
+        {
+            Scene.SelectOnly(only);
+            RefreshSelection();
+        }
+        return true;
+    }
+
+    /// <summary>The part clicked is the one the tool is for, when none was selected yet. False for another than the one it has.</summary>
+    public bool TakeForTool(SceneObject clicked)
+    {
+        if (clicked.IsSelected) return true;
+        if (Scene.Selection.Count > 0 || clicked.IsLocked) return false;
+
+        Scene.SelectOnly(clicked);
+        RefreshSelection();
+        return true;
+    }
+
     private void BeginEmboss()
     {
-        if (Scene.Selection.Count != 1) return;
+        if (!StartOnAPart()) return;
 
         IsSplitMode = false;
         IsSubtractMode = false;
@@ -3694,7 +3725,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void BeginTexture()
     {
-        if (Scene.Selection.Count != 1) return;
+        if (!CanPickAPart) return;
 
         BeginEmboss();
         var (texture, depth) = textureKept ?? (TextureOptions.Default, embossDepth);
@@ -3735,7 +3766,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void BeginMasonry()
     {
-        if (Scene.Selection.Count != 1) return;
+        if (!CanPickAPart) return;
 
         BeginEmboss();
         beforeMasonry = (embossTexture, embossProjection, embossRaised, embossDepth);
@@ -8398,19 +8429,34 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// deep along that hole, found by casting down its axis, so a nut pocket lands in the far face
     /// rather than somewhere past it. The cut is refused rather than kept if the part comes back with
     /// holes in its surface.
+    ///
+    /// A click on a part puts the cutter there, square to the surface. With several parts on the plate
+    /// and none selected, that is also what says which part it is for.
     /// </summary>
     private async Task InsertHole()
     {
         if (IsBusy) return;
+        if (Scene.Selection.Count == 0) StartOnAPart();
 
-        var targets = Scene.Selection.ToList();
-        var target = targets.FirstOrDefault();
+        List<SceneObject> targets = [];
+        SceneObject? target = null;
+        Mesh? targetWorld = null;
+        Bounds? targetBounds = null;
+        string? targetName = null;
 
-        // All of them as one, for the holes to be measured through: the last surface along a
-        // hole's axis is the far side of the last part it goes through.
-        var targetWorld = targets.Count == 0 ? null : Mesh.Combine(targets.Select(t => t.ToWorldMesh()));
-        var targetBounds = targetWorld?.ComputeBounds();
-        string? targetName = targets.Count switch { 0 => null, 1 => target!.Name, _ => $"the {targets.Count} selected objects, through all of them" };
+        void Into(List<SceneObject> parts)
+        {
+            targets = parts;
+            target = parts.FirstOrDefault();
+
+            // All of them as one, for the holes to be measured through: the last surface along a
+            // hole's axis is the far side of the last part it goes through.
+            targetWorld = parts.Count == 0 ? null : Mesh.Combine(parts.Select(t => t.ToWorldMesh()));
+            targetBounds = targetWorld?.ComputeBounds();
+            targetName = parts.Count switch { 0 => null, 1 => target!.Name, _ => $"the {parts.Count} selected objects, through all of them" };
+        }
+
+        Into(Scene.Selection.ToList());
         var red = new Vector3(0.88f, 0.3f, 0.28f);
 
         SceneObject? shown = null;
@@ -8508,7 +8554,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
                 // The parts it goes into and the cutter, which holds the selection while the
                 // panel is open - so the selection alone would leave the parts out.
-                PreviewOnly = [.. targets, shown];
+                // With no part yet, all of them stay, to be clicked.
+                PreviewOnly = target is null ? [.. Scene.Shown] : [.. targets, shown];
 
                 // Through a part, how long each hole has to be depends on where it is and which
                 // way it points, so a move or a turn builds the cutter again - once the drag has
@@ -8529,7 +8576,28 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             return true;
         });
 
+        GeneratorFacePick = (clicked, point, normal) =>
+        {
+            if (shown is null || clicked == shown || (target is not null && !targets.Contains(clicked))) return false;
+            if (clicked.IsLocked)
+            {
+                Status = $"{clicked.Name} is locked";
+                return true;
+            }
+
+            Square(shown, point, Vector3.Normalize(normal));
+            if (target is null)
+            {
+                Into([clicked]);
+                PreviewOnly = [clicked, shown];
+                dialog.GoInto(clicked.Name);
+            }
+            else Rebuild();
+            return true;
+        };
+
         bool accepted = dialog.ShowDialog() == true;
+        GeneratorFacePick = null;
 
         if (shown is not null)
         {
@@ -10529,7 +10597,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void BeginEngrave()
     {
-        if (Scene.Selection.Count != 1) return;
+        if (!StartOnAPart()) return;
 
         // Every one of these claims the click on the object, so only one can be on.
         IsSplitMode = false;

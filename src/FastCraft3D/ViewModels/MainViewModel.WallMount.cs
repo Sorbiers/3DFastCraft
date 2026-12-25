@@ -23,7 +23,7 @@ public partial class MainViewModel
     private SurfacePlacement mountPlacement = SurfacePlacement.Middle;
     private ICommand? beginWallMount, applyWallMount, cancelWallMount;
 
-    public ICommand BeginWallMountCommand => beginWallMount ??= Track(RelayCommand.Simple(BeginWallMount, () => Scene.Selection.Count == 1));
+    public ICommand BeginWallMountCommand => beginWallMount ??= Track(RelayCommand.Simple(BeginWallMount, () => CanPickAPart));
     public ICommand ApplyWallMountCommand => applyWallMount ??= AsyncRelayCommand.Simple(ApplyWallMount);
     public ICommand CancelWallMountCommand => cancelWallMount ??= RelayCommand.Simple(() => IsWallMountMode = false);
 
@@ -59,7 +59,7 @@ public partial class MainViewModel
 
     private void BeginWallMount()
     {
-        if (Scene.Selection.Count != 1) return;
+        if (!StartOnAPart()) return;
 
         IsEmbossMode = false;
         IsEngraveMode = false;

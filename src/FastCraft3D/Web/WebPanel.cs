@@ -142,6 +142,7 @@ internal static class WebPanel
             Grid grid => grid.ColumnDefinitions.Count > 1 && grid.RowDefinitions.Count < 2,
             // Of boxes and ticks. One of whole blocks is columns, which there is no room for here.
             WrapPanel wrap => !wrap.Children.OfType<Panel>().Any(),
+            Choices => true,
             _ => false
         };
 
@@ -259,7 +260,8 @@ internal static class WebPanel
             string caption = Caption(box);
             var (name, _) = Called(row);
             if (name.Length > 0 && caption.Length > 0) Fields.Add(new(id + "n", name, "note", null, Row: row));
-            Fields.Add(new(id, caption.Length > 0 ? caption : name, kind, box.IsChecked == true, Row: row, Enabled: enabled, Tip: box.ToolTip as string)
+            Fields.Add(new(id, caption.Length > 0 ? caption : name, kind, box.IsChecked == true, Row: row, Enabled: enabled, Tip: box.ToolTip as string,
+                Picture: PictureOf(box))
             {
                 Take = text =>
                 {
@@ -269,6 +271,21 @@ internal static class WebPanel
                     box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, box));
                 }
             });
+        }
+
+        /// <summary>
+        /// The names of the drawings on it. Read as they are asked for in the markup and not from what was
+        /// found: there is nowhere for them to be found in a panel that stands in no window of the app's.
+        /// </summary>
+        private static string? PictureOf(DependencyObject box)
+        {
+            static string Name(DependencyObject box, DependencyProperty part) =>
+                box.ReadLocalValue(part) is Expression asked
+                && new System.Windows.Markup.ResourceReferenceExpressionConverter().ConvertTo(asked, typeof(System.Windows.Markup.MarkupExtension)) is DynamicResourceExtension { ResourceKey: string key }
+                && key.StartsWith("Pic") ? key[3..] : "-";
+
+            string solid = Name(box, Pictogram.SolidProperty), lines = Name(box, Pictogram.LinesProperty);
+            return lines == "-" && solid == "-" ? null : $"{solid} {lines}";
         }
 
         private void Press(ButtonBase button, string id, int row, bool enabled)

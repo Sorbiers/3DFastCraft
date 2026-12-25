@@ -21,9 +21,10 @@ namespace FastCraft3D.Render;
 /// One even board carried on past the printable area, fading out, with no border round that area and
 /// the distances written on past it, as 3D Builder drew its table.
 /// </param>
+/// <param name="Reflects">Reflections are on. They are drawn under the board, so it has to be seen through.</param>
 public readonly record struct PlateLook(
     float Width, float Depth, float Height, bool Axes, bool ZAxis, bool Labels,
-    string UnitLabel, float UnitMillimetres, bool Endless = false);
+    string UnitLabel, float UnitMillimetres, bool Endless = false, bool Reflects = false);
 
 /// <summary>
 /// The checkerboard build plate.
@@ -77,9 +78,12 @@ public static class BuildPlateVisual
 
         if (look.Endless)
         {
-            // The plate drawn as the table is, so that nothing shows where one ends.
-            yield return Ground(light, Light, 1f);
-            yield return Ground(dark, Dark, 1f);
+            // The plate drawn as the table is, so that nothing shows where one ends - but see-through
+            // while it reflects: solid, it lay over the reflections, and the switch did nothing. The
+            // plate alone, as in the other modes; the whole table see-through is what Table warns of.
+            yield return look.Reflects ? Tile(light, Light) : Ground(light, Light, 1f);
+            yield return look.Reflects ? Tile(dark, Dark) : Ground(dark, Dark, 1f);
+            if (look.Reflects) yield return Below();
             foreach (var band in Table(halfX, halfY))
                 yield return band;
         }
@@ -105,6 +109,23 @@ public static class BuildPlateVisual
 
         if (look.Labels && Labels(look) is { TriangleCount: > 0 } writing)
             yield return Writing(writing);
+    }
+
+    /// <summary>
+    /// What is seen through the plate while it reflects, far under any reflection: the background's own
+    /// colour, but lit. Against the background itself, which no lamp reaches, the plate stood out as a
+    /// paler square whenever the light was not full on the table round it.
+    /// </summary>
+    private static MeshGeometryModel3D Below()
+    {
+        const float half = 20_000f, depth = -3_000f;
+        var sheet = new Mesh();
+        sheet.AddTriangle(new Numerics.Vector3(-half, -half, depth), new Numerics.Vector3(half, -half, depth), new Numerics.Vector3(half, half, depth));
+        sheet.AddTriangle(new Numerics.Vector3(-half, -half, depth), new Numerics.Vector3(half, half, depth), new Numerics.Vector3(-half, half, depth));
+        var model = Ground(sheet, Background, 1f);
+        // Nothing falls that far down to shade it.
+        ((PhongMaterial)model.Material).RenderShadowMap = false;
+        return model;
     }
 
     /// <summary>How many rings the table fades out in, and how far it reaches past the plate.</summary>

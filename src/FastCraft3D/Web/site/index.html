@@ -54,9 +54,11 @@
       <div id="swatches"></div>
       <button id="custom-colour" type="button" class="plain" title="Pick any color">Custom…</button>
       <div id="print">
-        <label>Filament <i class="dot"></i><select id="filament"></select></label>
-        <button id="spools-button" type="button" class="plain" title="The color and name of each filament, kept with the project" aria-label="Filaments">…</button>
-        <label>Plate <input id="plate" type="number" min="1" max="99" autocomplete="off" title="Which build plate prints it"></label>
+        <label for="filament">Filament</label>
+        <span class="pick"><i class="dot"></i><select id="filament"></select></span>
+        <button id="spools-button" type="button" class="plain" title="The color and name of each filament, kept with the project" aria-label="Edit filaments">Edit…</button>
+        <label for="plate">Plate</label>
+        <input id="plate" type="number" min="1" max="99" autocomplete="off" title="Which build plate prints it">
       </div>
       <div id="numbers"></div>
     </div>

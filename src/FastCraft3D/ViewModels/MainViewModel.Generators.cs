@@ -162,17 +162,6 @@ public sealed partial class MainViewModel
             if (e.PropertyName == nameof(SceneObject.Transform)) Follow();
         }
 
-        void Square(SceneObject o, Vector3 middle, Vector3 n)
-        {
-            // Square into the face, its own +Y up the face - or, on a face lying flat, along +Y:
-            // a wall mount's keyholes in the back of a part standing as it stands, slots running up.
-            var up = MathF.Abs(n.Z) > 0.9f ? Vector3.UnitY : Vector3.Normalize(Vector3.UnitZ - n * n.Z);
-            var across = Vector3.Cross(up, n);
-            o.Rotation = MeshTransform.EulerFrom(new Matrix4x4(
-                across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, n.X, n.Y, n.Z, 0, 0, 0, 0, 1));
-            o.Position = middle + n * HoleCutter.Overshoot;
-        }
-
         void PutTogether()
         {
             if (held is null) return;
@@ -192,12 +181,12 @@ public sealed partial class MainViewModel
             o.Rotation = Vector3.Zero;
             if (cutter && target is not null && picked is { } chosen)
             {
-                Square(o, chosen.Middle, chosen.Normal);
+                Square(o, chosen.Middle + chosen.Normal * HoleCutter.Overshoot, chosen.Normal);
             }
             else if (cutter && target is not null && face is { } n)
             {
                 var part = target.WorldBounds;
-                Square(o, part.Center + n * (MathF.Abs(Vector3.Dot(part.Size, n)) / 2f), n);
+                Square(o, part.Center + n * (MathF.Abs(Vector3.Dot(part.Size, n)) / 2f + HoleCutter.Overshoot), n);
             }
             else if (cutter && target is not null)
             {
@@ -939,5 +928,18 @@ public sealed partial class MainViewModel
     {
         var bounds = o.WorldBounds;
         o.Position += new Vector3(centre - new Vector2(bounds.Center.X, bounds.Center.Y), -bounds.Min.Z);
+    }
+
+    /// <summary>
+    /// Stands a cutter square to a surface at a point on it, its own +Y up the face - or, on a face lying
+    /// flat, along +Y: a wall mount's keyholes in the back of a part standing as it stands, slots running up.
+    /// </summary>
+    private static void Square(SceneObject o, Vector3 at, Vector3 n)
+    {
+        var up = MathF.Abs(n.Z) > 0.9f ? Vector3.Normalize(Vector3.UnitY - n * n.Y) : Vector3.Normalize(Vector3.UnitZ - n * n.Z);
+        var across = Vector3.Cross(up, n);
+        o.Rotation = MeshTransform.EulerFrom(new Matrix4x4(
+            across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, n.X, n.Y, n.Z, 0, 0, 0, 0, 1));
+        o.Position = at;
     }
 }

@@ -6,9 +6,28 @@
         WindowStartupLocation="CenterOwner" Background="#FFF7F7F8">
     <Border BorderBrush="#FFB8D2F0" BorderThickness="1" Padding="12">
         <DockPanel>
-            <TextBox x:Name="Typed" DockPanel.Dock="Top" FontSize="16" Padding="6,5"
-                     TextChanged="OnTyped" AutomationProperties.AutomationId="FindTool"
-                     AutomationProperties.Name="What do you want to do?" />
+            <DockPanel DockPanel.Dock="Top">
+                <!-- Not in the way of Tab or the arrows, which are the list's: Esc does the same. -->
+                <Button DockPanel.Dock="Right" Click="OnClose" Focusable="False" Cursor="Hand" Margin="8,0,0,0"
+                        ToolTip="Close (Esc)" AutomationProperties.Name="Close" AutomationProperties.AutomationId="CloseFinder">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Chrome" Background="Transparent" CornerRadius="3" Width="32" Height="32">
+                                <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="#FF2C3037" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#FFDCE3EC" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <TextBox x:Name="Typed" FontSize="16" Padding="6,5"
+                         TextChanged="OnTyped" AutomationProperties.AutomationId="FindTool"
+                         AutomationProperties.Name="What do you want to do?" />
+            </DockPanel>
             <TextBlock DockPanel.Dock="Top" Margin="2,5,0,8" Foreground="#FF5A5F66"
                        Text="Say what you want to do: make a hole, round corners, cut in half." />
             <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="8,6" MinHeight="58" Background="#FFEFF1F4" CornerRadius="3">

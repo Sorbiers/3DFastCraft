@@ -87,6 +87,45 @@
             </Setter>
         </Style>
 
+        <!-- The same with a picture for its icon, a Library part's own: larger than a drawn icon, to be
+             told apart, in the height the icon and its gap have. See CustomTab.ForPart. -->
+        <Style x:Key="ToolPictureButton" TargetType="Button">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="MinWidth" Value="68" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF2C3037" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="Transparent" BorderThickness="1"
+                                BorderBrush="Transparent" CornerRadius="4" Padding="8,5" Margin="1">
+                            <StackPanel VerticalAlignment="Center">
+                                <Image Source="{TemplateBinding Tag}" Width="34" Height="34" Margin="0,-8,0,-4" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" />
+                                <TextBlock Text="{TemplateBinding Content}" FontSize="11.5"
+                                           Margin="0,4,0,0" HorizontalAlignment="Center"
+                                           Foreground="{TemplateBinding Foreground}" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFE7EDF5" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#FFBCCADC" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FFD3E0EF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Ribbon tabs: rounded tops, a little larger, with the selected one joined to the
              panel below it. -->
         <Style TargetType="TabItem">
@@ -149,7 +188,7 @@
         </Style>
 
         <!-- Every number box: arithmetic, nudging and Enter come with it. See View/NumberField. -->
-        <Style x:Key="NumberBox" TargetType="TextBox">
+        <Style x:Key="NumberBox" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
             <Setter Property="view:NumberField.IsOn" Value="True" />
             <Setter Property="Margin" Value="0,2,4,2" />
             <Setter Property="Padding" Value="4,3" />
@@ -244,7 +283,7 @@
         <Style x:Key="SectionHeader" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="#FF33373D" />
-            <Setter Property="Margin" Value="0,10,0,4" />
+            <Setter Property="Margin" Value="0,14,0,6" />
         </Style>
 
         <!-- Folded away when there is not one object selected: its DataContext is then null. -->
@@ -338,6 +377,39 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- The gear beside the list of modes. On Classic's blue and on the light tabs of the others alike,
+             so its ink follows the mode and its hover is a grey that shows on both. -->
+        <Style x:Key="SettingsButton" TargetType="Button">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="#FF2C3037" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Width="30" Height="28">
+                            <Path Data="{StaticResource IconSettings}" Width="18" Height="18" Stretch="Uniform"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.4" StrokeLineJoin="Round" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#4DA0B4CC" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsClassicMode}" Value="True">
+                    <Setter Property="Foreground" Value="White" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <!-- A row of Classic's menu: icon and label side by side, the width of the menu. -->
@@ -448,64 +520,6 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-        </Style>
-
-        <!-- The colors of the switches and pictured choices in a tool's panel. Classic's bar has its own
-             under the same names, so one style does for both places. -->
-        <SolidColorBrush x:Key="ChoiceInk" Color="#FF33383F" />
-        <SolidColorBrush x:Key="ChoiceFill" Color="#FF5B8FCB" />
-        <SolidColorBrush x:Key="ChoiceHover" Color="#FFDCE8F6" />
-        <SolidColorBrush x:Key="ChoiceChosen" Color="#FFC9DDF4" />
-        <SolidColorBrush x:Key="ChoiceChosenEdge" Color="#FF6F9BCB" />
-        <SolidColorBrush x:Key="SwitchOn" Color="#FF1D5FA8" />
-        <SolidColorBrush x:Key="SwitchOnEdge" Color="#FF1D5FA8" />
-
-        <!-- A check box as a switch: its words, the pill, and On or Off after it. In the side panel the
-             switches stand under each other, whatever the length of the words. One that shares its line
-             with something else, or has its name before it, is given MinWidth="0". -->
-        <Style x:Key="SwitchCheck" TargetType="CheckBox">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="MinWidth" Value="236" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <DockPanel Background="Transparent">
-                            <TextBlock x:Name="Word" DockPanel.Dock="Right" Text="Off" Width="24" Margin="8,0,0,0"
-                                       VerticalAlignment="Center" Foreground="{DynamicResource ChoiceInk}" />
-                            <Border x:Name="Track" DockPanel.Dock="Right" Width="42" Height="20" CornerRadius="10" BorderThickness="1.5"
-                                    VerticalAlignment="Center" BorderBrush="{DynamicResource ChoiceInk}" Background="Transparent">
-                                <Ellipse x:Name="Knob" Width="10" Height="10" Fill="{DynamicResource ChoiceInk}"
-                                         HorizontalAlignment="Left" Margin="4,0" />
-                            </Border>
-                            <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" Margin="0,0,8,0"
-                                       VerticalAlignment="Center" Foreground="{DynamicResource ChoiceInk}" />
-                        </DockPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource SwitchOn}" />
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource SwitchOnEdge}" />
-                                <Setter TargetName="Knob" Property="Fill" Value="White" />
-                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
-                                <Setter TargetName="Word" Property="Text" Value="On" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="view:ColumnFlow.Strip" Value="True">
-                    <Setter Property="MinWidth" Value="0" />
-                </Trigger>
-                <Trigger Property="Content" Value="{x:Null}">
-                    <Setter Property="MinWidth" Value="0" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <!-- A choice as a tile with a picture of what it does: over its name in the side panel, before it
@@ -1173,13 +1187,13 @@
                             ToolTip="Add pins or pegs through the face where two parts meet - a floor on its basement, two blocks side by side - so they fit one way only. Select two objects." />
                     <Button Style="{StaticResource ToolButton}" Content="Hole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconHole}"
                             Command="{Binding InsertHoleCommand}" MinWidth="58"
-                            ToolTip="A screw hole - plain, countersunk or counterbored, with an optional nut pocket - or a heat-set insert pocket, M2 to M8. Cut into the selected part, or made as a cutter." />
+                            ToolTip="A screw hole - plain, countersunk or counterbored, with an optional nut pocket - or a heat-set insert pocket, M2 to M8. Click the part where it goes, or make it as a cutter." />
                     <Button Style="{StaticResource ToolButton}" Content="Keyhole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconWallMount}"
                             Command="{Binding BeginWallMountCommand}" MinWidth="76"
                             ToolTip="Keyhole slots to hang a part on a wall: click the back face, drag the keyholes into place, Apply. Optional printed wall studs and a drilling template." />
                     <Button Style="{StaticResource ToolButton}" Content="Edit hole" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconEditHole}"
                             Command="{Binding BeginEditHoleCommand}" MinWidth="76"
-                            ToolTip="Move, resize or remove a hole that is already in the part: click its wall, then drag it along the face. Select one object." />
+                            ToolTip="Move, resize or remove a hole that is already in the part: click its wall, then drag it along the face." />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Repair" Tag="{StaticResource IconRepair}"
                             Command="{Binding RepairCommand}"
@@ -1192,11 +1206,11 @@
                                       Tip="Emboss, Texture, Surface, Fit check and Measure">
                         <Button Style="{StaticResource ToolButton}" Content="Emboss" Tag="{StaticResource IconText}"
                                 Command="{Binding BeginEmbossCommand}" MinWidth="78"
-                                ToolTip="Raise lettering or a drawing off a face, or cut it in. Needs exactly one object selected." />
+                                ToolTip="Raise lettering or a drawing off a face, or cut it in: click the face it goes on." />
                         <Button Style="{StaticResource ToolButton}" Content="Texture" Tag="{StaticResource IconTexture}"
                                 Command="{Binding BeginTextureCommand}" MinWidth="78"
                                 AutomationProperties.AutomationId="Texture"
-                                ToolTip="Cover a face with a pattern - knurling, ribs, honeycomb, pips, tread plate, brick, tiles, boards, siding, roof tiles, rubble, coursed stone walling, bark, wood grain - flat on it, or wrapped round a barrel or round the walls. Needs exactly one object selected." />
+                                ToolTip="Cover a face with a pattern - knurling, ribs, honeycomb, pips, tread plate, brick, tiles, boards, siding, roof tiles, rubble, coursed stone walling, bark, wood grain - flat on it, or wrapped round a barrel or round the walls. Click the face it goes on." />
                         <Separator Margin="8,0" />
                         <Button Style="{StaticResource ToolButton}" Content="Surface" Tag="{StaticResource IconSurfaceInfo}"
                                 Command="{Binding BeginSurfaceInfoCommand}" MinWidth="70"
@@ -1259,7 +1273,7 @@
                                   AutomationProperties.AutomationId="PrintCheck"
                                   ToolTip="Will it print? Closed, on the plate, inside the printer, and what wants support - all in one place, looked at again after every change" />
                     <Button Style="{StaticResource ToolButton}" Content="Printer profile" Tag="{StaticResource IconSettings}"
-                            Command="{Binding OpenSettingsCommand}" MinWidth="90" AutomationProperties.AutomationId="Settings"
+                            Command="{Binding PrinterProfilesCommand}" MinWidth="90" AutomationProperties.AutomationId="PrinterProfiles"
                             ToolTip="Printer profiles: nozzle, layer and the fits the tools start from, with a test print for them" />
                     <Separator Margin="8,0" />
                     <Button Style="{StaticResource ToolButton}" Content="Open in slicer" Tag="{StaticResource IconPrinter}"
@@ -1411,7 +1425,7 @@
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Filament color" Tag="{StaticResource IconColour}"
                                   IsChecked="{Binding ShowFilamentColours}" MinWidth="86"
                                   AutomationProperties.AutomationId="FilamentColours"
-                                  ToolTip="Draw every part in the color of the filament that prints it. The colors are set with the ... button beside Filament." />
+                                  ToolTip="Draw every part in the color of the filament that prints it. The colors are set with Edit... beside Filament." />
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="Scene" Tag="{StaticResource IconGrid}"
                                   IsChecked="{Binding IsGridPanelOpen, Mode=TwoWay}"
                                   AutomationProperties.Name="Scene"
@@ -1585,7 +1599,7 @@
                         <Button Style="{StaticResource ClassicButton}" Content="Smooth" Tag="{StaticResource IconSmooth}"
                                 Command="{Binding SmoothCommand}" ToolTip="Round the facets off" />
                         <Button Style="{StaticResource ClassicButton}" Content="Emboss" Tag="{StaticResource IconText}"
-                                Command="{Binding BeginEmbossCommand}" ToolTip="Raise lettering or a drawing off a face, or cut it in. Select one object." />
+                                Command="{Binding BeginEmbossCommand}" ToolTip="Raise lettering or a drawing off a face, or cut it in: click the face it goes on." />
                         <Button Style="{StaticResource ClassicButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
                                 Command="{Binding BeginExtrudeCommand}" ToolTip="Cut the model at a height and extend its outline straight down to a flat base" />
                         <Button Style="{StaticResource ClassicButton}" Content="Merge" Tag="{StaticResource IconMerge}"
@@ -1604,7 +1618,7 @@
                         <Button Style="{StaticResource ClassicButton}" Content="Color" Tag="{StaticResource IconColour}"
                                 Command="{Binding PickColourCommand}" ToolTip="Paint the selection" />
                         <Button Style="{StaticResource ClassicButton}" Content="Texture" Tag="{StaticResource IconTexture}"
-                                Command="{Binding BeginTextureCommand}" ToolTip="Cover a face with a pattern, raised in the model. Select one object." />
+                                Command="{Binding BeginTextureCommand}" ToolTip="Cover a face with a pattern, raised in the model. Click the face it goes on." />
                     </WrapPanel>
                 </TabItem>
 
@@ -1617,7 +1631,7 @@
                                       IsChecked="{Binding ShowShadows}" ToolTip="Shadows cast on the plate" />
                         <ToggleButton Style="{StaticResource ClassicToggle}" Content="Filament" Tag="{StaticResource IconColour}"
                                       IsChecked="{Binding ShowFilamentColours}" AutomationProperties.AutomationId="ClassicFilament"
-                                      ToolTip="Draw every part in the color of the filament that prints it. The colors are set with the ... button beside Filament." />
+                                      ToolTip="Draw every part in the color of the filament that prints it. The colors are set with Edit... beside Filament." />
                         <ToggleButton Style="{StaticResource ClassicToggle}" Content="Reflections" Tag="{StaticResource IconReflection}"
                                       IsChecked="{Binding ShowReflections}" ToolTip="The model reflected in the plate" />
                         <Separator />
@@ -1756,6 +1770,8 @@
                 BorderBrush="#FFD8DBE0" BorderThickness="1,0,0,0">
             <Border.Resources>
                 <Style TargetType="CheckBox" BasedOn="{StaticResource SwitchCheck}" />
+                <Style TargetType="ComboBox" BasedOn="{StaticResource FieldList}" />
+                <Style TargetType="TextBox" BasedOn="{StaticResource FieldBox}" />
             </Border.Resources>
             <Grid Margin="10" view:LabelColumn.Fit="True">
                 <Grid.RowDefinitions>
@@ -2096,7 +2112,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Content="Custom..." Command="{Binding PickProfileColourCommand}" Margin="6,0,0,0" Padding="8,1" ToolTip="Pick any color" />
+                            <Button Content="Custom..." Style="{StaticResource PanelButton}" Command="{Binding PickProfileColourCommand}" Margin="8,0,0,0" ToolTip="Pick any color" />
                         </StackPanel>
                         <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
                             <Button Content="Snapshot..." Style="{StaticResource PanelButton}" Command="{Binding SaveProfileCommand}"
@@ -3678,7 +3694,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Content="Custom..." HorizontalAlignment="Left" Padding="10,3" Margin="1,6,0,0"
+                            <Button Content="Custom..." Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
                                     Command="{Binding DataContext.PickAssemblyColourCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     ToolTip="Pick any color for the parts to show while the assembly is selected" />
 
@@ -3723,7 +3739,7 @@
 
                         <StackPanel DataContext="{Binding Selected}" Style="{StaticResource OneObjectOnly}">
                             <TextBlock Text="Name" Style="{StaticResource SectionHeader}" />
-                            <TextBox x:Name="ObjectNameBox" AutomationProperties.AutomationId="ObjectName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Padding="4,3" />
+                            <TextBox x:Name="ObjectNameBox" AutomationProperties.AutomationId="ObjectName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
                         </StackPanel>
 
                         <Expander Margin="0,10,0,0" IsExpanded="{Binding ShowProperties, Mode=TwoWay}"
@@ -3732,7 +3748,7 @@
                                 <TextBlock Text="Properties" FontWeight="SemiBold" Foreground="#FF33373D" />
                             </Expander.Header>
                             <StackPanel>
-                                <TextBlock Text="Color" Style="{StaticResource SectionHeader}" Margin="0,6,0,4" />
+                                <TextBlock Text="Color" Style="{StaticResource SectionHeader}" Margin="0,8,0,6" />
                                 <ItemsControl ItemsSource="{Binding Swatches}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -3750,23 +3766,22 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button Content="Custom..." Command="{Binding PickColourCommand}"
-                                        HorizontalAlignment="Left" Padding="10,3" Margin="1,6,0,0"
+                                <Button Content="Custom..." Style="{StaticResource PanelButton}" Command="{Binding PickColourCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
                                         ToolTip="Pick any color" />
 
                                 <!-- Which spool prints it. Not the colour: the colour is how the
                                      model is looked at while it is being made. -->
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                     <TextBlock Text="Filament" Style="{StaticResource FieldLabel}" Width="62"
                                                ToolTip="Which filament prints the selection on a multi-material printer (an AMS slot, an MMU tool). Saved with the project, a 3MF slicers read; STL and OBJ can't carry it." />
                                     <!-- Empty when the selected parts are on different ones. -->
-                                    <ComboBox AutomationProperties.AutomationId="ObjectFilament" MinWidth="70" MaxWidth="230"
+                                    <ComboBox AutomationProperties.AutomationId="ObjectFilament" MinWidth="96" MaxWidth="150"
                                               ItemsSource="{Binding FilamentChoices}" SelectedValuePath="Number"
                                               SelectedValue="{Binding ObjectFilament, Mode=TwoWay}">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Border Width="12" Height="12" BorderBrush="#FF9AA0A8" BorderThickness="1"
+                                                    <Border Width="14" Height="14" CornerRadius="7" BorderBrush="#FF9AA0A8" BorderThickness="1"
                                                             Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
                                                             VerticalAlignment="Center" Margin="0,0,6,0" />
                                                     <TextBlock Text="{Binding Number}" MinWidth="16" VerticalAlignment="Center" />
@@ -3776,12 +3791,12 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Button Content="..." Command="{Binding EditFilamentsCommand}" Width="26" Margin="4,0,0,0"
+                                    <Button Content="Edit..." Style="{StaticResource PanelButton}" MinWidth="0" Command="{Binding EditFilamentsCommand}" Margin="8,0,0,0"
                                             AutomationProperties.AutomationId="EditFilaments"
                                             ToolTip="The color and name of each filament, kept with the project" />
                                     <TextBlock Text="{Binding FilamentHint}" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="6,0,0,0" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
                                     <TextBlock Text="Plate" Style="{StaticResource FieldLabel}" Width="62"
                                                ToolTip="Which build plate prints the selection, for a model printed in more than one go. Saved with the project; the menu over the object list can show one plate at a time." />
                                     <TextBox AutomationProperties.AutomationId="ObjectPlate" Width="48"
@@ -4896,6 +4911,9 @@
             </DataTemplate>
         </ComboBox.ItemTemplate>
     </ComboBox>
+    <Button Style="{StaticResource SettingsButton}" Margin="6,0,0,0" IsEnabled="{Binding NothingInHand}" Click="OnSettings"
+            AutomationProperties.Name="Settings" AutomationProperties.AutomationId="Settings"
+            ToolTip="Settings: units, the view, the mouse, printing and AI" />
     </StackPanel>
 
     <!-- Over everything while a long operation runs.

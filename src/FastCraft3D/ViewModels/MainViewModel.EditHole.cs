@@ -34,7 +34,7 @@ public partial class MainViewModel
     private ICommand? beginEditHole, applyEditHole, removeEditHole, cancelEditHole;
 
     public ICommand BeginEditHoleCommand => beginEditHole ??= Track(RelayCommand.Simple(BeginEditHole,
-        () => Scene.Selection.Count == 1 && !Scene.Selection[0].IsLocked));
+        () => CanPickAPart && Scene.Selection.All(o => !o.IsLocked)));
 
     public ICommand ApplyEditHoleCommand => applyEditHole ??= AsyncRelayCommand.Simple(
         () => FinishEditHole(remove: false), () => editHole is not null && (editHoleBy != Vector2.Zero || editHoleDiameter is not null));
@@ -170,7 +170,7 @@ public partial class MainViewModel
 
     private void BeginEditHole()
     {
-        if (Scene.Selection.Count != 1) return;
+        if (!StartOnAPart()) return;
 
         IsEmbossMode = false;
         IsEngraveMode = false;
@@ -204,7 +204,7 @@ public partial class MainViewModel
         if (!isEditHoleMode || editHole is not null) return;
 
         FacePatch? found = null;
-        if (target is { IsSelected: true } && target.Mesh.TriangleCount <= MostToHover)
+        if (target is not null && (target.IsSelected || (Scene.Selection.Count == 0 && !target.IsLocked)) && target.Mesh.TriangleCount <= MostToHover)
             found = HoleEdit.RegionAt(HoleWorldOf(target), worldPoint, worldNormal);
 
         if (found is null && editHoleHover is null) return;
@@ -213,10 +213,14 @@ public partial class MainViewModel
         EditHoleChanged?.Invoke();
     }
 
-    /// <summary>A click on the part while the tool is out: the hole to change.</summary>
+    /// <summary>
+    /// A click on the part while the tool is out: the hole to change. Of several parts with none
+    /// selected, the one whose hole is clicked is taken - only then, as a click that misses the hole
+    /// should not go and pick something else up.
+    /// </summary>
     public bool PickEditHole(SceneObject target, Vector3 worldPoint, Vector3 worldNormal)
     {
-        if (!isEditHoleMode || target.IsLocked) return false;
+        if (!isEditHoleMode || target.IsLocked || (!target.IsSelected && Scene.Selection.Count > 0)) return false;
 
         if (HoleEdit.Find(HoleWorldOf(target), worldPoint, worldNormal, out string? refusal) is not { } found)
         {
@@ -227,6 +231,7 @@ public partial class MainViewModel
             return false;
         }
 
+        TakeForTool(target);
         editHole = found;
         editHoleHover = null;
         editHoleRefusal = null;

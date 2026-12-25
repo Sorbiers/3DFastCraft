@@ -53,8 +53,13 @@ public static class CustomTab
         return entries;
     }
 
-    /// <summary>A Library part as a button: it opens the part's panel, as choosing it in the Library does.</summary>
-    public static ButtonBase ForPart(FastCraft3D.Generators.Generator part, System.Windows.Input.ICommand open, System.Windows.Media.Geometry icon)
+    /// <summary>
+    /// A Library part as a button: it opens the part's panel, as choosing it in the Library does. With the
+    /// Library's own picture of it once that is read or drawn, and the Library's icon until then: with that
+    /// alone, a door, a window and a dormer side by side were told apart by their names.
+    /// </summary>
+    public static ButtonBase ForPart(FastCraft3D.Generators.Generator part, System.Windows.Input.ICommand open, System.Windows.Media.Geometry icon,
+        FastCraft3D.Generators.LibraryPictures? pictures = null)
     {
         var button = new Button
         {
@@ -67,7 +72,20 @@ public static class CustomTab
             MaxWidth = 120
         };
         button.SetResourceReference(FrameworkElement.StyleProperty, "ToolButton");
+        if (pictures is not null) _ = Picture(button, part, pictures);
         return button;
+    }
+
+    private static async Task Picture(Button button, FastCraft3D.Generators.Generator part, FastCraft3D.Generators.LibraryPictures pictures)
+    {
+        if (await pictures.Image(part) is not { } picture) return;
+
+        // On the button's own thread by asking for it: where the wait ends depends on where it began.
+        await button.Dispatcher.InvokeAsync(() =>
+        {
+            button.SetResourceReference(FrameworkElement.StyleProperty, "ToolPictureButton");
+            button.Tag = picture;
+        });
     }
 
     private static IEnumerable<ButtonBase> ButtonsIn(DependencyObject? parent)

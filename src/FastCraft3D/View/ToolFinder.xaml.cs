@@ -61,6 +61,8 @@ public partial class ToolFinder : Window
         if (ItemsControl.ContainerFromElement(Found, (DependencyObject)e.OriginalSource) is ListBoxItem) Start();
     }
 
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);

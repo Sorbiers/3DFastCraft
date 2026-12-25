@@ -50,6 +50,9 @@ public sealed partial class MainViewModel
             : [.. found, new Slicer(Slicers.NameOf(slicerPath), slicerPath)];
     }
 
+    /// <summary>The slicer to open from now on, chosen in Settings without opening it.</summary>
+    public void UseSlicer(Slicer slicer) => SlicerPath = slicer.Path;
+
     /// <summary>A program chosen by hand, or null.</summary>
     public Slicer? PickSlicer()
     {

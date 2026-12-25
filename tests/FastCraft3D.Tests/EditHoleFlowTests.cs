@@ -64,6 +64,30 @@ public class EditHoleFlowTests
     private static void Click(MainViewModel model, SceneObject bar) =>
         Assert.True(model.PickEditHole(bar, new Vector3(9, 0, 3), -Vector3.UnitX), model.Status);
 
+    /// <summary>With two parts and neither selected, the hole clicked says which. A click that misses one selects nothing.</summary>
+    [Fact]
+    public void WithNothingSelectedTheHoleClickedSaysWhichPart() => Stage((model, bar) =>
+    {
+        model.CancelEditHoleCommand.Execute(null);
+        model.Scene.Objects.Add(new SceneObject("Other", Primitives.Box(10, 10, 10)) { Position = new Vector3(0, 60, 5) });
+        model.Scene.SelectOnly(null);
+        model.RefreshSelection();
+        model.BeginEditHoleCommand.Execute(null);
+
+        Assert.False(model.PickEditHole(bar, new Vector3(-20, 0, 6), Vector3.UnitZ));
+        Assert.Empty(model.Scene.Selection);
+
+        model.HoverEditHole(bar, new Vector3(9, 0, 3), -Vector3.UnitX);
+        Click(model, bar);
+        Assert.Same(bar, Assert.Single(model.Scene.Selection));
+        Assert.True(model.HasEditHole);
+
+        model.EditHoleAcross = 6;
+        model.ApplyEditHoleCommand.Execute(null);
+        Settle(model);
+        Assert.True(Hole(model.Scene.Objects.Single(o => o.Name == "Bar"), 11), model.Status);
+    });
+
     [Fact]
     public void AHoleIsMovedAndResizedWhereItWasTypedAndOneUndoPutsItBack() => Stage((model, bar) =>
     {

@@ -1087,4 +1087,54 @@ public class WebInterfaceTests
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
+
+    /// <summary>The names in the page's file that are pictures for a choice.</summary>
+    private static Dictionary<string, string> Drawn(string script) =>
+        System.Text.RegularExpressions.Regex.Matches(script, @"^\s*(\w+): '([^']+)'", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+
+    /// <summary>
+    /// A choice has the app's own picture in the browser too, by its name - on the panels read off the
+    /// app's, and on those described by hand - and the page has a drawing by every name it is sent.
+    /// </summary>
+    [Fact]
+    public Task AToolsChoicesComeWithTheirPictures() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        var drawn = Drawn(await http.GetStringAsync("/pictures.js"));
+        using (var icons = new StreamReader(typeof(WebInterfaceTests).Assembly.GetManifestResourceStream("View/Icons.xaml")!))
+        {
+            var app = System.Text.RegularExpressions.Regex.Matches(await icons.ReadToEndAsync(), "x:Key=\"Pic(\\w+)\">([^<]+)<").ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            Assert.Equal(app.OrderBy(p => p.Key), drawn.OrderBy(p => p.Key));
+        }
+
+        await using var browser = await Browser.Open(host, await NewScene(http));
+        await browser.Run("insert", "Cube", s => s.GetProperty("objects").GetArrayLength() == 1);
+
+        foreach (var (tool, choice, picture) in new[] { ("repeat", "Circle", "Circle CircleLine"), ("round", "Top", "EdgesTop Block"), ("trim", "Z", "AlongZ AlongZLines") })
+        {
+            await browser.Run(tool, null, Browser.HasTool);
+            Assert.Equal(picture, browser.Field(choice).GetProperty("picture").GetString());
+            var fields = browser.Tool.GetProperty("fields").EnumerateArray().ToList();
+            Assert.All(fields.Where(f => f.GetProperty("kind").GetString() == "radio"), f => Assert.NotNull(f.GetProperty("picture").GetString()));
+            Assert.All(fields.Select(f => f.GetProperty("picture").GetString()).OfType<string>().SelectMany(p => p.Split(' ')), name => Assert.Contains(name, drawn.Keys));
+            await browser.Run("cancel", null, Browser.IsDone);
+        }
+
+        await browser.Run("split", null, Browser.HasTool);
+        var kept = browser.Field("Keep").GetProperty("choices").EnumerateArray().Select(c => c.GetProperty("picture").GetString()!).ToList();
+        Assert.Equal(["Whole CutZ", "HalfTop HalfTopLines", "HalfBottom HalfBottomLines"], kept);
+        await browser.Set("Across", "X");
+        kept = browser.Field("Keep").GetProperty("choices").EnumerateArray().Select(c => c.GetProperty("picture").GetString()!).ToList();
+        Assert.Equal("Whole CutX", kept[0]);
+        Assert.All(kept.SelectMany(p => p.Split(' ')), name => Assert.Contains(name, drawn.Keys));
+    });
+
+    /// <summary>For looking at: FC_WEB names a file to write the address in, and the page is served until that file is gone, ten minutes at most.</summary>
+    [Fact]
+    public Task ServedToBeLookedAt() => Environment.GetEnvironmentVariable("FC_WEB") is not { Length: > 0 } file ? Task.CompletedTask : WithServer(async host =>
+    {
+        await File.WriteAllTextAsync(file, host);
+        for (int i = 0; i < 1200 && File.Exists(file); i++) await Task.Delay(500);
+    });
 }

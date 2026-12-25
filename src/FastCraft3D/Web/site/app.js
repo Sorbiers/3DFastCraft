@@ -5,7 +5,7 @@ import { Gizmo, placing, matrixOf, snapTravel } from './gizmo.js';
 import { ToolForm } from './panel.js';
 import { SketchPad } from './sketch.js';
 import { Projects, Library, titleOf, folderOf } from './pages.js';
-import { $, element, icon } from './elements.js';
+import { $, element, icon, switchOf } from './elements.js';
 
 // `needs` is how many objects have to be selected, and `only` that it is not more than that.
 const shape = name => ({ label: name, icon: name, run: 'insert', arg: name });
@@ -84,39 +84,38 @@ named.set('Scale', { label: 'Scale', widget: () => scaleChoice(), tip: 'The scal
 always.push(named.get('Scale'));
 always.push(...also.filter(item => item.page), named.get('Zoom to fit'), named.get('Shortcuts'));
 
-LOOKS.advanced = Object.fromEntries(Object.entries({
-  Insert: 'Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron,|,Custom,Text,Sketch,|,Import,Library',
-  Edit: 'Undo,Redo,|,Copy,Cut,Paste,Duplicate,In place,Repeat,Delete,|,Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Extrude down,Fill up,|,Color,Edit part',
-  Align: 'Drop to plate,Drop down,Place on face,Best face down,|,Align to face,Center face to face,Line up,|,Fit,Distribute,|,Mirror X,Mirror Y,Mirror Z',
-  Tools: 'Subtract,Intersect,Merge,Fuse,|,Split,Split with connectors,Connect objects,|,Hole,Edit hole,Keyhole,Studs,|,Repair,Rebuild,Make printable,Convex hull,Mold,Voronoi,Kit sprue,Corner tabs,|,Emboss,Texture,Cladding,|,Surface,Fit check,Measure',
-  File: 'New,Projects,Save,Save version,Versions,|,Download STL,Download 3MF,Download OBJ,Download selection,|,Blueprint,|,Shortcuts,User guide,About',
-  View: 'Zoom to fit,Top,Front,Right,Isometric,|,Orthographic,Wireframe,X-ray,Outline,Plate,Axes,Distances,Overhangs,|,Shadows,Reflections,Filament,|,Scene,Scale'
-}).map(([name, items]) => [name, items.split(',').map(label => {
+const list = labels => labels.split(',').map(label => {
   if (label !== '|' && !named.has(label)) throw new Error(`No button called ${label}`);
   return label === '|' ? null : named.get(label);
-})]));
+});
+/** Buttons that fold into one drop-down button when the window is too narrow for the tab, or `always`. As the app's RibbonGroup. */
+const group = (name, iconName, items, across, always = false) => ({ group: name, icon: iconName, items, across, always });
 
 // The app's Align tab lines up along each axis on the tab itself, where Classic has a menu for it.
-LOOKS.advanced.Align.push(...[['X', 'Left', 'Right'], ['Y', 'Front', 'Back'], ['Z', 'Bottom', 'Top']].flatMap(([axis, low, high]) => [null, { text: axis },
+const alongAxes = [['X', 'Left', 'Right'], ['Y', 'Front', 'Back'], ['Z', 'Bottom', 'Top']].flatMap(([axis, low, high], i) => [...(i ? [null] : []), { text: axis },
   ...[[low, 'AlignMin', 'Minimum'], ['Center', 'AlignCentre', 'Centre'], [high, 'AlignMax', 'Maximum']].map(([label, i, how]) =>
     tool(label, i, 'align', 1, { arg: `${axis}:${how}`, tip: `${label} along ${axis}: everything lines up with what was selected last. One object on its own lines up on the bed.` })),
-  tool('Spread', 'Distribute', 'align', 3, { arg: `${axis}:Distribute`, tip: `Spread along ${axis}: three or more, the gaps between them made equal` })]));
+  tool('Spread', 'Distribute', 'align', 3, { arg: `${axis}:Distribute`, tip: `Spread along ${axis}: three or more, the gaps between them made equal` })]);
 
 // The tools for one job each, in a menu of their own so the tabs read at a glance - as in the app.
-const SPECIAL = ['Fill up', 'Convex hull', 'Voronoi', null, 'Cladding', 'Studs', null, 'Make printable', 'Fuse', 'Mold', 'Kit sprue', 'Corner tabs'];
-const moreTools = () => SPECIAL.map(label => {
-  if (!label) return null;
-  const item = named.get(label), chosen = state ? state.picks.length : 0;
-  return entry(item.icon, item.label, () => run(item.run, item.arg),
-    free() && (item.needs ?? 0) <= chosen && !(item.only && chosen !== item.needs));
-});
-named.set('More tools', { label: 'More tools', icon: 'MoreTools', act: button => below(button, moreTools()),
-  tip: 'Tools for one job each: ' + SPECIAL.filter(Boolean).join(', ') });
-for (const tabs of [LOOKS.classic, LOOKS.advanced])
-  for (const name of Object.keys(tabs)) tabs[name] = tabs[name].filter(item => !item || !SPECIAL.includes(item.label))
-    .filter((item, i, all) => item || (i > 0 && all[i - 1] && i < all.length - 1));
-LOOKS.classic.Tools.push(named.get('More tools'));
-LOOKS.advanced.Tools.push(null, named.get('More tools'));
+const SPECIAL = 'Fill up,Convex hull,Voronoi,Cladding,Studs,Make printable,Fuse,Mold,Split to fit,Kit sprue,Corner tabs';
+const special = group('More tools', 'MoreTools', list(SPECIAL), 4, true);
+
+LOOKS.advanced = {
+  Insert: [group('Shapes', 'Cube', list('Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron'), 3), ...list('|,Custom,Text,Sketch,Import,|,Library')],
+  Edit: [...list('Undo,Redo,|,Copy,Cut,Paste,|,Duplicate,In place,Repeat,Delete,|'),
+    group('More', 'MoreTools', list('Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,|,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Extrude down,|,Color,Edit part'), 6)],
+  Align: [...list('Drop to plate,Drop down,Place on face,Best face down,Align to face,Center face to face,|,Fit,Distribute,|'),
+    group('Mirror', 'Mirror', list('Mirror X,Mirror Y,Mirror Z'), 3), null, group('Align', 'AlignCentre', alongAxes, 5)],
+  Tools: [...list('Subtract,Intersect,Merge,|,Split,Split with connectors,Connect objects,Hole,Keyhole,Edit hole,|,Repair,Rebuild,|'),
+    group('Emboss, measure', 'Text', list('Emboss,Texture,|,Surface,Fit check,Measure'), 3), null, special],
+  File: [...list('New,Projects,Save,Save version,Versions,|'), group('Download', 'Export', list('Download STL,Download 3MF,Download OBJ,Download selection'), 2),
+    ...list('|,Blueprint,|,Shortcuts,User guide,About')],
+  View: [...list('Zoom to fit'), group('Views', 'ViewIso', list('Top,Front,Right,Isometric'), 4),
+    ...list('|,Orthographic,Wireframe,X-ray,Outline,Plate,Axes,Distances,Overhangs,|,Shadows,Reflections,Filament,|,Scene,Scale')]
+};
+for (const name of Object.keys(LOOKS.classic)) LOOKS.classic[name] = LOOKS.classic[name].filter(item => !special.items.includes(item));
+LOOKS.classic.Tools.push(special);
 
 let look = localStorage.getItem('look') in LOOKS ? localStorage.getItem('look') : 'classic';
 let TABS = LOOKS[look];
@@ -350,34 +349,91 @@ function show() {
 }
 
 let ribbonShown;
+/** What the tab showing has on it: each button with what it is for, wherever it stands just now. */
+let onRibbon = [], groupsShown = [];
+function ribbonPart(item) {
+  if (!item) return element('i', { className: 'rule' });
+  if (item.text) return element('b', { className: 'axis', textContent: item.text });
+  if (item.group) return ribbonGroup(item);
+  if (item.widget) { const made = item.widget(); onRibbon.push([item, made]); return made; }
+  const button = element('button', { type: 'button' }, icon(item.icon), element('span', { textContent: item.label }));
+  button.onclick = () => item.run ? run(item.run, item.arg)
+    : item.look ? (view.setLook({ [item.look]: !view.look[item.look] }), showRibbon()) : item.act(button);
+  onRibbon.push([item, button]);
+  return button;
+}
+
+/** The same buttons on the ribbon and in the menu, moved from one to the other. */
+function ribbonGroup(item) {
+  const items = element('div', { className: 'items' }, ...item.items.map(ribbonPart));
+  const menu = element('div', { className: 'pop fold', hidden: true, onclick: e => { if (e.target.closest('button')) closePops(); } });
+  menu.style.setProperty('--across', item.across);
+  const face = element('button', { type: 'button', className: 'folded', title: item.items.filter(i => i?.label).map(i => i.label).join(', ') },
+    icon(item.icon), element('span', { textContent: item.group }));
+  face.setAttribute('aria-expanded', 'false');
+  face.onclick = () => {
+    const opening = menu.hidden;
+    closePops();
+    if (!opening) return;
+    menu.hidden = false;
+    face.setAttribute('aria-expanded', 'true');
+    const at = face.getBoundingClientRect(), size = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(at.left, innerWidth - size.width - 4))}px`;
+    menu.style.top = `${at.bottom + 4}px`;
+  };
+  const e = element('div', { className: 'group' }, items);
+  document.body.append(menu);
+  const fold = folded => {
+    if (folded) { menu.append(items); e.replaceChildren(face); } else { e.replaceChildren(items); menu.hidden = true; }
+  };
+  groupsShown.push({ item, fold, menu });
+  return e;
+}
+
+/** Keeps the tab on one line: the last group folds first, and opens again when there is room. */
+function fitRibbon() {
+  const ribbon = $('ribbon');
+  if (!ribbon.clientWidth) return;
+  for (const g of groupsShown) if (g.menu.hidden) g.fold(g.item.always);
+  ribbon.classList.add('fitting');
+  for (const g of [...groupsShown].reverse()) {
+    if (ribbon.scrollWidth <= ribbon.clientWidth) break;
+    if (!g.item.always) g.fold(true);
+  }
+  ribbon.classList.remove('fitting');
+}
+let ribbonWidth = 0;
+new ResizeObserver(([{ contentRect }]) => {
+  if (Math.abs(contentRect.width - ribbonWidth) < 1) return;
+  ribbonWidth = contentRect.width;
+  closePops();
+  fitRibbon();
+}).observe($('ribbon'));
+
 function showRibbon() {
   const ribbon = $('ribbon'), shown = `${look} ${tab}`;
-  if (ribbonShown !== shown) {
+  ribbon.hidden = !!state?.tool && !$('tool').hidden;
+  const fresh = ribbonShown !== shown;
+  if (fresh) {
     ribbonShown = shown;
     for (const b of $('tabs').children) b.setAttribute('aria-selected', b.textContent === tab);
-    ribbon.replaceChildren(...TABS[tab].map(item => {
-      if (!item) return element('i', { className: 'rule' });
-      if (item.text) return element('b', { className: 'axis', textContent: item.text });
-      if (item.widget) return item.widget();
-      const button = element('button', { type: 'button' }, icon(item.icon), element('span', { textContent: item.label }));
-      button.onclick = () => item.run ? run(item.run, item.arg)
-        : item.look ? (view.setLook({ [item.look]: !view.look[item.look] }), showRibbon()) : item.act(button);
-      return button;
-    }));
+    for (const g of groupsShown) g.menu.remove();
+    onRibbon = [];
+    groupsShown = [];
+    ribbon.replaceChildren(...TABS[tab].map(ribbonPart));
   }
   const chosen = state ? state.picks.length : 0;
-  TABS[tab].forEach((item, i) => {
-    if (!item || item.text) return;
-    const button = ribbon.children[i];
-    if (item.widget) { button.update?.(); return; }
+  for (const [item, button] of onRibbon) {
+    if (item.widget) { button.update?.(); continue; }
     button.disabled = !always.includes(item) && !free()
       || (item.needs ?? 0) > chosen || item.only && chosen !== item.needs
       || item.when && (!state || (item.whole ? !item.when() : !picked().some(item.when)));
     button.title = item.tip ?? item.label;
     if (item.look) button.setAttribute('aria-pressed', view.look[item.look]);
     if (item.on) button.setAttribute('aria-pressed', !!item.on());
-  });
-  ribbon.hidden = !!state?.tool && !$('tool').hidden;
+  }
+  // Once the scale's list has its numbers in it, which make it wider.
+  if (fresh) fitRibbon();
 }
 
 function showTabs() {
@@ -978,7 +1034,7 @@ function sceneSlider(key, label, min, max, step, said) {
 function sceneLook(name, label, tip) {
   const input = element('input', { type: 'checkbox', onchange: () => { view.setLook({ [name]: input.checked }); showRibbon(); } });
   sceneParts.set(`look-${name}`, input);
-  return element('label', { title: tip }, input, label);
+  return Object.assign(switchOf(input, label), { title: tip ?? '' });
 }
 $('scene').append(element('h2', { textContent: 'Scene' }),
   element('h3', { textContent: 'Printable area' }),
@@ -999,7 +1055,7 @@ $('scene').append(element('h2', { textContent: 'Scene' }),
   (() => {
     const input = element('input', { type: 'checkbox', onchange: () => sceneSet('follows', input.checked) });
     sceneParts.set('follows', input);
-    return element('label', { title: 'The key light goes round with the view, over the viewer’s shoulder' }, input, 'Follows the view');
+    return Object.assign(switchOf(input, 'Follows the view'), { title: 'The key light goes round with the view, over the viewer’s shoulder' });
   })(),
   element('div', { className: 'line' }, element('button', { type: 'button', textContent: 'Reset', title: 'The light every version up to 4.7 had', onclick: () => sceneSet('reset', '') }),
     element('button', { type: 'button', textContent: 'Close', onclick: () => openScene(false) })));
@@ -1143,7 +1199,7 @@ const blueprint = {
   build() {
     const s = this.settings;
     const radio = (name, value, label) => element('label', {}, element('input', { type: 'radio', name: `bp-${name}`, checked: s[name] === value, onchange: () => this.set(name, value) }), label);
-    const check = (name, label) => element('label', {}, element('input', { type: 'checkbox', checked: s[name], onchange: e => this.set(name, e.target.checked) }), label);
+    const check = (name, label) => switchOf(element('input', { type: 'checkbox', checked: s[name], onchange: e => this.set(name, e.target.checked) }), label);
     const title = element('input', { id: 'blueprint-title', maxLength: 120, autocomplete: 'off', value: this.title,
       oninput: () => { this.title = title.value; this.soon(); } });
     const paper = element('select', { onchange: () => this.set('paper', +paper.value) }, ...PAPERS.map(([name], i) => element('option', { value: i, textContent: name })));

@@ -136,7 +136,7 @@ public static class ToolSearch
         ["File/RecordButtonLabel"] = ("screenshots, pictures of each step, capture", "Record screenshots"),
         ["File/Web link"] = ("browser, share, phone, tablet, together", null),
         ["File/AI link"] = ("mcp, claude, chatgpt, assistant, artificial intelligence", null),
-        ["Print/Printer profile"] = ("settings, options, preferences, nozzle, layer height, tolerance, clearance", null),
+        ["Print/Printer profile"] = ("printer settings, filament, nozzle, layer height, tolerance, clearance", null),
         ["File/About"] = ("version, license, update, source", null),
         ["File/Shortcuts"] = ("keys, keyboard, hotkeys, help", "Keyboard shortcuts"),
 

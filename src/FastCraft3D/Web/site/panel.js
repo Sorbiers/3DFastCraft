@@ -1,6 +1,8 @@
 // A tool's panel, drawn from the server's description alone: nothing here knows what a texture is.
 // A tool with a little to set goes in the bar, and one with a lot at the side.
-import { element } from './elements.js';
+import { element, picture, switchOf } from './elements.js';
+
+let groups = 0;
 
 const tidy = n => Number.isFinite(+n) && n !== '' ? String(Math.round(+n * 1e4) / 1e4) : n;
 const NUMBERS = ['length', 'angle', 'number'];
@@ -35,7 +37,7 @@ export class ToolForm {
     }
 
     const wanted = tool.id + tool.title + tool.wide + tool.fields.map(f =>
-      [f.id, f.kind, f.row, f.unit ?? '', f.choices?.length ?? '', f.kind === 'note' ? '' : f.label].join()).join(';');
+      [f.id, f.kind, f.row, f.unit ?? '', f.choices?.map(c => c.picture ?? '').join() ?? '', f.kind === 'note' ? '' : f.label].join()).join(';');
     if (wanted !== this.shape) {
       this.shape = wanted;
       this.build(tool);
@@ -55,17 +57,40 @@ export class ToolForm {
     this.summary = element('p', { className: 'summary' });
 
     const rows = [];
-    let last = null;
+    let last = null, tiles = null;
+    const place = (made, row) => {
+      if (row && last?.row === row) last.e.append(made);
+      else if (row) rows.push((last = { row, e: element('div', { className: 'line' }, made) }).e);
+      else { last = null; rows.push(made); }
+    };
     for (const field of tool.fields) {
       const made = this.part(field);
-      if (field.row && last?.row === field.row) last.e.append(made);
-      else if (field.row) rows.push((last = { row: field.row, e: element('div', { className: 'line' }, made) }).e);
-      else { last = null; rows.push(made); }
+      // Pictured choices one after another are one setting, on one grid.
+      if (field.picture) {
+        if (tiles?.row !== field.row) { tiles = { row: field.row, e: element('div', { className: 'tiles' }) }; place(tiles.e, field.row); }
+        tiles.e.append(made);
+        this.even(tiles.e);
+        continue;
+      }
+      tiles = null;
+      place(made, field.row);
     }
 
     if (tool.wide) form.replaceChildren(element('h2', { textContent: tool.title }), this.summary, ...rows,
       ...(buttons.length ? [element('div', { className: 'line' }, ...buttons.reverse())] : []));
     else form.replaceChildren(...buttons, ...rows, this.summary);
+  }
+
+  /** As many to a line as fit under each other, and lines as even as they come: four long names go two and two. */
+  even(tiles) {
+    const all = [...tiles.children], longest = Math.max(...all.map(t => t.textContent.length));
+    const fit = longest > 12 ? 2 : longest > 8 ? 3 : 4, lines = Math.ceil(all.length / fit);
+    tiles.style.setProperty('--across', Math.ceil(all.length / lines));
+  }
+
+  tile(kind, name, label, names, chosen) {
+    const input = element('input', { type: kind === 'check' ? 'checkbox' : 'radio', name, onchange: () => chosen(input) });
+    return { input, e: element('label', { className: 'tile' }, input, picture(names), element('span', { textContent: label })) };
   }
 
   part(field) {
@@ -76,6 +101,24 @@ export class ToolForm {
     if (kind === 'button') return keep(element('button', { type: 'button', textContent: field.label, onclick: () => this.press(id) }));
 
     let input;
+    if (field.picture) {
+      const made = this.tile(kind, '', field.label, field.picture, input => this.set(id, String(input.checked)));
+      return keep(made.e, made.input);
+    }
+    if (kind === 'choice' && field.choices.some(c => c.picture)) {
+      const name = `tiles-${++groups}`, tiles = element('div', { className: 'tiles' }), inputs = new Map();
+      for (const c of field.choices) {
+        const made = this.tile('radio', name, c.label, c.picture ?? '- -', () => this.set(id, c.id));
+        inputs.set(c.id, made.input);
+        tiles.append(made.e);
+      }
+      tiles.setAttribute('role', 'radiogroup');
+      tiles.setAttribute('aria-label', field.label);
+      this.even(tiles);
+      const e = element('div', { className: 'line named' }, element('span', { textContent: field.label }), tiles);
+      this.parts.set(id, { e, inputs });
+      return e;
+    }
     if (kind === 'choice') {
       input = element('select', { onchange: () => this.set(id, input.value) }, ...field.choices.map(c => element('option', { value: c.id, textContent: c.label })));
     } else if (kind === 'check' || kind === 'radio') {
@@ -87,8 +130,10 @@ export class ToolForm {
     } else {
       input = element('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', onchange: () => this.set(id, plain(input.value)) });
     }
-    const label = element('label', { className: kind });
-    if (kind === 'check' || kind === 'radio') label.append(input, field.label);
+    // An axis letter before its box takes no more room than it needs, so X, Y and Z stand on one line.
+    const label = element('label', { className: field.row && field.label.length < 2 ? `${kind} letter` : kind });
+    if (kind === 'check') return keep(switchOf(input, field.label), input);
+    if (kind === 'radio') label.append(input, field.label);
     else label.append(element('span', { textContent: field.label }), input, ...(field.unit ? [element('small', { textContent: field.unit })] : []));
     return keep(label, input);
   }
@@ -110,9 +155,15 @@ export class ToolForm {
     this.summary.textContent = tool.summary;
     this.summary.hidden = !tool.summary;
     for (const field of tool.fields) {
-      const { e, input } = this.parts.get(field.id);
+      const { e, input, inputs } = this.parts.get(field.id);
       if (field.tip) e.title = field.tip;
       if (field.kind === 'note') { e.textContent = field.label; continue; }
+      if (inputs) {
+        for (const [value, tile] of inputs) { tile.checked = value === field.value; tile.disabled = busy || !field.enabled; }
+        // Which half is which changes with the way the plane is turned.
+        field.choices.forEach((c, i) => { e.lastElementChild.children[i].lastElementChild.textContent = c.label; });
+        continue;
+      }
       input.disabled = busy || !field.enabled;
       if (field.kind === 'button') continue;
       if (field.kind === 'check' || field.kind === 'radio') input.checked = field.value;

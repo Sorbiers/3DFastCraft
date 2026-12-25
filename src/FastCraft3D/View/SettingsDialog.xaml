@@ -2,117 +2,224 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:view="clr-namespace:FastCraft3D.View"
-        Title="Settings" SizeToContent="Height" Width="520"
+        Title="Settings" Width="740" Height="570"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
     <Window.Resources>
-        <Style x:Key="Label" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="#FF33383F" />
-            <Setter Property="Margin" Value="0,0,10,0" />
-        </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FF7A8088" />
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,1,0,8" />
-        </Style>
-        <Style x:Key="Box" TargetType="TextBox">
-            <Setter Property="view:NumberField.IsOn" Value="True" />
-            <Setter Property="Width" Value="64" />
-            <Setter Property="Padding" Value="4,2" />
-            <Setter Property="TextAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Icons.xaml" />
+                <ResourceDictionary Source="Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+            <Style TargetType="CheckBox" BasedOn="{StaticResource SwitchCheck}">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+            </Style>
+            <Style TargetType="ComboBox" BasedOn="{StaticResource FieldList}">
+                <Setter Property="Width" Value="190" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style TargetType="Button">
+                <Setter Property="Padding" Value="12,5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="Box" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
+                <Setter Property="view:NumberField.IsOn" Value="True" />
+                <Setter Property="Width" Value="52" />
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="Small" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="#FF5A5F66" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="PageTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#FF23272C" />
+                <Setter Property="Margin" Value="0,0,0,12" />
+            </Style>
+
+            <Style TargetType="view:SettingRow">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="view:SettingRow">
+                            <Border Background="White" BorderBrush="#FFE3E6EA" BorderThickness="1" CornerRadius="4"
+                                    Padding="16,10" MinHeight="60">
+                                <DockPanel>
+                                    <ContentPresenter DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{TemplateBinding Title}" Foreground="#FF23272C" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="HintText" Text="{TemplateBinding Hint}" FontSize="11.5" Foreground="#FF6A7078"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="Hint" Value="{x:Null}">
+                                    <Setter TargetName="HintText" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style TargetType="TabItem">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabItem">
+                            <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Padding="12,9" Margin="0,0,0,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{TemplateBinding Tag}" Width="18" Height="18" Stretch="Uniform" Stroke="#FF33383F" StrokeThickness="1.3"
+                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    <TextBlock Text="{TemplateBinding Header}" Margin="12,0,0,0" Foreground="#FF23272C" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource ChoiceHover}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource ChoiceChosen}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="TabControl">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabControl">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Width="190" IsItemsHost="True" Margin="0,0,20,0" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ContentPresenter ContentSource="SelectedContent" />
+                                </ScrollViewer>
+                            </DockPanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
-    <StackPanel Margin="18,14,18,14">
-        <TextBlock Text="Printer profile" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,0,0,4" />
-        <TextBlock Style="{StaticResource Hint}"
-                   Text="The Library's walls and fits start from these, and so do Hole, the connectors of Split and Connect, brick studs, Mold's keys and Keyhole. One profile for each printer and filament: PLA and PETG want different fits." />
+    <DockPanel Margin="16,16,16,12">
+        <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" HorizontalAlignment="Right"
+                MinWidth="88" Padding="12,6" Margin="0,12,0,0" AutomationProperties.AutomationId="CloseSettings" />
 
-        <DockPanel Margin="0,4,0,10">
-            <Button DockPanel.Dock="Right" Content="Delete" Click="OnDelete" x:Name="DeleteButton"
-                    Padding="10,3" Margin="6,0,0,0" ToolTip="Forget this profile" />
-            <Button DockPanel.Dock="Right" Content="New" Click="OnNew"
-                    Padding="10,3" Margin="6,0,0,0" ToolTip="A new profile, starting as a copy of this one" />
-            <ComboBox x:Name="ProfileList" SelectionChanged="OnProfileChosen" AutomationProperties.AutomationId="Profiles" />
-        </DockPanel>
+        <TabControl x:Name="Pages">
+            <TabItem Header="General" Tag="{StaticResource IconSettings}">
+                <StackPanel>
+                    <TextBlock Text="General" Style="{StaticResource PageTitle}" />
+                    <view:SettingRow Title="Units" Hint="What the boxes read in. Models are always kept and exported in millimeters.">
+                        <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="SettingsUnits" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Mode" Hint="{Binding UiMode.Hint}">
+                        <ComboBox ItemsSource="{Binding UiModes}" SelectedItem="{Binding UiMode, Mode=TwoWay}" DisplayMemberPath="Name"
+                                  AutomationProperties.AutomationId="SettingsMode" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="New projects"
+                                     Hint="A project file (.3dfp) is a second copy beside the .3mf. It keeps the view and the history, and brings the project back if a slicer saves over the .3mf.">
+                        <ComboBox x:Name="NewProjects" SelectionChanged="OnNewProjects" AutomationProperties.AutomationId="SettingsNewProjects">
+                            <ComboBoxItem Content="Ask each time" />
+                            <ComboBoxItem Content="Keep a project file" />
+                            <ComboBoxItem Content="Just the .3mf" />
+                        </ComboBox>
+                    </view:SettingRow>
+                </StackPanel>
+            </TabItem>
 
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+            <TabItem Header="View" Tag="{StaticResource IconViewIso}">
+                <StackPanel>
+                    <TextBlock Text="View" Style="{StaticResource PageTitle}" />
+                    <!-- Classic's table is 3D Builder's: see MainWindow.PlateNow. -->
+                    <view:SettingRow Title="Axes and grid labels" Hint="Classic mode draws the table as 3D Builder did: no colored axes, and always the distances. To choose, use Beginner or Advanced."
+                                     Visibility="{Binding IsClassicMode, Converter={StaticResource BoolToVisibility}}" />
+                    <view:SettingRow Title="Axes" Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}" Hint="The X and Y lines across the plate">
+                        <CheckBox IsChecked="{Binding ShowAxes, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsAxes" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Z axis" Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}" Hint="An upright line as tall as the printer can print">
+                        <CheckBox IsChecked="{Binding ShowZAxis, Mode=TwoWay}" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Grid labels" Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}" Hint="Distances along the X and Y axes">
+                        <CheckBox IsChecked="{Binding ShowGridLabels, Mode=TwoWay}" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Shadows" Hint="Turn it off if turning the view is slow">
+                        <CheckBox IsChecked="{Binding ShowShadows, Mode=TwoWay}" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Reflections" Hint="The plate reflects what stands on it. Turn it off if turning the view is slow.">
+                        <CheckBox IsChecked="{Binding ShowReflections, Mode=TwoWay}" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Light" Hint="To make a light of your own: View tab, Scene"
+                                     Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}">
+                        <ComboBox ItemsSource="{Binding LightPresets}" SelectedItem="{Binding SelectedLightPreset, Mode=TwoWay}" DisplayMemberPath="Name"
+                                  AutomationProperties.AutomationId="SettingsLight" />
+                    </view:SettingRow>
+                </StackPanel>
+            </TabItem>
 
-            <TextBlock Grid.Row="0" Text="Name" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="NameBox" Padding="4,2" Margin="0,0,0,8"
-                     AutomationProperties.AutomationId="ProfileName" />
+            <TabItem Header="Mouse and selection" Tag="{StaticResource IconSelectAll}">
+                <StackPanel>
+                    <TextBlock Text="Mouse and selection" Style="{StaticResource PageTitle}" />
+                    <view:SettingRow Title="Sticky selection"
+                                     Hint="On: a click adds or removes that one object and leaves the rest selected. Off: a click selects only what was clicked.">
+                        <CheckBox IsChecked="{Binding StickySelection, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsSticky" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Drag parts only with Move"
+                                     Hint="On: a part can be dragged only while Move is chosen in the bar under the view, so a click never shifts it. Classic mode always lets you drag.">
+                        <CheckBox IsChecked="{Binding LockFreeMove, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsLockMove" />
+                    </view:SettingRow>
+                </StackPanel>
+            </TabItem>
 
-            <TextBlock Grid.Row="1" Text="Nozzle" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="1" Grid.Column="1" x:Name="NozzleBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Nozzle" />
-            <TextBlock Grid.Row="1" Grid.Column="2" Text="mm" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="Near enough the width of one printed line. Walls are made a whole number of these." />
+            <TabItem Header="Printing" Tag="{StaticResource IconPrinter}">
+                <StackPanel>
+                    <TextBlock Text="Printing" Style="{StaticResource PageTitle}" />
+                    <view:SettingRow Title="Printable area" Hint="Width, depth and height your printer can print. Kept with the open project too.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox x:Name="PlateWidthBox" Style="{StaticResource Box}" AutomationProperties.Name="Width" AutomationProperties.AutomationId="SettingsPlateWidth"
+                                     Text="{Binding PlateWidth, StringFormat=0.#, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="x" Style="{StaticResource Small}" Margin="6,0" />
+                            <TextBox x:Name="PlateDepthBox" Style="{StaticResource Box}" AutomationProperties.Name="Depth"
+                                     Text="{Binding PlateDepth, StringFormat=0.#, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="x" Style="{StaticResource Small}" Margin="6,0" />
+                            <TextBox x:Name="PlateHeightBox" Style="{StaticResource Box}" AutomationProperties.Name="Height"
+                                     Text="{Binding PlateHeight, StringFormat=0.#, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="mm" Style="{StaticResource Small}" Margin="6,0,0,0" />
+                        </StackPanel>
+                    </view:SettingRow>
+                    <view:SettingRow Title="Printer profile" Hint="Nozzle, layer and the fits the tools start from. One for each printer and filament.">
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="Profiles" Width="150" SelectionChanged="OnProfile" AutomationProperties.Name="Printer profile"
+                                      AutomationProperties.AutomationId="SettingsProfile" />
+                            <Button Content="Edit..." Margin="8,0,0,0" Click="OnEditProfiles" AutomationProperties.AutomationId="SettingsEditProfiles" />
+                        </StackPanel>
+                    </view:SettingRow>
+                    <view:SettingRow Title="Slicer" Hint="The program Open in slicer uses. With none chosen, it asks.">
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="SlicerList" Width="150" DisplayMemberPath="Name" SelectionChanged="OnSlicer" AutomationProperties.Name="Slicer"
+                                      AutomationProperties.AutomationId="SettingsSlicer" />
+                            <Button Content="Browse..." Margin="8,0,0,0" Click="OnBrowseSlicer" ToolTip="Choose a program that is not in the list" />
+                        </StackPanel>
+                    </view:SettingRow>
+                </StackPanel>
+            </TabItem>
 
-            <TextBlock Grid.Row="3" Text="Layer height" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="3" Grid.Column="1" x:Name="LayerBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Layer" />
-            <TextBlock Grid.Row="3" Grid.Column="2" Text="mm" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="Thin features and print-in-place gaps are rounded to it." />
-
-            <TextBlock Grid.Row="5" Text="Sliding clearance" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="5" Grid.Column="1" x:Name="SlidingBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Sliding" />
-            <TextBlock Grid.Row="5" Grid.Column="2" Text="mm per side" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="For parts that slide or turn: lids, hinges, drawers, shafts, Mold's keys, Keyhole." />
-
-            <TextBlock Grid.Row="7" Text="Hole clearance" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="7" Grid.Column="1" x:Name="HoleBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Hole" />
-            <TextBlock Grid.Row="7" Grid.Column="2" Text="mm per side" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="Added to a round hole so a screw or pin of its size goes in freely: Hole." />
-
-            <TextBlock Grid.Row="9" Text="Press fit" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="9" Grid.Column="1" x:Name="PressBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Press" />
-            <TextBlock Grid.Row="9" Grid.Column="2" Text="mm per side" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="Added to a hole so a pin pushed in grips and stays: the pins and pegs of Split and Connect. Less than the hole clearance." />
-
-            <TextBlock Grid.Row="11" Text="Brick fit" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="11" Grid.Column="1" x:Name="BrickBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Brick" />
-            <TextBlock Grid.Row="11" Grid.Column="2" Text="mm" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="12" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="How much larger brick studs and what grips them are made. Negative is looser: -0.1 suits most PLA." />
-
-            <TextBlock Grid.Row="13" Text="Thread clearance" Style="{StaticResource Label}" />
-            <TextBox Grid.Row="13" Grid.Column="1" x:Name="ThreadBox" Style="{StaticResource Box}" AutomationProperties.AutomationId="Thread" />
-            <TextBlock Grid.Row="13" Grid.Column="2" Text="mm on the diameter" Style="{StaticResource Label}" Margin="6,0,0,0" />
-            <TextBlock Grid.Row="14" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Hint}"
-                       Text="Between a printed thread and its nut: Thread, bolts and nuts in the Library." />
-        </Grid>
-
-        <TextBlock x:Name="ErrorText" Foreground="#FFB3261E" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed" />
-
-        <DockPanel Margin="0,14,0,0">
-            <Button DockPanel.Dock="Left" Content="Print a test of these..." Click="OnPrintTest"
-                    Padding="10,6" AutomationProperties.AutomationId="PrintProfileTest"
-                    ToolTip="Keep these and open the Library's Printer profile test: every fit on one plate, a few samples either side of these numbers" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="OK" IsDefault="True" Click="OnAccept" MinWidth="80" Padding="10,6" Margin="0,0,8,0" />
-                <Button Content="Cancel" IsCancel="True" MinWidth="80" Padding="10,6" />
-            </StackPanel>
-        </DockPanel>
-    </StackPanel>
+            <TabItem Header="AI" Tag="{StaticResource IconAiLink}">
+                <StackPanel>
+                    <TextBlock Text="AI" Style="{StaticResource PageTitle}" />
+                    <view:SettingRow x:Name="AiRow" Title="AI link">
+                        <Button Content="AI link..." Click="OnAiLink" AutomationProperties.AutomationId="SettingsAiLink" />
+                    </view:SettingRow>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

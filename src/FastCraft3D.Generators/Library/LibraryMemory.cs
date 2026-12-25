@@ -1,6 +1,8 @@
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FastCraft3D.Geometry;
 using FastCraft3D.Io;
 
@@ -140,6 +142,27 @@ public sealed class LibraryPictures(string folder)
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft", "Library"));
 
     public string PathOf(Generator generator) => Path.Combine(folder, $"{generator.Id}.v{generator.Version}.png");
+
+    /// <summary>The picture to show, read or drawn off the UI thread; null when there is none.</summary>
+    public async Task<ImageSource?> Image(Generator generator)
+    {
+        if (await Task.Run(() => Get(generator)) is not { } png) return null;
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = new MemoryStream(png);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            // One that will not decode leaves the part without a picture.
+            return null;
+        }
+    }
 
     /// <summary>The picture as a PNG, drawn now if it has not been before; null when nothing could be drawn.</summary>
     public byte[]? Get(Generator generator)

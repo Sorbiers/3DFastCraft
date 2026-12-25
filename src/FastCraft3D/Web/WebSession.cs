@@ -1349,12 +1349,12 @@ internal sealed class WebSession
         else if (model.IsPivotMode) model.TakePivot(o, point);
         else if (model.IsLayMode) model.LayOnFace(o, point, normal);
         else if (model.GeneratorFacePick is { } pick) pick(o, point, normal);
-        else if (model.IsEmbossMode && o.IsSelected) model.PickEmbossFace(o, point, normal);
-        else if (model.IsWallMountMode && o.IsSelected) model.PickWallMountFace(o, point, normal);
-        else if (model.IsEditHoleMode && o.IsSelected) model.PickEditHole(o, point, normal);
+        else if (model.IsEmbossMode && model.TakeForTool(o)) model.PickEmbossFace(o, point, normal);
+        else if (model.IsWallMountMode && model.TakeForTool(o)) model.PickWallMountFace(o, point, normal);
+        else if (model.IsEditHoleMode) model.PickEditHole(o, point, normal);
         else if (model.IsSplitMode) model.PickSplitPlane(o, point, normal);
         else if (model.IsSurfaceInfoMode) model.PickSurfaceInfo(o, point, normal);
-        else if (model.IsEngraveMode && o.IsSelected) model.PickEngraveFace(o, point, normal);
+        else if (model.IsEngraveMode && model.TakeForTool(o)) model.PickEngraveFace(o, point, normal);
         else if (model.IsAlignFaceMode) model.PickAlignFace(o, point, normal);
         else if (model.IsCentreFaceMode) model.PickCentreFace(o, point, normal);
     }

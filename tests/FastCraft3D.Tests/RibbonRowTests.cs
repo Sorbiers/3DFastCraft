@@ -92,6 +92,13 @@ public class RibbonRowTests(ITestOutputHelper output)
         OnTheRibbon((ribbon, window, model) =>
         {
             Choose(model, "Advanced");
+            var custom = (Panel)ribbon.FindName("CustomPanel");
+            Select(ribbon, "Custom");
+            var store = new FastCraft3D.Generators.LibraryPictures(folder);
+            foreach (var part in FastCraft3D.Generators.GeneratorRegistry.All.Where(g => g.Title is "Door" or "Window" or "Dormer" or "Box with a lid"))
+                custom.Children.Insert(0, CustomTab.ForPart(part, model.InsertGeneratedCommand, (System.Windows.Media.Geometry)ribbon.FindResource("IconLibrary"), store));
+            for (var until = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < until && custom.Children.OfType<Button>().Any(b => b.Command == model.InsertGeneratedCommand && b.Tag is not ImageSource); Thread.Sleep(20)) Settle();
+            Settle(); Save(custom, Path.Combine(folder, "Custom.png"));
             foreach (string name in Tabs)
                 foreach (int width in new[] { 1920, 1366 })
                 {
@@ -159,7 +166,7 @@ public class RibbonRowTests(ITestOutputHelper output)
 
             var strip = new ToolStrip(side, host, bar);
             strip.Place(true);
-            for (int i = 0; i < sections.Count; i++)
+            for (int i = 0; i < sections.Count - 1; i++)
             {
                 sections[i].Visibility = Visibility.Visible;
                 Settle(); Save(bar, Path.Combine(folder, $"bar-{i:00}.png"));
@@ -227,12 +234,15 @@ public class RibbonRowTests(ITestOutputHelper output)
             int start = text.IndexOf(first, StringComparison.Ordinal);
             return text[start..text.IndexOf(next, start, StringComparison.Ordinal)];
         }
-        const string switches = "<Style TargetType=\"CheckBox\" BasedOn=\"{StaticResource SwitchCheck}\" />";
+        const string switches = "<Style TargetType=\"CheckBox\" BasedOn=\"{StaticResource SwitchCheck}\" /><Style TargetType=\"ComboBox\" BasedOn=\"{StaticResource FieldList}\" /><Style TargetType=\"TextBox\" BasedOn=\"{StaticResource FieldBox}\" />";
+        // And the properties of what is selected, under the list of objects.
+        int at = text.LastIndexOf("<Expander", text.IndexOf("\"PropertiesSection\"", StringComparison.Ordinal), StringComparison.Ordinal);
+        tools += $"<Border Margin=\"0,10,0,0\" Padding=\"10\" Background=\"#FFFAFAFB\">{text[at..(text.IndexOf("</Expander>", at, StringComparison.Ordinal) + 11)]}</Border>";
         string markup = $"""
             <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                   xmlns:view="clr-namespace:FastCraft3D.View;assembly=3DFastCraft" xmlns:model="clr-namespace:FastCraft3D.Model;assembly=3DFastCraft">
               <Grid.Resources><ResourceDictionary>
-                <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="pack://application:,,,/3DFastCraft;component/View/Icons.xaml" /></ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="pack://application:,,,/3DFastCraft;component/View/Icons.xaml" /><ResourceDictionary Source="pack://application:,,,/3DFastCraft;component/View/Controls.xaml" /></ResourceDictionary.MergedDictionaries>
                 {resources}
               </ResourceDictionary></Grid.Resources>
               {ribbon}
