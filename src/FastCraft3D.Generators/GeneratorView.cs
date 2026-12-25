@@ -54,7 +54,7 @@ public sealed class GeneratorView : UserControl
     private readonly bool[] fromPrinter;
 
     private readonly List<Row> rows = [];
-    private readonly TextBlock summary = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brush(0xFF3A3F45) };
+    private readonly TextBlock summary = new TextBlock { TextWrapping = TextWrapping.Wrap }.With(TextBlock.ForegroundProperty, "Ink");
     private readonly Border summaryBox = new()
     {
         Margin = new Thickness(0, 8, 0, 0),
@@ -349,20 +349,17 @@ public sealed class GeneratorView : UserControl
                 Margin = new Thickness(0, 0, 0, 8),
                 Padding = new Thickness(8, 5, 8, 5),
                 CornerRadius = new CornerRadius(3),
-                Background = Brush(0xFFFFF4D6),
-                BorderBrush = Brush(0xFFE3C46A),
                 BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap, Foreground = Brush(0xFF5C4708) }
-            });
+                Child = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap }.With(TextBlock.ForegroundProperty, "InkNote")
+            }.With(Border.BorderBrushProperty, "EdgeNote").With(Border.BackgroundProperty, "Note"));
 
         if (generator.Summary.Length > 0)
             panel.Children.Add(new TextBlock
             {
                 Text = generator.Summary,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = Brush(0xFF3A4550),
                 Margin = new Thickness(0, 0, 0, 8)
-            });
+            }.With(TextBlock.ForegroundProperty, "InkHeading"));
 
         if (generator.Presets.Count > 0 || context.Memory is not null)
             panel.Children.Add(PresetRow());
@@ -391,9 +388,8 @@ public sealed class GeneratorView : UserControl
                 {
                     Text = group,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = Brush(0xFF3A4550),
                     Margin = new Thickness(0, 0, 0, 2)
-                };
+                }.With(TextBlock.ForegroundProperty, "InkHeading");
                 headings.Add((heading, []));
                 block.Children.Add(heading);
             }
@@ -601,9 +597,8 @@ public sealed class GeneratorView : UserControl
         {
             Text = "Walls and clearances start from these. Remembered for next time.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brush(0xFF5A5F66),
             Margin = new Thickness(0, 0, 0, 4)
-        });
+        }.With(TextBlock.ForegroundProperty, "InkSoft"));
 
         body.Children.Add(PrinterRow("Nozzle", "Printer.Nozzle", printer.Nozzle, Printer.LeastNozzle, Printer.MostNozzle,
             "The nozzle's width, near enough the width of one printed line. Walls are made a whole number of these thick.",
@@ -631,13 +626,12 @@ public sealed class GeneratorView : UserControl
         var box = new TextBox { Width = 64, Text = value.ToString("0.###", CultureInfo.CurrentCulture) };
         box.SetResourceReference(StyleProperty, "NumberBox");
         AutomationProperties.SetAutomationId(box, id);
-        var normalBorder = box.BorderBrush;
 
         string taken = box.Text;
         box.TextChanged += (_, _) =>
         {
             bool good = Number(box.Text, out double typed) && typed >= least && typed <= most;
-            box.BorderBrush = good ? normalBorder : Brush(0xFFD04A3A);
+            Mark(box, wrong: !good);
             box.ToolTip = good ? null : $"From {least:0.##} to {most:0.##} mm";
             if (!good) return;
             taken = box.Text;
@@ -649,7 +643,7 @@ public sealed class GeneratorView : UserControl
         };
 
         row.Children.Add(box);
-        row.Children.Add(new TextBlock { Text = "mm", Foreground = Brush(0xFF9AA0A8), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = "mm", VerticalAlignment = VerticalAlignment.Center }.With(TextBlock.ForegroundProperty, "InkFaint"));
         return Labelled(name, row, new Thickness(0, 0, 0, 3));
     }
 
@@ -752,7 +746,6 @@ public sealed class GeneratorView : UserControl
                 // boxes read this, by name, since this library knows nothing of the app.
                 if (p.Kind == ParameterKind.Count) box.Tag = "whole";
                 AutomationProperties.SetAutomationId(box, id);
-                var normalBorder = box.BorderBrush;
 
                 box.TextChanged += (_, _) =>
                 {
@@ -764,7 +757,7 @@ public sealed class GeneratorView : UserControl
                     faults[index] = Parse(p, box.Text, out object? value);
                     if (value is not null) values[index] = value;
 
-                    box.BorderBrush = faults[index] is null ? normalBorder : Brush(0xFFD04A3A);
+                    Mark(box, wrong: faults[index] is not null);
                     if (value is not null) Follow(before, p.Name);
                     Changed();
                 };
@@ -780,13 +773,13 @@ public sealed class GeneratorView : UserControl
                 set = v =>
                 {
                     box.Text = Show(p, v);
-                    box.BorderBrush = normalBorder;
+                    Mark(box, wrong: false);
                 };
                 row.Children.Add(box);
 
                 if (p.IsLength || p.Unit is not null)
                 {
-                    unit = new TextBlock { Foreground = Brush(0xFF9AA0A8), VerticalAlignment = VerticalAlignment.Center };
+                    unit = new TextBlock { VerticalAlignment = VerticalAlignment.Center }.With(TextBlock.ForegroundProperty, "InkFaint");
                     row.Children.Add(unit);
                 }
 
@@ -934,13 +927,13 @@ public sealed class GeneratorView : UserControl
     /// </summary>
     private void Say(bool problem)
     {
-        summary.Foreground = problem ? Brush(0xFFB3261E) : Brush(0xFF3A3F45);
-        summaryBox.Background = problem ? Brush(0xFFFDECEA) : Brushes.White;
-        summaryBox.BorderBrush = problem ? Brush(0xFFE4A09A) : Brush(0xFFD5DEEA);
+        ShowsProblem = problem;
+        summary.With(TextBlock.ForegroundProperty, problem ? "InkError" : "Ink");
+        summaryBox.With(Border.BackgroundProperty, problem ? "Danger" : "Card").With(Border.BorderBrushProperty, problem ? "EdgeDanger" : "EdgeCard");
     }
 
     /// <summary>Whether the panel is saying why nothing can be made, for the tests.</summary>
-    internal bool ShowsProblem => summary.Foreground is SolidColorBrush b && b.Color == Color.FromRgb(0xB3, 0x26, 0x1E);
+    internal bool ShowsProblem { get; private set; }
 
     private void Describe()
     {
@@ -1076,6 +1069,10 @@ public sealed class GeneratorView : UserControl
         return 0;
     }
 
-    private static SolidColorBrush Brush(uint argb) =>
-        new(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
+    /// <summary>A box with a number that cannot be used is edged in red; the usual edge is its style's.</summary>
+    private static void Mark(TextBox box, bool wrong)
+    {
+        if (wrong) box.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD0, 0x4A, 0x3A));
+        else box.ClearValue(Control.BorderBrushProperty);
+    }
 }

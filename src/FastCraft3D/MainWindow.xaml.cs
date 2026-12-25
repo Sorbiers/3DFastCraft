@@ -97,8 +97,8 @@ public partial class MainWindow : Window
     private List<TransformState> editBefore = [];
 
     /// <summary>The viewport behind the plate: as it sits normally, and while a tool is running.</summary>
-    private static readonly Color PlainBackground = Color.FromRgb(0xB8, 0xBC, 0xC2);
-    private static readonly Color ToolBackground = Color.FromRgb(0xA6, 0xB2, 0xC4);
+    private static Color PlainBackground => BuildPlateVisual.BackgroundOf(Theme.IsDark);
+    private static Color ToolBackground => Theme.IsDark ? Color.FromRgb(0x2B, 0x37, 0x47) : Color.FromRgb(0xA6, 0xB2, 0xC4);
 
     /// <summary>
     /// Align to face's own colour for a face once it is picked, so it reads differently from the
@@ -127,6 +127,7 @@ public partial class MainWindow : Window
         }
         viewModel.SettingsChanged += () => LocalSettings.Save(viewModel.Remembered);
         viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsChatOpen)) ShowChat(); };
+        WireTheme();
 
         toolStrip = new ToolStrip(SidePanel, ClassicToolHost, ClassicToolBar);
         toolStrip.Place(viewModel.IsClassicMode);
@@ -2581,7 +2582,28 @@ public partial class MainWindow : Window
         viewModel.ShowAxes && !viewModel.IsClassicMode, viewModel.ShowZAxis && !viewModel.IsClassicMode,
         viewModel.ShowGridLabels || viewModel.IsClassicMode,
         viewModel.Unit.Label, viewModel.Unit.Millimetres, Endless: viewModel.IsClassicMode,
-        Reflects: viewModel.IsClassicMode && viewModel.ShowReflections);
+        Reflects: viewModel.IsClassicMode && viewModel.ShowReflections, Dark: Theme.IsDark);
+
+    /// <summary>The theme put on as the window opens and whenever another is chosen, and what draws with colours of its own told.</summary>
+    private void WireTheme()
+    {
+        Theme.Use(viewModel.ThemeChoice);
+        ShowBackground();
+        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.ThemeChoice)) Theme.Use(viewModel.ThemeChoice); };
+        Theme.Changed += () =>
+        {
+            ShowBackground();
+            ApplyViewSettings();
+            RefreshSplitPreview();
+            viewModel.RetonePrintCheck();
+        };
+    }
+
+    private void ShowBackground()
+    {
+        View.BackgroundColor = viewModel.IsToolInHand ? ToolBackground : PlainBackground;
+        Repaint();
+    }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -2676,7 +2698,7 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(MainViewModel.Light)) ApplyLight();
 
         if (e.PropertyName is nameof(MainViewModel.IsToolInHand))
-            View.BackgroundColor = viewModel.IsToolInHand ? ToolBackground : PlainBackground;
+            ShowBackground();
 
         if (e.PropertyName is nameof(MainViewModel.IsSplitMode) or nameof(MainViewModel.IsConnectMode)
             or nameof(MainViewModel.SplitNormal) or nameof(MainViewModel.SplitOffset)
@@ -3341,7 +3363,7 @@ public partial class MainWindow : Window
         Command("Export selection", "Export only what is selected", "save stl, 3mf, slicer, print one part", viewModel.ExportSelectionCommand);
 
         found.Add(new(new("Window/Settings", "Settings", "", "Units, the view, the mouse, printing and AI, in one window",
-                "options, preferences, configure, set up, units, inches, sticky selection, shadows, slicer to use, plate size, bed size"),
+                "options, preferences, configure, set up, units, inches, sticky selection, shadows, slicer to use, plate size, bed size, dark mode, dark theme, night"),
             (System.Windows.Media.Geometry)FindResource("IconSettings"), () => viewModel.NothingInHand, ShowSettings));
 
         void Handles(string label, string tip, string words, GizmoMode mode) =>

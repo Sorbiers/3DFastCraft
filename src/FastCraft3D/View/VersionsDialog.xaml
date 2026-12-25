@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Versions" Height="520" Width="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="#FFF7F7F8">
+        Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
@@ -17,7 +17,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="HeaderText" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,0,10" />
+        <TextBlock x:Name="HeaderText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,0,0,10" />
 
         <ListBox x:Name="VersionList" Grid.Row="1" SelectionChanged="OnSelectionChanged"
                  MouseDoubleClick="OnListDoubleClick">
@@ -31,15 +31,15 @@
 
                         <!-- What was on the plate. A version kept before there were pictures leaves the box empty. -->
                         <Border Width="76" Height="76" Margin="0,0,12,0" CornerRadius="3"
-                                Background="#FFEEF0F3" BorderBrush="#FFD8DBE0" BorderThickness="1">
+                                Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                             <Image Source="{Binding Picture}" Stretch="Uniform" Margin="1"
                                    RenderOptions.BitmapScalingMode="HighQuality" />
                         </Border>
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="#FF2C3037"
+                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="#FF767C85" />
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource InkDim}" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>
@@ -47,7 +47,7 @@
         </ListBox>
 
         <TextBlock x:Name="WarningText" Grid.Row="2" TextWrapping="Wrap" Margin="0,10,0,0"
-                   Foreground="#FF767C85"
+                   Foreground="{DynamicResource InkDim}"
                    Text="Restoring replaces what is on the plate. It is a normal undo step, so Ctrl+Z brings the current model back." />
 
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">

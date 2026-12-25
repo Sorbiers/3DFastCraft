@@ -123,7 +123,7 @@ public class DialogLookTests
         var drawn = new DrawingVisual();
         using (var context = drawn.RenderOpen())
         {
-            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF8)), null, area);
+            context.DrawRectangle((Brush)new ThemeTones()["Window"], null, area);
             context.DrawRectangle(new VisualBrush(what), null, new Rect(new Point(what.Margin.Left, what.Margin.Top), what.RenderSize));
         }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(area.Width), (int)Math.Ceiling(area.Height), 96, 96, PixelFormats.Pbgra32);

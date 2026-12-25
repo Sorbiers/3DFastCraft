@@ -1,0 +1,107 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The light theme. Every color the app is drawn in has a name here, by what it is for, and the
+         same name in Dark.xaml. In XAML it is {DynamicResource Ink}: a color written out stays as it
+         is in the dark. What is written out on purpose - Classic's blue bar, a palette, a sheet of
+         paper - is listed in ThemeTests. -->
+
+    <!-- Words, icons and lines drawn in them -->
+    <SolidColorBrush x:Key="InkPlain" Color="#FF000000" /> <!-- What a window writes in when nothing says otherwise. -->
+    <SolidColorBrush x:Key="InkStrong" Color="#FF23272C" /> <!-- Titles, and what is typed or chosen. -->
+    <SolidColorBrush x:Key="Ink" Color="#FF33383F" /> <!-- Words and icons. -->
+    <SolidColorBrush x:Key="InkHeading" Color="#FF3A4550" /> <!-- Headings in a tool and in the Library. -->
+    <SolidColorBrush x:Key="InkMid" Color="#FF4A5058" />
+    <SolidColorBrush x:Key="InkSoft" Color="#FF5A5F66" /> <!-- Labels and explanations. -->
+    <SolidColorBrush x:Key="InkDim" Color="#FF767C85" /> <!-- Second lines and hints. -->
+    <SolidColorBrush x:Key="InkFaint" Color="#FF9AA0A8" /> <!-- Units, and what is not in use. -->
+    <SolidColorBrush x:Key="InkAccent" Color="#FF1D5FA8" /> <!-- The tab that is open. -->
+    <SolidColorBrush x:Key="InkLink" Color="#FF2F6FB6" /> <!-- Links. -->
+    <SolidColorBrush x:Key="InkTint" Color="#FF2C4A6E" /> <!-- On the strip that says the list is filtered. -->
+    <SolidColorBrush x:Key="InkError" Color="#FFB3261E" />
+    <SolidColorBrush x:Key="InkWarn" Color="#FFB3541E" />
+    <SolidColorBrush x:Key="InkNote" Color="#FF6B4E12" /> <!-- On a beige note. -->
+    <SolidColorBrush x:Key="InkBeta" Color="#FF8A6A10" />
+    <SolidColorBrush x:Key="InkGood" Color="#FF3E8E4E" />
+
+    <!-- What they stand on -->
+    <SolidColorBrush x:Key="Window" Color="#FFF7F7F8" />
+    <SolidColorBrush x:Key="Card" Color="#FFFFFFFF" /> <!-- Boxes, lists, menus: what is on a window. -->
+    <SolidColorBrush x:Key="Ribbon" Color="#FFFAFAFB" /> <!-- The ribbon and the side panels. -->
+    <SolidColorBrush x:Key="Panel" Color="#FFEFF5FF" /> <!-- A tool's panel. -->
+    <SolidColorBrush x:Key="Strip" Color="#FFE8F0FA" />
+    <SolidColorBrush x:Key="Well" Color="#FFEFF1F4" /> <!-- Sunk into a window: the status bar, notes, places for pictures. -->
+    <SolidColorBrush x:Key="Hover" Color="#FFE7EDF5" />
+    <SolidColorBrush x:Key="Pressed" Color="#FFD3E0EF" /> <!-- Pressed, or switched on. -->
+    <SolidColorBrush x:Key="RowPressed" Color="#FFC9CED5" />
+    <SolidColorBrush x:Key="ButtonGround" Color="#FFDFE8F3" /> <!-- A tool's own buttons. -->
+    <SolidColorBrush x:Key="ButtonHover" Color="#FFCDDBEC" />
+    <SolidColorBrush x:Key="ButtonPressed" Color="#FFB9CCE3" />
+    <SolidColorBrush x:Key="Off" Color="#FFB5BEC9" />
+    <SolidColorBrush x:Key="Desk" Color="#FFD9DCE1" /> <!-- What a sheet of paper lies on. -->
+    <SolidColorBrush x:Key="Over" Color="#F5FFFFFF" /> <!-- Boxes over the 3D view, which shows through a little. -->
+    <SolidColorBrush x:Key="Note" Color="#FFFFF6E8" /> <!-- Advice about printing. -->
+    <SolidColorBrush x:Key="NoteOver" Color="#F2FFF4E0" />
+    <SolidColorBrush x:Key="Shade" Color="#FF000000" /> <!-- Laid thinly over a button under the pointer. -->
+    <SolidColorBrush x:Key="Line" Color="#FFE3E6EA" /> <!-- A thin line between groups. -->
+    <SolidColorBrush x:Key="LineStrong" Color="#FFC8CCD2" />
+
+    <!-- Round it -->
+    <SolidColorBrush x:Key="Edge" Color="#FFD8DBE0" />
+    <SolidColorBrush x:Key="EdgeCard" Color="#FFD5DEEA" />
+    <SolidColorBrush x:Key="EdgePanel" Color="#FFB8D2F0" /> <!-- Round a tool's panel. -->
+    <SolidColorBrush x:Key="EdgeStrong" Color="#FFC8CCD2" />
+    <SolidColorBrush x:Key="EdgeFirm" Color="#FFB9BEC5" />
+    <SolidColorBrush x:Key="EdgeHover" Color="#FFBCCADC" />
+    <SolidColorBrush x:Key="EdgeButton" Color="#FFA9BCD4" />
+    <SolidColorBrush x:Key="EdgeOn" Color="#FF8FAFD0" /> <!-- Round what is switched on. -->
+    <SolidColorBrush x:Key="EdgeField" Color="#FF8FA3BA" /> <!-- A box under the pointer. -->
+    <SolidColorBrush x:Key="EdgeNote" Color="#FFE8C88A" />
+
+    <!-- What only one or two places have: a delete, a server that is on, the buttons under the view,
+         and the switches and pictured choices, for which Classic's bar has its own under the same names. -->
+    <SolidColorBrush x:Key="Danger" Color="#FFFDECEA" />
+    <SolidColorBrush x:Key="DangerHover" Color="#FFF8D3CE" />
+    <SolidColorBrush x:Key="EdgeDanger" Color="#FFE8A49C" />
+    <SolidColorBrush x:Key="Good" Color="#FFE6F4EA" />
+    <SolidColorBrush x:Key="EdgeGood" Color="#FFA8D5B5" />
+    <SolidColorBrush x:Key="ModeHover" Color="#FFBEE6FD" />
+    <SolidColorBrush x:Key="EdgeModeHover" Color="#FF3C7FB1" />
+    <SolidColorBrush x:Key="ModePressed" Color="#FFC4E5F6" />
+    <SolidColorBrush x:Key="EdgeModePressed" Color="#FF2C628B" />
+    <SolidColorBrush x:Key="ModeOn" Color="#FFBCDDEE" />
+    <SolidColorBrush x:Key="EdgeModeOn" Color="#FF245A83" />
+    <SolidColorBrush x:Key="ButtonPlain" Color="#FFDDDDDD" />
+    <SolidColorBrush x:Key="EdgePlain" Color="#FF707070" />
+    <SolidColorBrush x:Key="EdgeList" Color="#FFABADB3" />
+    <SolidColorBrush x:Key="PinInk" Color="#FF2F6FD0" />
+    <SolidColorBrush x:Key="SliderTrack" Color="#FFE7EAEA" />
+    <SolidColorBrush x:Key="SliderTrackEdge" Color="#FFD6D6D6" />
+    <SolidColorBrush x:Key="Thumb" Color="#FFF0F0F0" />
+    <SolidColorBrush x:Key="ThumbEdge" Color="#FFACACAC" />
+    <SolidColorBrush x:Key="ThumbHover" Color="#FFDCECFC" />
+    <SolidColorBrush x:Key="ThumbHoverEdge" Color="#FF7EB4EA" />
+    <SolidColorBrush x:Key="ThumbHeld" Color="#FFDAECFC" />
+    <SolidColorBrush x:Key="ThumbHeldEdge" Color="#FF569DE5" />
+    <SolidColorBrush x:Key="ChoiceInk" Color="#FF33383F" />
+    <SolidColorBrush x:Key="ChoiceFill" Color="#FF5B8FCB" />
+    <SolidColorBrush x:Key="ChoiceHover" Color="#FFDCE8F6" />
+    <SolidColorBrush x:Key="ChoiceChosen" Color="#FFC9DDF4" />
+    <SolidColorBrush x:Key="ChoiceChosenEdge" Color="#FF6F9BCB" />
+    <SolidColorBrush x:Key="SwitchOn" Color="#FF1D5FA8" />
+    <SolidColorBrush x:Key="SwitchOnEdge" Color="#FF1D5FA8" />
+    <SolidColorBrush x:Key="FieldEdge" Color="#FFC3C9D1" />
+
+    <!-- Every tooltip, wrapped. A tooltip given as plain text is laid out on one line
+         however long it is, and the longer ones ran the full width of the screen. -->
+    <Style TargetType="ToolTip">
+        <Setter Property="MaxWidth" Value="420" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

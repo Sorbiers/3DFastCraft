@@ -3,17 +3,17 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Dropped on the plate" SizeToContent="Height" Width="440"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
 
 
     <StackPanel Margin="18,14,18,14">
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF33383F"
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}"
                    Margin="0,0,0,10" />
 
-        <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,4">
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,4">
             Opening a project puts its plate up in place of this one. Importing adds what is in
             the file to what is already here, keeping both.
         </TextBlock>

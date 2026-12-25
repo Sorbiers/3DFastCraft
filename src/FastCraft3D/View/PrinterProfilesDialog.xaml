@@ -4,7 +4,7 @@
         xmlns:view="clr-namespace:FastCraft3D.View"
         Title="Printer profiles" SizeToContent="Height" Width="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -13,11 +13,11 @@
 
             <Style x:Key="Label" TargetType="TextBlock">
                 <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Foreground" Value="#FF33383F" />
+                <Setter Property="Foreground" Value="{DynamicResource Ink}" />
                 <Setter Property="Margin" Value="0,0,10,0" />
             </Style>
             <Style x:Key="Hint" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="#FF7A8088" />
+                <Setter Property="Foreground" Value="{DynamicResource InkDim}" />
                 <Setter Property="FontSize" Value="11.5" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,1,0,8" />
@@ -32,7 +32,7 @@
     </Window.Resources>
 
     <StackPanel Margin="18,14,18,14">
-        <TextBlock Text="Printer profile" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,0,0,4" />
+        <TextBlock Text="Printer profile" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,4" />
         <TextBlock Style="{StaticResource Hint}"
                    Text="The Library's walls and fits start from these, and so do Hole, the connectors of Split and Connect, brick studs, Mold's keys and Keyhole. One profile for each printer and filament: PLA and PETG want different fits." />
 
@@ -108,7 +108,7 @@
                        Text="Between a printed thread and its nut: Thread, bolts and nuts in the Library." />
         </Grid>
 
-        <TextBlock x:Name="ErrorText" Foreground="#FFB3261E" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed" />
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource InkError}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed" />
 
         <DockPanel Margin="0,14,0,0">
             <Button DockPanel.Dock="Left" Content="Print a test of these..." Click="OnPrintTest"

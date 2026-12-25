@@ -2,15 +2,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:view="clr-namespace:FastCraft3D.View">
 
-    <!-- The colors of the switches and pictured choices in a tool's panel. Classic's bar has its own
-         under the same names, so one style does for both places. -->
-    <SolidColorBrush x:Key="ChoiceInk" Color="#FF33383F" />
-    <SolidColorBrush x:Key="ChoiceFill" Color="#FF5B8FCB" />
-    <SolidColorBrush x:Key="ChoiceHover" Color="#FFDCE8F6" />
-    <SolidColorBrush x:Key="ChoiceChosen" Color="#FFC9DDF4" />
-    <SolidColorBrush x:Key="ChoiceChosenEdge" Color="#FF6F9BCB" />
-    <SolidColorBrush x:Key="SwitchOn" Color="#FF1D5FA8" />
-    <SolidColorBrush x:Key="SwitchOnEdge" Color="#FF1D5FA8" />
+    <!-- Every color there is, by what it is for: see Light.xaml and Dark.xaml. -->
+    <ResourceDictionary.MergedDictionaries>
+        <view:ThemeTones />
+    </ResourceDictionary.MergedDictionaries>
+
+    <view:NeutralEdge x:Key="NeutralEdge" />
 
     <!-- A check box as a switch: its words, the pill, and On or Off after it. In the side panel the
          switches stand under each other, whatever the length of the words. One that shares its line
@@ -128,11 +125,20 @@
         </Style.Triggers>
     </Style>
 
+    <Style x:Key="SliderPage" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- A box to type in: white, thin-edged and a little rounded, as the tiles beside it are. The edge
          is the box's own brush, so a tool can still turn it red. -->
-    <SolidColorBrush x:Key="FieldEdge" Color="#FFC3C9D1" />
     <Style x:Key="FieldBox" TargetType="TextBox">
-        <Setter Property="BorderBrush" Value="{StaticResource FieldEdge}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="Padding" Value="6,4" />
         <Setter Property="Template">
             <Setter.Value>
@@ -142,20 +148,20 @@
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsMouseOver" Value="True" />
-                                <Condition Property="BorderBrush" Value="{StaticResource FieldEdge}" />
-                            </MultiTrigger.Conditions>
-                            <Setter TargetName="Edge" Property="BorderBrush" Value="#FF8FA3BA" />
-                        </MultiTrigger>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsKeyboardFocused" Value="True" />
-                                <Condition Property="BorderBrush" Value="{StaticResource FieldEdge}" />
-                            </MultiTrigger.Conditions>
-                            <Setter TargetName="Edge" Property="BorderBrush" Value="{StaticResource SwitchOn}" />
-                        </MultiTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding BorderBrush, RelativeSource={RelativeSource Self}, Converter={StaticResource NeutralEdge}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource EdgeField}" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding BorderBrush, RelativeSource={RelativeSource Self}, Converter={StaticResource NeutralEdge}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
+                        </MultiDataTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Edge" Property="Opacity" Value="0.5" />
                         </Trigger>
@@ -167,10 +173,10 @@
 
     <!-- A list to choose from, to match: Windows' own is a grey button. -->
     <Style x:Key="FieldList" TargetType="ComboBox">
-        <Setter Property="Background" Value="White" />
-        <Setter Property="BorderBrush" Value="{StaticResource FieldEdge}" />
-        <Setter Property="Foreground" Value="#FF23272C" />
-        <Setter Property="Padding" Value="7,4" />
+        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
+        <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
+        <Setter Property="Padding" Value="7,4,22,4" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
@@ -183,7 +189,7 @@
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border Background="Transparent">
-                                        <Path Data="M0,0 L4,4 L8,0" Stroke="#FF5A5F66" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                        <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,8,0" />
                                     </Border>
                                 </ControlTemplate>
@@ -196,7 +202,7 @@
                                  VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}" />
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
                                IsOpen="{TemplateBinding IsDropDownOpen}">
-                            <Border Background="White" BorderBrush="{StaticResource FieldEdge}" BorderThickness="1" CornerRadius="3" Padding="1" Margin="0,2,0,0"
+                            <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource FieldEdge}" BorderThickness="1" CornerRadius="3" Padding="1" Margin="0,2,0,0"
                                     MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer>
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -206,10 +212,10 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Edge" Property="BorderBrush" Value="#FF8FA3BA" />
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource EdgeField}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                            <Setter TargetName="Edge" Property="BorderBrush" Value="{StaticResource SwitchOn}" />
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
                         </Trigger>
                         <Trigger Property="IsEditable" Value="True">
                             <Setter TargetName="Chosen" Property="Visibility" Value="Hidden" />
@@ -226,7 +232,133 @@
             <Setter.Value>
                 <Style TargetType="ComboBoxItem">
                     <Setter Property="Padding" Value="7,4" />
+                    <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
                 </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Windows' own button, as it draws it in the light. Its colors are written into it, and in the
+         dark one lit up pale blue under a pale icon. -->
+    <Style x:Key="PlainButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource InkPlain}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" Focusable="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ModeHover}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeModeHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ModePressed}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeModePressed}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PlainToggle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource InkPlain}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" Focusable="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ModeHover}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeModeHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ModePressed}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeModePressed}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ModeOn}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeModeOn}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- And Windows' own slider, for the same reason. -->
+    <ControlTemplate x:Key="SliderFace" TargetType="Slider">
+        <Grid Background="{TemplateBinding Background}" MinHeight="{TemplateBinding MinHeight}">
+            <Border Height="4" Margin="5,0" VerticalAlignment="Center" Background="{DynamicResource SliderTrack}"
+                    BorderBrush="{DynamicResource SliderTrackEdge}" BorderThickness="1" />
+            <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderPage}" /></Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Width="11" Height="18" Focusable="False" OverridesDefaultStyle="True">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Border x:Name="Grip" Background="{DynamicResource Thumb}" BorderBrush="{DynamicResource ThumbEdge}" BorderThickness="1" SnapsToDevicePixels="True" />
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Grip" Property="Background" Value="{DynamicResource ThumbHover}" />
+                                        <Setter TargetName="Grip" Property="BorderBrush" Value="{DynamicResource ThumbHoverEdge}" />
+                                    </Trigger>
+                                    <Trigger Property="IsDragging" Value="True">
+                                        <Setter TargetName="Grip" Property="Background" Value="{DynamicResource ThumbHeld}" />
+                                        <Setter TargetName="Grip" Property="BorderBrush" Value="{DynamicResource ThumbHeldEdge}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderPage}" /></Track.IncreaseRepeatButton>
+            </Track>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="Slider">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template" Value="{DynamicResource SliderFace}" />
+    </Style>
+
+    <!-- Windows' own list of rows, which it paints white whenever nothing can be chosen in it. -->
+    <Style x:Key="PlainList" TargetType="ListBox">
+        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdgeList}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <Border x:Name="Edge" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="1" SnapsToDevicePixels="True">
+                        <ScrollViewer Focusable="False" Padding="{TemplateBinding Padding}">
+                            <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </ScrollViewer>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Edge}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>

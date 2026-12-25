@@ -3,25 +3,25 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AI link" SizeToContent="Height" Width="560"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
 
     <StackPanel Margin="20,16,20,14">
 
-        <TextBlock TextWrapping="Wrap" Foreground="#FF33383F"
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Ink}"
                    Text="An AI model connected here works in the scene open in this window: you see each step as it is taken, and can step in at any time. It cannot open other projects. Only programs on this computer can reach it." />
 
         <Border Margin="0,12,0,0" Padding="10,8" CornerRadius="3" BorderThickness="1"
-                x:Name="StateBox" Background="#FFEFF1F4" BorderBrush="#FFDDE0E4">
-            <TextBlock x:Name="StateText" FontWeight="SemiBold" Foreground="#FF23272C" TextWrapping="Wrap" />
+                x:Name="StateBox" Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}">
+            <TextBlock x:Name="StateText" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" TextWrapping="Wrap" />
         </Border>
 
         <StackPanel x:Name="Details">
 
-        <TextBlock Text="Address" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
-        <TextBlock Text="For a client that takes a server's address: LM Studio, Cursor, Claude Code, VS Code." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
+        <TextBlock Text="Address" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,16,0,0" />
+        <TextBlock Text="For a client that takes a server's address: LM Studio, Cursor, Claude Code, VS Code." Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=AddressText}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the address" />
@@ -29,8 +29,8 @@
                      GotKeyboardFocus="OnFocus" AutomationProperties.Name="Address" />
         </DockPanel>
 
-        <TextBlock Text="mcp.json" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
-        <TextBlock Text="LM Studio: Program tab, Install, Edit mcp.json. Cursor: Settings, MCP." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
+        <TextBlock Text="mcp.json" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,16,0,0" />
+        <TextBlock Text="LM Studio: Program tab, Install, Edit mcp.json. Cursor: Settings, MCP." Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,2,0,6" TextWrapping="Wrap" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=JsonText}" Click="OnCopy" VerticalAlignment="Top"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the mcp.json entry" />
@@ -38,7 +38,7 @@
                      GotKeyboardFocus="OnFocus" AutomationProperties.Name="mcp.json entry" />
         </DockPanel>
 
-        <TextBlock Text="Claude Code" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
+        <TextBlock Text="Claude Code" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,16,0,6" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=CommandText}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the Claude Code command" />
@@ -48,7 +48,7 @@
 
         </StackPanel>
 
-        <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,16,0,0"
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,16,0,0"
                    Text="Claude Desktop and the ChatGPT app start a program instead of taking an address, and work with no window: give them 3DFastCraft.exe --mcp, as the website shows. The address stays the same from one start to the next. It works while sharing is on and the app is open." />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">

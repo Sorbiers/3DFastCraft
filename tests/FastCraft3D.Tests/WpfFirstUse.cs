@@ -21,5 +21,8 @@ internal static class WpfFirstUse
         foreach (var type in typeof(Control).Assembly.GetExportedTypes())
             if (type.IsSubclassOf(typeof(FrameworkElement)) && !type.ContainsGenericParameters)
                 RuntimeHelpers.RunClassConstructor(type.TypeHandle);
+
+        // For looking at the pictures FC_RIBBON saves: all of them in the dark.
+        if (Environment.GetEnvironmentVariable("FC_DARK") == "1") FastCraft3D.View.Theme.Use(FastCraft3D.View.ThemeChoice.Dark);
     }
 }

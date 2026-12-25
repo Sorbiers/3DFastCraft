@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Web link" SizeToContent="Height" Width="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
@@ -12,14 +12,14 @@
 
         <!-- More than one only where there is more than one network: a VPN, a virtual machine. -->
         <StackPanel x:Name="AddressRow" Orientation="Horizontal" Margin="0,0,0,14">
-            <TextBlock Text="Address of this computer" Foreground="#FF33383F" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="Address of this computer" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="0,0,10,0" />
             <ComboBox x:Name="AddressBox" MinWidth="150" SelectionChanged="OnAddress"
                       AutomationProperties.Name="Address of this computer"
                       ToolTip="This computer is on more than one network. If a link does not open, try another address." />
         </StackPanel>
 
-        <TextBlock Text="Projects" FontWeight="SemiBold" Foreground="#FF23272C" />
-        <TextBlock Text="To work on a scene of their own, next to yours." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" />
+        <TextBlock Text="Projects" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" />
+        <TextBlock Text="To work on a scene of their own, next to yours." Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,2,0,6" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=ProjectsLink}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the projects link" />
@@ -27,8 +27,8 @@
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Projects link" />
         </DockPanel>
 
-        <TextBlock Text="This scene" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
-        <TextBlock Text="To work together on what is open in this window." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" />
+        <TextBlock Text="This scene" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,16,0,0" />
+        <TextBlock Text="To work together on what is open in this window." Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,2,0,6" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=SceneLink}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the link to this scene" />
@@ -36,8 +36,8 @@
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Link to this scene" />
         </DockPanel>
 
-        <TextBlock Text="Password" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,0" />
-        <TextBlock Text="Asked for once on each computer. Set one of your own with --web-password." Foreground="#FF5A5F66" FontSize="12" Margin="0,2,0,6" />
+        <TextBlock Text="Password" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,16,0,0" />
+        <TextBlock Text="Asked for once on each computer. Set one of your own with --web-password." Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,2,0,6" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=PasswordText}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the password" />
@@ -45,7 +45,7 @@
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Password" />
         </DockPanel>
 
-        <TextBlock Text="Where the projects are kept" FontWeight="SemiBold" Foreground="#FF23272C" Margin="0,16,0,6" />
+        <TextBlock Text="Where the projects are kept" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,16,0,6" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Open" Click="OnOpenFolder"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Open the folder" />
@@ -53,7 +53,7 @@
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Folder of the projects" />
         </DockPanel>
 
-        <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,16,0,0"
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,16,0,0"
                    Text="The links work on your network while 3DFastCraft is open. Anyone with the password can open, change and delete the web projects, and work on this scene." />
 
         <Button Content="Close" IsDefault="True" IsCancel="True" MinWidth="80" Padding="10,6"

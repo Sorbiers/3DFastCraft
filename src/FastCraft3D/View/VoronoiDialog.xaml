@@ -5,7 +5,7 @@
                 Title="Voronoi" IsBeta="True">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <view:Choices Margin="0,0,0,12">
             <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicWeb}" view:Pictogram.Lines="{DynamicResource PicWebLines}" x:Name="ShellButton" Content="Shell" IsChecked="True"
@@ -19,7 +19,7 @@
         <DockPanel Margin="0,0,0,4">
             <TextBlock Text="Cells" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="How many seeds. More seeds, smaller cells." />
-            <TextBlock x:Name="CellsText" VerticalAlignment="Center" Foreground="#FF33383F" TextWrapping="Wrap" />
+            <TextBlock x:Name="CellsText" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
         </DockPanel>
         <Slider x:Name="CellsSlider" Minimum="4" Maximum="600" TickFrequency="2"
                 IsSnapToTickEnabled="True" ValueChanged="OnDragged" Margin="0,0,0,8"
@@ -30,7 +30,7 @@
                        ToolTip="How wide the struts come out. Two nozzle widths is the floor; the grid has to hold it, so a fine strut asks for high detail." />
             <TextBox x:Name="StrutBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnStrutTyped" AutomationProperties.AutomationId="VoronoiStrut" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <Slider x:Name="StrutSlider" Minimum="0.8" Maximum="12" TickFrequency="0.1"
                 IsSnapToTickEnabled="True" ValueChanged="OnDragged" Margin="0,0,0,8" />
@@ -40,7 +40,7 @@
                        ToolTip="For a shell, how thick the web itself is. For a lattice, the solid face over the foam - 0 leaves it bare." />
             <TextBox x:Name="SkinBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnSkinTyped" AutomationProperties.AutomationId="VoronoiSkin" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <Slider x:Name="SkinSlider" Minimum="0" Maximum="15" TickFrequency="0.2"
                 IsSnapToTickEnabled="True" ValueChanged="OnDragged" Margin="0,0,0,8" />
@@ -50,7 +50,7 @@
                        ToolTip="How much of the bottom to leave whole, so the thing stands and has a first layer to print on. 0 leaves the web running all the way down." />
             <TextBox x:Name="BaseBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnBaseTyped" AutomationProperties.AutomationId="VoronoiBase" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <Slider x:Name="BaseSlider" Minimum="0" Maximum="30" TickFrequency="0.5"
                 IsSnapToTickEnabled="True" ValueChanged="OnDragged" Margin="0,0,0,8" />
@@ -58,7 +58,7 @@
         <DockPanel Margin="0,0,0,4">
             <TextBlock Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="Voxels along the model's longest side. Everything is cut on this grid, so a strut finer than about three voxels comes out lumpy." />
-            <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="#FF33383F" TextWrapping="Wrap" />
+            <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
         </DockPanel>
         <Slider x:Name="DetailSlider" Minimum="40" Maximum="320" TickFrequency="10"
                 IsSnapToTickEnabled="True" ValueChanged="OnDragged" Margin="0,0,0,8"
@@ -70,8 +70,8 @@
                   ToolTip="Takes the grid's own ripple off the result. A round wall crosses the voxel columns and comes back ribbed; two gentle passes remove that without moving the shape. Off leaves the raw grid, which is faster and keeps the last hair of detail." />
 
         <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="#FFFFF6E8" BorderBrush="#FFE8C88A" BorderThickness="1">
-            <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#FF6B4E12" />
+                Background="{DynamicResource Note}" BorderBrush="{DynamicResource EdgeNote}" BorderThickness="1">
+            <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="{DynamicResource InkNote}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

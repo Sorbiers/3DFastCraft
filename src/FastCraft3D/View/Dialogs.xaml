@@ -10,16 +10,16 @@
 
     <Style x:Key="GroupHeader" TargetType="TextBlock">
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#FF23272C" />
+        <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
         <Setter Property="Margin" Value="0,16,0,6" />
     </Style>
 
     <!-- The one that does what the window is for is filled: the one Enter presses, but not a Close. -->
     <Style TargetType="Button">
-        <Setter Property="Background" Value="White" />
-        <Setter Property="BorderBrush" Value="{StaticResource FieldEdge}" />
+        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#FF23272C" />
+        <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
         <Setter Property="Padding" Value="12,5" />
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="Cursor" Value="Hand" />
@@ -30,7 +30,7 @@
                     <Grid SnapsToDevicePixels="True">
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3" />
-                        <Border x:Name="Shade" CornerRadius="3" Background="Black" Opacity="0" />
+                        <Border x:Name="Shade" CornerRadius="3" Background="{DynamicResource Shade}" Opacity="0" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
                     </Grid>
@@ -54,8 +54,8 @@
                     <Condition Property="IsDefault" Value="True" />
                     <Condition Property="IsCancel" Value="False" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="{StaticResource SwitchOn}" />
-                <Setter Property="BorderBrush" Value="{StaticResource SwitchOn}" />
+                <Setter Property="Background" Value="{DynamicResource SwitchOn}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
                 <Setter Property="Foreground" Value="White" />
             </MultiTrigger>
         </Style.Triggers>
@@ -63,8 +63,8 @@
 
     <!-- The same for a window where Enter is wanted for something else. -->
     <Style x:Key="MainButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource SwitchOn}" />
-        <Setter Property="BorderBrush" Value="{StaticResource SwitchOn}" />
+        <Setter Property="Background" Value="{DynamicResource SwitchOn}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
         <Setter Property="Foreground" Value="White" />
     </Style>
 
@@ -81,7 +81,7 @@
     <!-- For choices that say themselves in words; those a picture can show are tiles. -->
     <Style TargetType="RadioButton">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="#FF23272C" />
+        <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
         <Setter Property="Margin" Value="0,4" />
         <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         <Setter Property="Template">
@@ -89,7 +89,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <DockPanel Background="Transparent">
                         <Grid DockPanel.Dock="Left" Width="17" Height="17" VerticalAlignment="Top">
-                            <Ellipse x:Name="Ring" Fill="White" Stroke="{StaticResource ChoiceInk}" StrokeThickness="1.3" />
+                            <Ellipse x:Name="Ring" Fill="{DynamicResource Card}" Stroke="{DynamicResource ChoiceInk}" StrokeThickness="1.3" />
                             <Ellipse x:Name="Dot" Width="7" Height="7" Fill="White" Visibility="Hidden" />
                         </Grid>
                         <ContentPresenter Margin="9,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True">
@@ -102,11 +102,11 @@
                     </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource SwitchOn}" />
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource SwitchOn}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Ring" Property="Fill" Value="{StaticResource SwitchOn}" />
-                            <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource SwitchOn}" />
+                            <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource SwitchOn}" />
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource SwitchOn}" />
                             <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -129,10 +129,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{StaticResource ChoiceHover}" />
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource ChoiceHover}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{StaticResource ChoiceChosen}" />
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource ChoiceChosen}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -140,8 +140,8 @@
         </Setter>
     </Style>
     <Style TargetType="ListBox">
-        <Setter Property="Background" Value="White" />
-        <Setter Property="BorderBrush" Value="{StaticResource FieldEdge}" />
+        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="3" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource ListRow}" />

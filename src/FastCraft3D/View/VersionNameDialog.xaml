@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Save a version" SizeToContent="Height" Width="380"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
 
     <StackPanel Margin="18,14,18,14">
-        <TextBlock TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,0,10"
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,0,0,10"
                    Text="Name this version so you can find your way back to it later." />
         <TextBox x:Name="LabelBox" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">

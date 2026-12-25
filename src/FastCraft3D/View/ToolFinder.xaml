@@ -3,12 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Find a tool" Width="520" Height="440"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner" Background="#FFF7F7F8">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
 
-    <Border BorderBrush="#FFB8D2F0" BorderThickness="1" Padding="12">
+    <Border BorderBrush="{DynamicResource EdgePanel}" BorderThickness="1" Padding="12">
         <DockPanel>
             <DockPanel DockPanel.Dock="Top">
                 <!-- Not in the way of Tab or the arrows, which are the list's: Esc does the same. -->
@@ -17,12 +17,12 @@
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Chrome" Background="Transparent" CornerRadius="3" Width="32" Height="32">
-                                <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="#FF2C3037" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{DynamicResource Ink}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Chrome" Property="Background" Value="#FFDCE3EC" />
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonGround}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -32,10 +32,10 @@
                          TextChanged="OnTyped" AutomationProperties.AutomationId="FindTool"
                          AutomationProperties.Name="What do you want to do?" />
             </DockPanel>
-            <TextBlock DockPanel.Dock="Top" Margin="2,5,0,8" Foreground="#FF5A5F66"
+            <TextBlock DockPanel.Dock="Top" Margin="2,5,0,8" Foreground="{DynamicResource InkSoft}"
                        Text="Say what you want to do: make a hole, round corners, cut in half." />
-            <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="8,6" MinHeight="58" Background="#FFEFF1F4" CornerRadius="3">
-                <TextBlock x:Name="About" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="64" Foreground="#FF3A3F45" />
+            <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="8,6" MinHeight="58" Background="{DynamicResource Well}" CornerRadius="3">
+                <TextBlock x:Name="About" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="64" Foreground="{DynamicResource Ink}" />
             </Border>
             <ListBox x:Name="Found" BorderThickness="0" Background="Transparent" Focusable="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -53,9 +53,9 @@
                     <DataTemplate>
                         <DockPanel Opacity="{Binding Opacity}">
                             <Path DockPanel.Dock="Left" Data="{Binding Icon}" Stretch="Uniform" Width="18" Height="18"
-                                  Stroke="#FF2F6FB5" StrokeThickness="1.2" Margin="0,0,10,0" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Tool.Where}" Foreground="#FF7A8088" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Tool.Label}" Foreground="#FF2C3037" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                  Stroke="{DynamicResource InkLink}" StrokeThickness="1.2" Margin="0,0,10,0" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Tool.Where}" Foreground="{DynamicResource InkDim}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Tool.Label}" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

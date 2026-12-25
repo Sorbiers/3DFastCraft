@@ -5,11 +5,11 @@
                 Title="Simplify">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" view:BarSkin.In="Hidden" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" view:BarSkin.In="Hidden" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Keep" Style="{DynamicResource FieldLabel}" Width="62" />
-            <TextBlock x:Name="AmountText" VerticalAlignment="Center" Foreground="#FF33383F" />
+            <TextBlock x:Name="AmountText" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
         </StackPanel>
         <Slider x:Name="AmountSlider" Minimum="1" Maximum="100" TickFrequency="1"
                 IsSnapToTickEnabled="True" ValueChanged="OnAmountChanged" Margin="0,0,0,8" />
@@ -20,8 +20,8 @@
         </StackPanel>
 
         <Border view:BarSkin.In="Plain" Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
     </StackPanel>
 </view:ToolPanel>

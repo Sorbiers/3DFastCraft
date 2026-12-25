@@ -4,7 +4,7 @@
         xmlns:view="clr-namespace:FastCraft3D.View"
         Title="Color" SizeToContent="Height" Width="376"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
 
     <Window.Resources>
         <ResourceDictionary>
@@ -22,7 +22,7 @@
 
             <Style x:Key="ChannelLabel" TargetType="TextBlock">
                 <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Foreground" Value="#FF5A5F66" />
+                <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
                 <Setter Property="Margin" Value="0,0,5,0" />
             </Style>
         </ResourceDictionary>
@@ -39,7 +39,7 @@
                 <ColumnDefinition Width="26" />
             </Grid.ColumnDefinitions>
 
-            <Border BorderBrush="#FFC8CCD2" BorderThickness="1" ClipToBounds="True">
+            <Border BorderBrush="{DynamicResource EdgeStrong}" BorderThickness="1" ClipToBounds="True">
                 <Grid x:Name="Square" Background="Transparent"
                       MouseLeftButtonDown="OnSquarePressed" MouseMove="OnSquareMoved"
                       MouseLeftButtonUp="OnPointerReleased" Cursor="Cross">
@@ -71,7 +71,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="2" BorderBrush="#FFC8CCD2" BorderThickness="1" ClipToBounds="True">
+            <Border Grid.Column="2" BorderBrush="{DynamicResource EdgeStrong}" BorderThickness="1" ClipToBounds="True">
                 <Grid x:Name="HueStrip" Background="Transparent"
                       MouseLeftButtonDown="OnHuePressed" MouseMove="OnHueMoved"
                       MouseLeftButtonUp="OnPointerReleased" Cursor="Hand">
@@ -124,16 +124,16 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border BorderBrush="#FFC8CCD2" BorderThickness="1,1,0,1" Width="40" Height="40">
+                <Border BorderBrush="{DynamicResource EdgeStrong}" BorderThickness="1,1,0,1" Width="40" Height="40">
                     <Rectangle x:Name="BeforeSwatch" ToolTip="Current color" />
                 </Border>
-                <Border BorderBrush="#FFC8CCD2" BorderThickness="1" Width="40" Height="40">
+                <Border BorderBrush="{DynamicResource EdgeStrong}" BorderThickness="1" Width="40" Height="40">
                     <Rectangle x:Name="AfterSwatch" ToolTip="New color" />
                 </Border>
             </StackPanel>
         </Grid>
 
-        <TextBlock Text="Palette" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,14,0,6" />
+        <TextBlock Text="Palette" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,14,0,6" />
         <ItemsControl x:Name="SwatchList">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -143,7 +143,7 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Button Height="26" Margin="1" Click="OnSwatchPicked" Tag="{Binding Colour}"
-                            ToolTip="{Binding Name}" BorderBrush="#FFB9BEC5" BorderThickness="1"
+                            ToolTip="{Binding Name}" BorderBrush="{DynamicResource EdgeFirm}" BorderThickness="1"
                             Background="{Binding Colour, Converter={StaticResource ColourToBrush}}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
@@ -156,7 +156,7 @@
                             <Style TargetType="Button">
                                 <Style.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="BorderBrush" Value="#FF33383F" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
                                         <Setter Property="BorderThickness" Value="2" />
                                     </Trigger>
                                 </Style.Triggers>

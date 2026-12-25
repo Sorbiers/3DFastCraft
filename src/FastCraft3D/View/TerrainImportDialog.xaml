@@ -3,27 +3,27 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Terrain from a point cloud" SizeToContent="Height" Width="480"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
 
 
     <StackPanel Margin="18,14,18,14">
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,0,14" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,0,0,14" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-            <TextBlock Text="Width" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBlock Text="Width" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="96" />
             <TextBox x:Name="WidthBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainWidth" />
-            <TextBlock Text="mm, west to east" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+            <TextBlock Text="mm, west to east" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="8,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-            <TextBlock Text="Depth" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBlock Text="Depth" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="96" />
             <TextBox x:Name="DepthBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainDepth" />
-            <TextBlock Text="mm, south to north" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+            <TextBlock Text="mm, south to north" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="8,0,0,0" />
         </StackPanel>
 
         <CheckBox x:Name="ShapeCheck" Content="Keep the survey's shape" Margin="96,0,0,8" Checked="OnTyped" Unchecked="OnTyped"
@@ -31,27 +31,27 @@
                   AutomationProperties.AutomationId="TerrainShape" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-            <TextBlock Text="Detail" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBlock Text="Detail" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="96" />
             <TextBox x:Name="DetailBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainDetail" />
-            <TextBlock Text="samples along the longer side" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+            <TextBlock Text="samples along the longer side" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="8,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-            <TextBlock Text="Height scale" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBlock Text="Height scale" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="96" />
             <TextBox x:Name="ExaggerationBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainExaggeration" />
-            <TextBlock Text="x - 1 is true to scale; ground looks flat at it" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+            <TextBlock Text="x - 1 is true to scale; ground looks flat at it" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="8,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="Base" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
+            <TextBlock Text="Base" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="96" />
             <TextBox x:Name="BaseBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainBase" />
-            <TextBlock Text="mm under the lowest point" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+            <TextBlock Text="mm under the lowest point" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="8,0,0,0" />
         </StackPanel>
 
-        <TextBlock Text="Made from" Foreground="#FF5A5F66" Margin="0,0,0,2" />
+        <TextBlock Text="Made from" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,2" />
         <RadioButton x:Name="EverythingRadio" GroupName="Surface" Content="Everything: ground, buildings and trees"
                      Checked="OnTyped" />
         <RadioButton x:Name="BuildingsRadio" GroupName="Surface" Content="Ground and buildings, no trees"
@@ -61,23 +61,23 @@
         <CheckBox x:Name="SeparateCheck" Content="A part for each kind, in its own color" Margin="0,8,0,0" Checked="OnTyped" Unchecked="OnTyped"
                   ToolTip="Ground, water, roads, plants and buildings as separate objects that fit together, each with a filament number of its own."
                   AutomationProperties.AutomationId="TerrainSeparate" />
-        <TextBlock x:Name="ClassNote" TextWrapping="Wrap" Foreground="#FF9AA0A8" Margin="0,4,0,0" />
+        <TextBlock x:Name="ClassNote" TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" Margin="0,4,0,0" />
 
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
             <CheckBox x:Name="TileCheck" Content="Cut into tiles of up to" VerticalAlignment="Center" Checked="OnTyped" Unchecked="OnTyped"
                       ToolTip="For ground larger than the printer: each tile goes on a plate of its own." AutomationProperties.AutomationId="TerrainTile" />
             <TextBox x:Name="TileWidthBox" Width="56" Margin="8,0,0,0" TextChanged="OnTextTyped" AutomationProperties.AutomationId="TerrainTileWidth" />
-            <TextBlock Text="x" VerticalAlignment="Center" Foreground="#FF5A5F66" Margin="6,0" />
+            <TextBlock Text="x" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Margin="6,0" />
             <TextBox x:Name="TileDepthBox" Width="56" TextChanged="OnTextTyped" AutomationProperties.AutomationId="TerrainTileDepth" />
-            <TextBlock Text="mm" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
+            <TextBlock Text="mm" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="8,0,0,0" />
         </StackPanel>
         <CheckBox x:Name="KeysCheck" Content="Joined underneath by keys" Margin="18,5,0,0" Checked="OnTyped" Unchecked="OnTyped"
                   ToolTip="Bow-ties pressed in from below across every seam. Off, the tiles only stand side by side."
                   AutomationProperties.AutomationId="TerrainKeys" />
 
         <Border Margin="0,12,0,0" Padding="10,8" CornerRadius="3"
-                Background="#FFEFF1F4" BorderBrush="#FFDDE0E4" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

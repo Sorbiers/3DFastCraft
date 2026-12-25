@@ -6,7 +6,7 @@
 
     <view:ColumnFlow StripHeight="40">
         <TextBlock view:BarSkin.In="Hidden" Text="A shape with its size and smoothness chosen before it is made. The preview is on the plate."
-                   TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+                   TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel Orientation="Horizontal" Margin="0,2,0,6">
             <TextBlock Text="Shape" Style="{DynamicResource FieldLabel}" Width="70" />
@@ -18,14 +18,14 @@
             <TextBlock Text="Width" Style="{DynamicResource FieldLabel}" Width="70" ToolTip="Along X" />
             <TextBox x:Name="WidthBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomWidth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Depth" Style="{DynamicResource FieldLabel}" Width="70" ToolTip="Along Y" />
             <TextBox x:Name="DepthBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomDepth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -33,7 +33,7 @@
                        ToolTip="Along Z. For a ring, the thickness of the ring." />
             <TextBox x:Name="HeightBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomHeight" />
-            <TextBlock x:Name="HeightNote" Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="HeightNote" Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -41,7 +41,7 @@
                        ToolTip="How many flat sides make up a curve: round the circumference, or round each rounded edge of a cube." />
             <TextBox x:Name="SegmentsBox" view:NumberField.Whole="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomSegments" />
-            <TextBlock x:Name="SegmentsNote" view:BarSkin.In="Hidden" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="SegmentsNote" view:BarSkin.In="Hidden" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -49,7 +49,7 @@
                        ToolTip="Pole to pole on a sphere, round the tube on a ring." />
             <TextBox x:Name="RingsBox" view:NumberField.Whole="True" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomRings" />
-            <TextBlock x:Name="RingsNote" view:BarSkin.In="Hidden" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="RingsNote" view:BarSkin.In="Hidden" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -57,7 +57,7 @@
                        ToolTip="The radius of the rounded edges. Only a cube or a cylinder has edges to round." />
             <TextBox x:Name="RoundnessBox" Width="60" Style="{DynamicResource NumberBox}" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="CustomRoundness" />
-            <TextBlock x:Name="RoundnessNote" view:BarSkin.In="Hidden" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock x:Name="RoundnessNote" view:BarSkin.In="Hidden" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <CheckBox Margin="0,4,0,8" x:Name="WireframeBox" view:BarSkin.Text="Wireframe" Content="Show the triangles"
@@ -69,8 +69,8 @@
         </StackPanel>
 
         <Border view:BarSkin.In="Hidden" Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
     </view:ColumnFlow>
 </view:ToolPanel>

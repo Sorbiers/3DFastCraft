@@ -5,13 +5,13 @@
                 Title="Trim">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
             <TextBlock Text="Cut back by" Style="{DynamicResource FieldLabel}" Width="84" />
             <TextBox x:Name="DistanceBox" Width="64" Style="{DynamicResource NumberBox}"
                      AutomationProperties.AutomationId="TrimDistance" />
-            <TextBlock Text="mm" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
+            <TextBlock Text="mm" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
@@ -24,10 +24,10 @@
             </view:Choices>
         </StackPanel>
 
-        <TextBlock Margin="0,0,0,12" TextWrapping="Wrap" Foreground="#FF5A5F66"
+        <TextBlock Margin="0,0,0,12" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}"
                    Text="The outer edge seen from above is drawn in by the amount and the part keeps what stands inside it; Z takes the amount off the top and the bottom. Everything inside the edge stays as it is." />
 
-        <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#FFB3261E" Margin="0,0,0,12" Visibility="Collapsed" />
+        <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="{DynamicResource InkError}" Margin="0,0,0,12" Visibility="Collapsed" />
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
             <Button Content="Trim" Style="{DynamicResource PanelButton}" Click="OnAccept"

@@ -6038,6 +6038,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         chatOther = settings.ChatOther;
         chatModels = settings.ChatModels is { } models ? new(models) : [];
         RememberPrinterModel(settings.PrinterModel);
+        RestoreTheme(settings.Theme);
     }
 
     public RememberedSettings Remembered =>
@@ -6045,7 +6046,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
             uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
-            chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel);
+            chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel,
+            theme == View.ThemeChoice.Light ? null : theme.ToString());
 
     private bool showSizeLabels = true;
 

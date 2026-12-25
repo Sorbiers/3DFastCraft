@@ -5,14 +5,14 @@
                 Title="Distribute">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Gap" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="The distance between neighboring objects, and between one row and the next" />
             <TextBox x:Name="GapBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Tag="number"
                      AutomationProperties.AutomationId="DistributeGap" TextChanged="OnChanged" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <CheckBox x:Name="BestFaceBox" Content="Best face down" Margin="0,4,0,8" Checked="OnChanged" Unchecked="OnChanged"
@@ -29,8 +29,8 @@
         </StackPanel>
 
         <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
     </StackPanel>
 </view:ToolPanel>

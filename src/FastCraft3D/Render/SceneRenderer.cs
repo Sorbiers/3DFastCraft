@@ -1015,7 +1015,7 @@ public sealed class SceneRenderer : IDisposable
         sketchBackdrop = new LineGeometryModel3D
         {
             Geometry = drawn.ToLineGeometry3D(),
-            Color = Color.FromRgb(0x4A, 0x52, 0x5C),
+            Color = View.Theme.IsDark ? Color.FromRgb(0xA8, 0xB2, 0xBE) : Color.FromRgb(0x4A, 0x52, 0x5C),
             Thickness = 1.0,
             IsHitTestVisible = false
         };
@@ -1216,7 +1216,7 @@ public sealed class SceneRenderer : IDisposable
         var shown = new LineGeometryModel3D
         {
             Geometry = lines.ToLineGeometry3D(),
-            Color = Color.FromRgb(0x1F, 0x21, 0x26),
+            Color = View.Theme.IsDark ? Color.FromRgb(0xE2, 0xE5, 0xE9) : Color.FromRgb(0x1F, 0x21, 0x26),
             Thickness = 1.4,
             DepthBias = -200,
             IsHitTestVisible = false

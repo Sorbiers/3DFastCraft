@@ -5,7 +5,7 @@
                 Title="Hole">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="IntroText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="IntroText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <view:Choices Margin="0,0,0,12">
             <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicScrewHead}" view:Pictogram.Lines="{DynamicResource PicScrew}"
@@ -43,7 +43,7 @@
                 <TextBlock Text="Depth" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How deep the hole goes below the surface" />
                 <TextBox x:Name="DepthBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                          AutomationProperties.AutomationId="HoleDepth" />
-                <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
             <CheckBox x:Name="ThroughBox" Content="All the way through" Margin="0,4,0,8" Click="OnClicked"
                       AutomationProperties.AutomationId="HoleThrough"
@@ -54,7 +54,7 @@
                            ToolTip="Added to every diameter, as printed holes come out small. Not added to an insert's pocket, which should be tight." />
                 <TextBox x:Name="ClearanceBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                          AutomationProperties.AutomationId="HoleClearance" />
-                <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
         </StackPanel>
 
@@ -78,13 +78,13 @@
             <TextBlock Text="Spacing" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="From the middle of one hole to the next, in a row" />
             <TextBox x:Name="SpacingBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="HoleSpacing" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Circle" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="Across the circle the holes' middles lie on" />
             <TextBox x:Name="CircleDiameterBox" view:Units.Length="True" Width="60" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                      AutomationProperties.AutomationId="HoleCircleDiameter" />
-            <TextBlock Text="mm across" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm across" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
@@ -98,8 +98,8 @@
         </StackPanel>
 
         <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
     </view:ColumnFlow>
 </view:ToolPanel>

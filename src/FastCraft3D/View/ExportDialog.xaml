@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Export" SizeToContent="Height" Width="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
@@ -33,11 +33,11 @@
                   Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
 
         <Border Margin="0,16,0,0" Padding="10,8" CornerRadius="3"
-                Background="#FFEFF1F4" BorderBrush="#FFDDE0E4" BorderThickness="1">
+                Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
             <StackPanel>
-                <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
                 <TextBlock x:Name="WarningText" TextWrapping="Wrap" Margin="0,6,0,0"
-                           Foreground="#FFB3541E" FontWeight="SemiBold" Visibility="Collapsed" />
+                           Foreground="{DynamicResource InkWarn}" FontWeight="SemiBold" Visibility="Collapsed" />
             </StackPanel>
         </Border>
 

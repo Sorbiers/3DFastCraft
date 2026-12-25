@@ -5,7 +5,7 @@
                 Title="Grow">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <view:Choices Margin="0,0,0,12">
             <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicGrow}" view:Pictogram.Lines="{DynamicResource PicGrowLines}" x:Name="GrowChoice" GroupName="GrowShrink" Content="Grow"
@@ -19,7 +19,7 @@
                        ToolTip="How far every face moves, out to grow and in to shrink" />
             <TextBox x:Name="DistanceBox" Width="64" Style="{DynamicResource NumberBox}"
                      AutomationProperties.AutomationId="GrowShrinkDistance" />
-            <TextBlock Text="mm" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="5,0,0,0" />
+            <TextBlock Text="mm" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
@@ -32,13 +32,13 @@
             </view:Choices>
         </StackPanel>
 
-        <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,12">
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12">
             Every face moves by the same amount, so walls get thicker or thinner and gaps narrower or
             wider - not a scale, which would move the gaps as well. More than a part is wide cannot
             be shrunk away and is refused.
         </TextBlock>
 
-        <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#FFB3261E" Margin="0,0,0,12" Visibility="Collapsed" />
+        <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="{DynamicResource InkError}" Margin="0,0,0,12" Visibility="Collapsed" />
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
             <Button x:Name="AcceptButton" Content="Grow" Style="{DynamicResource PanelButton}" Click="OnAccept"

@@ -93,9 +93,11 @@ public static class BarSkin
                     Change(row, FrameworkElement.MarginProperty, new Thickness(0, 0, 20, 0), undo);
             }
 
-            if (child is Border { Background: SolidColorBrush ground } box && ground.Color is { A: > 128, R: > 200, G: > 200, B: > 200 })
+            // Told by its ground being one of the theme's, not by what colour that is: a panel dressed before it
+            // is in the window has not been given one yet.
+            if (child is Border box && Tree.NameAskedFor(box.ReadLocalValue(Border.BackgroundProperty)) is not null)
             {
-                if (place != InBar.Plain) continue; // dark writing on a light box reads as it is
+                if (place != InBar.Plain) continue; // its writing was chosen for that ground, and reads as it is
 
                 Change(box, Border.BackgroundProperty, Brushes.Transparent, undo);
                 Change(box, Border.BorderThicknessProperty, new Thickness(0), undo);
@@ -164,8 +166,7 @@ public static class BarSkin
         undo.Add(() =>
         {
             if (bound is not null) BindingOperations.SetBinding(owner, property, bound);
-            else if (before == DependencyProperty.UnsetValue) owner.ClearValue(property);
-            else owner.SetValue(property, before);
+            else Tree.GiveBack(owner, property, before);
         });
     }
 }

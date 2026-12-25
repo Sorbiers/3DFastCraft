@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:view="clr-namespace:FastCraft3D.View"
         Title="Blueprint" Width="1180" Height="800" MinWidth="760" MinHeight="520"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="#FFF7F7F8">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
@@ -20,7 +20,7 @@
                     <Button Content="Close" MinWidth="70" IsCancel="True" />
                 </StackPanel>
                 <TextBlock Text="For a PDF, print to Microsoft Print to PDF." TextWrapping="Wrap"
-                           Foreground="#FF7A8088" Margin="0,8,0,0" />
+                           Foreground="{DynamicResource InkDim}" Margin="0,8,0,0" />
             </StackPanel>
 
             <!-- The buttons stay in sight on a low window, and the settings scroll. -->
@@ -87,28 +87,29 @@
                 </StackPanel>
 
                 <Border Margin="0,16,0,0" Padding="8,6" CornerRadius="3"
-                        Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-                    <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                        Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+                    <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
                 </Border>
 
                 <StackPanel x:Name="PagePanel" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed">
                     <Button Content="&lt;" Width="28" Height="24" Click="OnPreviousPage" />
-                    <TextBlock x:Name="PageText" VerticalAlignment="Center" Margin="10,0" Foreground="#FF3A3F45" />
+                    <TextBlock x:Name="PageText" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource Ink}" />
                     <Button Content="&gt;" Width="28" Height="24" Click="OnNextPage" />
                 </StackPanel>
             </StackPanel>
             </ScrollViewer>
         </DockPanel>
 
-        <Border Background="#FFD9DCE1">
+        <Border Background="{DynamicResource Desk}">
             <Grid>
                 <Viewbox Margin="24" Stretch="Uniform">
-                    <Border Background="White" BorderBrush="#FFB9BEC6" BorderThickness="1">
+                    <Border Background="White" BorderBrush="#FFB9BEC5" BorderThickness="1">
                         <view:SheetHost x:Name="Sheet" />
                     </Border>
                 </Viewbox>
+                <!-- On the sheet, which is white in either theme. -->
                 <TextBlock x:Name="WorkingText" Text="Drawing the views..." HorizontalAlignment="Center"
-                           VerticalAlignment="Center" FontSize="15" Foreground="#FF3A3F45" />
+                           VerticalAlignment="Center" FontSize="15" Foreground="#FF33383F" />
             </Grid>
         </Border>
     </DockPanel>

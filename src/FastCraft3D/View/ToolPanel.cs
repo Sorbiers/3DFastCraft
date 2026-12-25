@@ -55,8 +55,7 @@ public class ToolPanel : UserControl
     {
         foreach (var (owner, property, value) in beforeStrip)
         {
-            if (value == DependencyProperty.UnsetValue) owner.ClearValue(property);
-            else owner.SetValue(property, value);
+            Tree.GiveBack(owner, property, value);
         }
         beforeStrip.Clear();
         undress?.Invoke();

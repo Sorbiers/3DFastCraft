@@ -185,7 +185,7 @@ public class SettingsDialogTests
         var drawn = new DrawingVisual();
         using (var context = drawn.RenderOpen())
         {
-            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF8)), null, new Rect(what.RenderSize));
+            context.DrawRectangle((Brush)new ThemeTones()["Window"], null, new Rect(what.RenderSize));
             context.DrawRectangle(new VisualBrush(what), null, new Rect(what.RenderSize));
         }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(what.ActualWidth), (int)Math.Ceiling(what.ActualHeight), 96, 96, PixelFormats.Pbgra32);

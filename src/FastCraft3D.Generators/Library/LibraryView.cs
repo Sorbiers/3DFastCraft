@@ -67,9 +67,8 @@ public sealed class LibraryView : UserControl
             Text = "Select a tool to set its sizes, or Close to go back to the scene.",
             TextWrapping = TextWrapping.Wrap,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brush(0xFF3A4550),
             VerticalAlignment = VerticalAlignment.Center
-        });
+        }.With(TextBlock.ForegroundProperty, "InkHeading"));
 
         var searchRow = new DockPanel();
         var label = new TextBlock { Text = "Search", Width = 52, VerticalAlignment = VerticalAlignment.Center };
@@ -84,9 +83,8 @@ public sealed class LibraryView : UserControl
         {
             Text = "Parts made to your numbers. Pick one to set its sizes, with the preview on the plate.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brush(0xFF3A4550),
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        }.With(TextBlock.ForegroundProperty, "InkHeading"));
         panel.Children.Add(searchRow);
         panel.Children.Add(listing);
         panel.Children.Add(close);
@@ -181,9 +179,8 @@ public sealed class LibraryView : UserControl
             listing.Children.Add(new TextBlock
             {
                 Text = $"Nothing in the library matches \"{search.Text.Trim()}\".",
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = Brush(0xFF5A5F66)
-            });
+                TextWrapping = TextWrapping.Wrap
+            }.With(TextBlock.ForegroundProperty, "InkSoft"));
             return;
         }
 
@@ -193,9 +190,8 @@ public sealed class LibraryView : UserControl
             {
                 Text = heading,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Brush(0xFF3A4550),
                 Margin = new Thickness(0, listing.Children.Count > 0 ? 8 : 0, 0, 2)
-            });
+            }.With(TextBlock.ForegroundProperty, "InkHeading"));
 
             var tiles = new WrapPanel();
             foreach (var g in found) tiles.Children.Add(Tile(g));
@@ -221,18 +217,16 @@ public sealed class LibraryView : UserControl
         {
             Text = g.Title,
             TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            Foreground = Brush(0xFF2C3037)
-        });
+            TextAlignment = TextAlignment.Center
+        }.With(TextBlock.ForegroundProperty, "Ink"));
 
         if (g.IsBeta)
             words.Children.Add(new TextBlock
             {
                 Text = "beta",
                 FontSize = 10,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = Brush(0xFF8A6A10)
-            });
+                HorizontalAlignment = HorizontalAlignment.Center
+            }.With(TextBlock.ForegroundProperty, "InkBeta"));
 
         var tile = new Button
         {
@@ -240,12 +234,11 @@ public sealed class LibraryView : UserControl
             Width = 108,
             Padding = new Thickness(4),
             Margin = new Thickness(0, 0, 4, 4),
-            Background = Brushes.White,
-            BorderBrush = Brush(0xFFD5DEEA),
             Cursor = Cursors.Hand,
             VerticalContentAlignment = VerticalAlignment.Top,
             ToolTip = g.Summary.Length > 0 ? g.Summary : null
-        };
+        }.With(Button.BorderBrushProperty, "EdgeCard").With(Button.BackgroundProperty, "Card");
+        tile.SetResourceReference(StyleProperty, "PlainButton");
         AutomationProperties.SetAutomationId(tile, "Library." + g.Id);
         AutomationProperties.SetName(tile, g.Title);
         tile.Click += (_, _) => Chosen?.Invoke(g);
@@ -277,6 +270,7 @@ public sealed class LibraryView : UserControl
             Cursor = Cursors.Hand,
             ToolTip = "Keep at the top of the library"
         };
+        star.SetResourceReference(StyleProperty, "PlainToggle");
         AutomationProperties.SetAutomationId(star, "LibraryStar." + g.Id);
         star.Click += (_, _) =>
         {

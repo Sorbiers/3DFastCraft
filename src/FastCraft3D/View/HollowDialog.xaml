@@ -5,7 +5,7 @@
                 Title="Hollow">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" view:BarSkin.In="Hidden" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" view:BarSkin.In="Hidden" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <!-- Classic hides the method, the detail and the open side, as 3D Builder asked only for a
              wall: see HollowDialog's simple. -->
@@ -26,7 +26,7 @@
             <TextBlock Text="Wall" view:BarSkin.Text="Wall thickness" Style="{DynamicResource FieldLabel}" Width="62" />
             <TextBox x:Name="WallBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnWallTyped" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <Slider x:Name="WallSlider" Minimum="0.4" Maximum="15" TickFrequency="0.2"
                 IsSnapToTickEnabled="True" ValueChanged="OnWallDragged" Margin="0,0,0,8" />
@@ -34,7 +34,7 @@
         <DockPanel Margin="0,0,0,4" x:Name="DetailRow">
             <TextBlock x:Name="DetailLabel" Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="Voxels along the model's longest side. The wall is measured on this grid." />
-            <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="#FF33383F" TextWrapping="Wrap" />
+            <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
         </DockPanel>
         <Slider x:Name="DetailSlider" Minimum="40" Maximum="240" TickFrequency="10"
                 IsSnapToTickEnabled="True" ValueChanged="OnWallDragged" Margin="0,0,0,8" />
@@ -55,8 +55,8 @@
         </StackPanel>
 
         <Border view:BarSkin.In="Hidden" Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="#FFFFF6E8" BorderBrush="#FFE8C88A" BorderThickness="1">
-            <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#FF6B4E12" />
+                Background="{DynamicResource Note}" BorderBrush="{DynamicResource EdgeNote}" BorderThickness="1">
+            <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="{DynamicResource InkNote}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

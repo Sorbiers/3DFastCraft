@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Project" Height="580" Width="540"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="#FFF7F7F8">
+        Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
@@ -19,16 +19,16 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="NameText" FontSize="15" FontWeight="SemiBold" Foreground="#FF23303C" Margin="0,0,0,8" />
+        <TextBlock x:Name="NameText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,0,0,8" />
 
         <!-- What is in the project, read off as it stands. Selectable, so a line can be copied. -->
-        <Border Grid.Row="1" Padding="10,8" CornerRadius="3" Background="#FFFFFFFF"
-                BorderBrush="#FFD8DBE0" BorderThickness="1" Margin="0,0,0,12">
+        <Border Grid.Row="1" Padding="10,8" CornerRadius="3" Background="{DynamicResource Card}"
+                BorderBrush="{DynamicResource Edge}" BorderThickness="1" Margin="0,0,0,12">
             <TextBox x:Name="SummaryText" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0"
-                     Background="Transparent" Foreground="#FF3A4550" AutomationProperties.AutomationId="ProjectSummary" />
+                     Background="Transparent" Foreground="{DynamicResource InkHeading}" AutomationProperties.AutomationId="ProjectSummary" />
         </Border>
 
-        <TextBlock Grid.Row="2" Text="Notes" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,0,0,4" />
+        <TextBlock Grid.Row="2" Text="Notes" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,4" />
 
         <TextBox x:Name="NotesBox" Grid.Row="3" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="ProjectNotes"
@@ -39,7 +39,7 @@
             <CheckBox x:Name="KeepBox" AutomationProperties.AutomationId="ProjectFileKeep"
                       ToolTip="A second copy of the project beside the .3mf that no slicer opens: if a slicer saves over the .3mf and drops the project, this brings it back. It also keeps the view. Written when the project is saved." />
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock Text="New projects" VerticalAlignment="Center" Foreground="#FF3A4550" Margin="0,0,8,0" />
+                <TextBlock Text="New projects" VerticalAlignment="Center" Foreground="{DynamicResource InkHeading}" Margin="0,0,8,0" />
                 <ComboBox x:Name="DefaultBox" Width="180" AutomationProperties.AutomationId="ProjectFileDefault"
                           ToolTip="What a new project does about a project file">
                     <ComboBoxItem Content="Ask each time" />

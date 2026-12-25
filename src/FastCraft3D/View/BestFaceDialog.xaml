@@ -5,7 +5,7 @@
                 Title="Best face down">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <TextBlock Text="Favor" Style="{DynamicResource FieldLabel}" HorizontalAlignment="Left" Margin="0,4,0,4" />
         <ComboBox x:Name="FavourBox" Margin="0,0,0,10" SelectedIndex="0"
@@ -20,27 +20,32 @@
         <ItemsControl x:Name="ChoiceList" AutomationProperties.AutomationId="BestFaceChoices">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Button Margin="0,0,0,4" Padding="8,6" HorizontalContentAlignment="Stretch"
-                            Background="{Binding Shade}" BorderBrush="#FFD5DEEA" BorderThickness="1"
+                    <Button x:Name="Face" Style="{DynamicResource PlainButton}" Margin="0,0,0,4" Padding="8,6" HorizontalContentAlignment="Stretch"
+                            Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1"
                             Click="OnPick" MouseEnter="OnHover" MouseLeave="OnLeave"
                             Tag="{Binding}" ToolTip="{Binding Hint}">
                         <StackPanel>
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" Foreground="#FF6B7480"
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" Foreground="{DynamicResource InkDim}"
                                            FontSize="11" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Foreground="#FF23303C" />
+                                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" />
                             </DockPanel>
-                            <TextBlock Text="{Binding Detail}" Foreground="#FF5A6472" FontSize="11"
+                            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource InkSoft}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,2,0,0" />
                         </StackPanel>
                     </Button>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource Well}" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
         <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

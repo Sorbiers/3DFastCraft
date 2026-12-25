@@ -49,9 +49,10 @@ public partial class PlatesDialog : Window
         // What the pictures are of is taken now, on the thread the scene belongs to.
         var wanted = tiles.Select(t => (Tile: t, Parts: t.Plate.Objects
             .Select(o => (o.Mesh, o.Transform * Matrix4x4.CreateTranslation(t.Plate.By), o.Colour)).ToList())).ToList();
+        bool dark = Theme.IsDark;
         foreach (var (tile, parts) in wanted)
         {
-            var png = await Task.Run(() => closed.IsCancellationRequested ? null : PlatePicture.Png(parts, printer.X, printer.Y, PicturePx));
+            var png = await Task.Run(() => closed.IsCancellationRequested ? null : PlatePicture.Png(parts, printer.X, printer.Y, PicturePx, dark));
             if (closed.IsCancellationRequested) return;
             tile.Picture = VersionsDialog.Decode(png);
         }

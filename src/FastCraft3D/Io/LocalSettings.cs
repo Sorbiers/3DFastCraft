@@ -42,6 +42,7 @@ namespace FastCraft3D.Io;
 /// <param name="ChatOther">The address of a service of the person's own finding.</param>
 /// <param name="ChatModels">The model chosen at each service but LM Studio.</param>
 /// <param name="PrinterModel">The printer picked from the list, by name; none for a size typed.</param>
+/// <param name="Theme">Light, Dark or Windows, by name; none, as a file from before there was a choice reads, for light.</param>
 public readonly record struct RememberedSettings(
     float PlateWidth, float PlateDepth, float PlateHeight, string Unit,
     bool ShowAxes = true, bool ShowZAxis = false, bool ShowGridLabels = false, bool FoldProperties = false,
@@ -50,7 +51,7 @@ public readonly record struct RememberedSettings(
     LightSettings? Light = null, LightPreset[]? LightPresets = null, bool LockFreeMove = false,
     bool? ProjectFileDefault = null, string? Mode = null, string? Slicer = null,
     string? ChatAddress = null, string? ChatModel = null, bool HideSizeLabels = false,
-    string? ChatProvider = null, string? ChatOther = null, Dictionary<string, string>? ChatModels = null, string? PrinterModel = null);
+    string? ChatProvider = null, string? ChatOther = null, Dictionary<string, string>? ChatModels = null, string? PrinterModel = null, string? Theme = null);
 
 /// <summary>A light kept under a name, to be picked from the Light section.</summary>
 public sealed record LightPreset(string Name, LightSettings Light)

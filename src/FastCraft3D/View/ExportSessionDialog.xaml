@@ -3,14 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Export session" SizeToContent="Height" Width="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
 
 
     <StackPanel Margin="18,14,18,14">
-        <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+        <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
 
         <TextBlock Text="Format" Style="{StaticResource GroupHeader}" />
         <RadioButton x:Name="FormatProject" GroupName="Format" IsChecked="True"
@@ -18,7 +18,7 @@
         <RadioButton x:Name="FormatStl" GroupName="Format"
                      Content="STL - the model itself after each step, merged and watertight-checked" />
 
-        <TextBlock TextWrapping="Wrap" Margin="0,14,0,0" Foreground="#FF7A8088"
+        <TextBlock TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource InkDim}"
                    Text="One file per undo step, oldest first, named for what that step did. The plate is left exactly as it is now when this finishes." />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

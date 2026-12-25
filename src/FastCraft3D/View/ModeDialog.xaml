@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Welcome to 3DFastCraft" SizeToContent="Height" Width="500"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -19,18 +19,18 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="Card" Background="White" BorderBrush="#FFD5D9DE" BorderThickness="1"
+                            <Border x:Name="Card" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}" BorderThickness="1"
                                     CornerRadius="5" Padding="14,10">
                                 <ContentPresenter />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Card" Property="BorderBrush" Value="#FF9DB4D0" />
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource EdgeButton}" />
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Card" Property="BorderBrush" Value="#FF1D5FA8" />
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
                                     <Setter TargetName="Card" Property="BorderThickness" Value="2" />
-                                    <Setter TargetName="Card" Property="Background" Value="#FFF2F7FD" />
+                                    <Setter TargetName="Card" Property="Background" Value="{DynamicResource Panel}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -40,12 +40,12 @@
             <Style x:Key="CardTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="14" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="#FF23272C" />
+                <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
             <Style x:Key="CardText" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Foreground" Value="#FF4A5058" />
+                <Setter Property="Foreground" Value="{DynamicResource InkMid}" />
                 <Setter Property="Margin" Value="17,4,0,0" />
             </Style>
         </ResourceDictionary>
@@ -53,8 +53,8 @@
 
     <StackPanel Margin="20,16,20,14">
         <TextBlock Text="How much of the app would you like to see?" FontSize="17" FontWeight="SemiBold"
-                   Foreground="#FF23272C" />
-        <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,6,0,14"
+                   Foreground="{DynamicResource InkStrong}" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,14"
                    Text="Only the buttons differ: every key works in every mode, and nothing you make depends on it. Change it any time with the switch at the top right." />
 
         <RadioButton x:Name="BeginnerCard" Style="{StaticResource ModeCard}" AutomationProperties.Name="Beginner mode">

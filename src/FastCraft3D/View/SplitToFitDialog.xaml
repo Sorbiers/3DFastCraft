@@ -5,26 +5,26 @@
                 Title="Split to fit">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
-        <TextBlock Text="A piece may be up to" FontWeight="SemiBold" Foreground="#FF3A4550" Margin="0,8,0,8" />
+        <TextBlock Text="A piece may be up to" FontWeight="SemiBold" Foreground="{DynamicResource InkHeading}" Margin="0,8,0,8" />
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Width" Style="{DynamicResource FieldLabel}" Width="78" ToolTip="Starts a little smaller than the plate" />
             <TextBox x:Name="WidthBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="FitWidth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Depth" Style="{DynamicResource FieldLabel}" Width="78" ToolTip="Starts a little smaller than the plate" />
             <TextBox x:Name="DepthBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="FitDepth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Height" Style="{DynamicResource FieldLabel}" Width="78" ToolTip="Starts at the printer's height. Less makes a tall part in stories." />
             <TextBox x:Name="HeightBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="FitHeight" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <CheckBox x:Name="PinsCheck" Content="Pins across the cuts" Margin="0,4,0,8" Click="OnPinsClicked"
@@ -35,25 +35,25 @@
                 <TextBlock Text="Pin diameter" Style="{DynamicResource FieldLabel}" Width="78" />
                 <TextBox x:Name="DiameterBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                          TextChanged="OnChanged" AutomationProperties.AutomationId="FitPinDiameter" />
-                <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                 <TextBlock Text="Into each" Style="{DynamicResource FieldLabel}" Width="78" ToolTip="How far a pin goes into each of the two pieces" />
                 <TextBox x:Name="ReachBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                          TextChanged="OnChanged" AutomationProperties.AutomationId="FitPinReach" />
-                <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                 <TextBlock Text="Clearance" Style="{DynamicResource FieldLabel}" Width="78" ToolTip="Round each pin. Starts at the Press fit of your printer profile." />
                 <TextBox x:Name="ClearanceBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                          TextChanged="OnChanged" AutomationProperties.AutomationId="FitPinClearance" />
-                <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
         </StackPanel>
 
         <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF33383F" />
+                Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

@@ -5,7 +5,7 @@
                 Title="Repeat">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel x:Name="CountRow" Orientation="Horizontal" Margin="0,0,0,8">
             <TextBlock Text="Copies" Style="{DynamicResource FieldLabel}" Width="62"
@@ -33,28 +33,28 @@
         </view:Choices>
 
         <StackPanel x:Name="GridPanel" Visibility="Collapsed">
-            <TextBlock Text="How many, the original counted" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+            <TextBlock Text="How many, the original counted" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,4" />
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
+                <TextBlock Text="X" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" />
                 <TextBox x:Name="ColumnsBox" view:NumberField.Whole="True" Width="54" Style="{DynamicResource NumberBox}" Text="3"
                          AutomationProperties.AutomationId="GridColumns" TextChanged="OnChanged" ToolTip="Columns, along X" />
-                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="RowsBox" view:NumberField.Whole="True" Width="54" Style="{DynamicResource NumberBox}" Text="3"
                          AutomationProperties.AutomationId="GridRows" TextChanged="OnChanged" ToolTip="Rows, along Y" />
-                <TextBlock Text="Z" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock Text="Z" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="LayersBox" view:NumberField.Whole="True" Width="54" Style="{DynamicResource NumberBox}" Text="1"
                          AutomationProperties.AutomationId="GridLayers" TextChanged="OnChanged" ToolTip="Layers, stacked up Z" />
             </StackPanel>
 
-            <TextBlock Text="Spacing (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+            <TextBlock Text="Spacing (mm)" view:Units.Label="True" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,4" />
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
+                <TextBlock Text="X" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" />
                 <TextBox x:Name="SpacingXBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="5"
                          AutomationProperties.AutomationId="GridSpacingX" TextChanged="OnChanged" />
-                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="SpacingYBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="5"
                          AutomationProperties.AutomationId="GridSpacingY" TextChanged="OnChanged" />
-                <TextBlock Text="Z" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock Text="Z" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="SpacingZBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="5"
                          AutomationProperties.AutomationId="GridSpacingZ" TextChanged="OnChanged" />
             </StackPanel>
@@ -67,15 +67,15 @@
         </StackPanel>
 
         <StackPanel x:Name="LinePanel">
-            <TextBlock Text="Step between copies (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,4,0,4" />
+            <TextBlock Text="Step between copies (mm)" view:Units.Label="True" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,4" />
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
+                <TextBlock Text="X" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" />
                 <TextBox x:Name="StepXBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RepeatStepX" TextChanged="OnChanged" />
-                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock Text="Y" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="StepYBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RepeatStepY" TextChanged="OnChanged" />
-                <TextBlock Text="Z" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock Text="Z" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="StepZBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RepeatStepZ" TextChanged="OnChanged" />
             </StackPanel>
@@ -99,15 +99,15 @@
                 </view:Choices>
             </StackPanel>
             <TextBlock x:Name="AxisNote" Text="Copies go round the vertical axis, anticlockwise seen from above."
-                       Foreground="#FF9AA0A8" TextWrapping="Wrap" Margin="0,0,0,12" />
+                       Foreground="{DynamicResource InkFaint}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                 <TextBlock Text="Center" Style="{DynamicResource FieldLabel}" Width="48"
                            ToolTip="The point on the plate the ring turns about." />
-                <TextBlock x:Name="CentreXLabel" Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
+                <TextBlock x:Name="CentreXLabel" Text="X" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" />
                 <TextBox x:Name="CentreXBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RingCentreX" TextChanged="OnChanged" />
-                <TextBlock x:Name="CentreYLabel" Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+                <TextBlock x:Name="CentreYLabel" Text="Y" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
                 <TextBox x:Name="CentreYBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RingCentreY" TextChanged="OnChanged" />
             </StackPanel>
@@ -117,7 +117,7 @@
                            ToolTip="Filled in from where the selection already stands, so leaving it alone repeats it where it is. Type a different number and the whole ring moves in or out - the original with it, or it would be left off the circle." />
                 <TextBox x:Name="RadiusBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RingRadius" TextChanged="OnChanged" />
-                <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
 
             <CheckBox x:Name="FullTurnBox" Content="Spread evenly over a full turn" IsChecked="True"
@@ -129,7 +129,7 @@
                            ToolTip="The angle between one copy and the next" />
                 <TextBox x:Name="AngleBox" Width="56" Style="{DynamicResource NumberBox}" Text="60"
                          AutomationProperties.AutomationId="RingAngle" TextChanged="OnChanged" />
-                <TextBlock Text="degrees" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="degrees" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
 
             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -137,7 +137,7 @@
                            ToolTip="How much higher each copy is than the one before it. A ring with a rise is a spiral stair." />
                 <TextBox x:Name="RiseBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"
                          AutomationProperties.AutomationId="RingRise" TextChanged="OnChanged" />
-                <TextBlock Text="mm per copy" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+                <TextBlock Text="mm per copy" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
 
             <CheckBox x:Name="FaceBox" Content="Turn each copy to face the center" IsChecked="True"
@@ -146,16 +146,16 @@
         </StackPanel>
 
         <StackPanel x:Name="GrowPanel">
-        <TextBlock Text="Grow each copy by (mm)" view:Units.Label="True" Foreground="#FF5A5F66" Margin="0,4,0,4"
+        <TextBlock Text="Grow each copy by (mm)" view:Units.Label="True" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,4"
                    ToolTip="Each copy is this much larger than the one before it. A staircase is a step and a rise." />
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
-            <TextBlock Text="X" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" />
+            <TextBlock Text="X" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" />
             <TextBox x:Name="GrowXBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                      AutomationProperties.AutomationId="RepeatGrowX" TextChanged="OnChanged" />
-            <TextBlock Text="Y" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+            <TextBlock Text="Y" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
             <TextBox x:Name="GrowYBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                      AutomationProperties.AutomationId="RepeatGrowY" TextChanged="OnChanged" />
-            <TextBlock Text="Z" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="12" Margin="4,0,0,0" />
+            <TextBlock Text="Z" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" Margin="4,0,0,0" />
             <TextBox x:Name="GrowZBox" view:Units.Length="True" Width="54" Style="{DynamicResource NumberBox}" Text="0"
                      AutomationProperties.AutomationId="RepeatGrowZ" TextChanged="OnChanged" />
         </StackPanel>
@@ -168,8 +168,8 @@
         </StackPanel>
 
         <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
     </view:ColumnFlow>
 </view:ToolPanel>

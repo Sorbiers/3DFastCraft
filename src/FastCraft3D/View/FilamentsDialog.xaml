@@ -4,7 +4,7 @@
         xmlns:view="clr-namespace:FastCraft3D.View"
         Title="Filaments" SizeToContent="Height" Width="360"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
 
     <Window.Resources>
         <ResourceDictionary>
@@ -18,7 +18,7 @@
                 <Setter Property="Width" Value="48" />
                 <Setter Property="Height" Value="22" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
-                <Setter Property="BorderBrush" Value="#FFB9BEC5" />
+                <Setter Property="BorderBrush" Value="{DynamicResource EdgeFirm}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -44,9 +44,9 @@
                 <ColumnDefinition Width="60" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="#" Foreground="#FF5A5F66" />
-            <TextBlock Grid.Column="1" Text="Color" Foreground="#FF5A5F66" />
-            <TextBlock Grid.Column="2" Text="Name" Foreground="#FF5A5F66" />
+            <TextBlock Text="#" Foreground="{DynamicResource InkSoft}" />
+            <TextBlock Grid.Column="1" Text="Color" Foreground="{DynamicResource InkSoft}" />
+            <TextBlock Grid.Column="2" Text="Name" Foreground="{DynamicResource InkSoft}" />
         </Grid>
 
         <ItemsControl x:Name="Rows" AutomationProperties.AutomationId="FilamentRows">
@@ -58,7 +58,7 @@
                             <ColumnDefinition Width="60" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Number}" VerticalAlignment="Center" Foreground="#FF33383F" />
+                        <TextBlock Text="{Binding Number}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                         <Button Grid.Column="1" Style="{StaticResource Swatch}" Click="OnPickColour"
                                 Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
                                 AutomationProperties.Name="{Binding Number, StringFormat='Color of filament {0}'}"

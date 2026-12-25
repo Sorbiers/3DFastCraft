@@ -139,14 +139,14 @@ public sealed class RibbonGroup : FrameworkElement
     {
         sheet = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFB)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xC8, 0xCC, 0xD2)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(4),
             Margin = new Thickness(0, 0, 8, 8),
             Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.25 }
         };
+        sheet.SetResourceReference(Border.BackgroundProperty, "Ribbon");
+        sheet.SetResourceReference(Border.BorderBrushProperty, "EdgeStrong");
         popup = new Popup { Child = sheet, PlacementTarget = button, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true };
 
         AddLogicalChild(popup);

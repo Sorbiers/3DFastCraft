@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="About 3DFastCraft" SizeToContent="Height" Width="430"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
@@ -14,24 +14,24 @@
             <Path Data="{StaticResource IconCube}" Stroke="#FF1A73E8" StrokeThickness="1.4"
                   Width="34" Height="34" Stretch="Uniform" VerticalAlignment="Center" />
             <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="3DFastCraft" FontSize="19" FontWeight="SemiBold" Foreground="#FF23272C" />
-                <TextBlock x:Name="VersionLine" Foreground="#FF6A7078" FontSize="12" />
+                <TextBlock Text="3DFastCraft" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" />
+                <TextBlock x:Name="VersionLine" Foreground="{DynamicResource InkDim}" FontSize="12" />
             </StackPanel>
         </StackPanel>
 
-        <TextBlock TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,14,0,0"
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,14,0,0"
                    Text="A small, offline replacement for the retired Microsoft 3D Builder: drop in shapes, size them exactly, cut and combine them, and export a printable STL. Millimeters, Z-up, everything on one plate." />
 
-        <Border Background="#FFEDEEF0" CornerRadius="4" Padding="12,9" Margin="0,14,0,0">
+        <Border Background="{DynamicResource Well}" CornerRadius="4" Padding="12,9" Margin="0,14,0,0">
             <StackPanel>
-                <TextBlock x:Name="CopyrightLine" Foreground="#FF33383F" TextWrapping="Wrap" />
-                <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,6,0,0"
+                <TextBlock x:Name="CopyrightLine" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,6,0,0"
                            Text="BSD 3-Clause with the Commons Clause - free to use, change and pass on, including in a business; selling the software itself needs a commercial license. Models you make are your own. See LICENSE in the repository." />
-                <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,6,0,0"
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,6,0,0"
                            Text="Built on HelixToolkit and SharpDX, each under its own MIT license - listed in THIRD-PARTY-NOTICES.md." />
                 <!-- Said plainly, since Classic mode is laid out after 3D Builder: the layout is
                      borrowed as an idea, the name and the product are Microsoft's. -->
-                <TextBlock TextWrapping="Wrap" Foreground="#FF5A5F66" FontSize="12" Margin="0,6,0,0"
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontSize="12" Margin="0,6,0,0"
                            Text="Not affiliated with or endorsed by Microsoft. 3D Builder is a trademark of Microsoft Corporation." />
             </StackPanel>
         </Border>
@@ -40,7 +40,7 @@
             <Hyperlink NavigateUri="https://github.com/Sorbiers/3DFastCraft"
                        RequestNavigate="OnNavigate">github.com/Sorbiers/3DFastCraft</Hyperlink>
         </TextBlock>
-        <TextBlock Margin="0,6,0,0" Foreground="#FF33383F">
+        <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource Ink}">
             <Run Text="Support the project: " />
             <Hyperlink NavigateUri="https://ko-fi.com/sorbiers" RequestNavigate="OnNavigate"
                        AutomationProperties.AutomationId="AboutDonate">ko-fi.com/sorbiers</Hyperlink>

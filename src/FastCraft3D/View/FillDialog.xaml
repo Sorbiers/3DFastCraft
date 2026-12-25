@@ -5,14 +5,14 @@
                 Title="Fill up">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
             <TextBlock Text="Fill level" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="How high it is filled. At the top it is filled to the brim; lower, it stops at that height, as liquid poured to a line would." />
             <TextBox x:Name="LevelBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnLevelTyped" AutomationProperties.AutomationId="FillLevel" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <Slider x:Name="LevelSlider" ValueChanged="OnLevelDragged" Margin="0,0,0,8" />
 
@@ -26,14 +26,14 @@
         <DockPanel Margin="0,0,0,4">
             <TextBlock Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
                        ToolTip="Voxels along the part's longest side. The part keeps its own surface; this is how finely the fill finds its way into corners." />
-            <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="#FF33383F" TextWrapping="Wrap" />
+            <TextBlock x:Name="DetailText" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
         </DockPanel>
         <Slider x:Name="DetailSlider" Minimum="60" Maximum="240" TickFrequency="20"
                 IsSnapToTickEnabled="True" ValueChanged="OnDetailDragged" Margin="0,0,0,8" />
 
         <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF33383F" />
+                Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

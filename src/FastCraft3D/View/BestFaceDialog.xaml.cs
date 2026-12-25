@@ -46,7 +46,7 @@ public partial class BestFaceDialog : ToolPanel
     };
 
     /// <summary>One row as the list shows it. A plain shape, because the template binds to it.</summary>
-    private sealed record Row(string Heading, string Detail, string Mark, string Hint, Brush Shade, StandingChoice Choice);
+    private sealed record Row(string Heading, string Detail, string Mark, string Hint, bool IsCurrent, StandingChoice Choice);
 
     private void Fill()
     {
@@ -83,9 +83,7 @@ public partial class BestFaceDialog : ToolPanel
             Hint: choice.TipDegrees < 10f
                 ? "Narrow for its height - it stands, but it would not take a knock."
                 : "Click to turn the part onto this face.",
-            Shade: choice.IsCurrent
-                ? new SolidColorBrush(Color.FromRgb(0xF2, 0xF6, 0xFA))
-                : Brushes.White,
+            IsCurrent: choice.IsCurrent,
             Choice: choice);
     }
 

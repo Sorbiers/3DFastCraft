@@ -5,7 +5,7 @@
                 Title="Corner tabs">
 
     <view:ColumnFlow>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <TextBlock Text="Corners" Style="{DynamicResource FieldLabel}" Margin="0,4,0,4" />
         <view:Choices Margin="0,0,0,12">
@@ -36,54 +36,54 @@
                        ToolTip="How far the tabs stand out from the part: to the frame, or to the pad" />
             <TextBox x:Name="ReachBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsReach" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel x:Name="FrameWidthRow" Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Frame" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Width of the frame. Wider than a tab, it keeps the whole thing flat on the plate." />
             <TextBox x:Name="FrameWidthBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsFrameWidth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel x:Name="PadRow" Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Pad" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Width of the round pad at the end of each tab, which holds it to the plate. Nought for none." />
             <TextBox x:Name="PadBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsPad" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Tab width" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Width of a tab, from the gate out" />
             <TextBox x:Name="WidthBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsWidth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Height" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Height of the tabs, pads and frame on the plate. Several layers, so a tab does not curl up with the corner." />
             <TextBox x:Name="HeightBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsHeight" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Gate width" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Width of a gate where it meets the part - what is cut. A few nozzle widths holds the corner and still snips cleanly." />
             <TextBox x:Name="GateWidthBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsGateWidth" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Gate height" Style="{DynamicResource FieldLabel}" Width="78"
                        ToolTip="Height of a gate where it meets the part, from the plate up. Low, so its scar is at the foot of the part." />
             <TextBox x:Name="GateHeightBox" view:Units.Length="True" Width="64" Style="{DynamicResource NumberBox}"
                      TextChanged="OnChanged" AutomationProperties.AutomationId="TabsGateHeight" />
-            <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="#FFEFF5FF" BorderBrush="#FFB8D2F0" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF33383F" />
+                Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

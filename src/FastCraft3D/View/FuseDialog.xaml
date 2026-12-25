@@ -5,8 +5,8 @@
                 Title="Fuse">
 
     <StackPanel>
-        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,12" />
-        <TextBlock TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12"
+        <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12"
                    Text="One closed solid, made from what is inside the parts rather than by cutting their triangles, so holes, overlaps and faces through each other do not stop it. Edges round off by about the detail below." />
 
         <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -14,15 +14,15 @@
                        ToolTip="Voxels across the parts. The smallest feature that survives is one voxel." />
             <TextBox x:Name="ResolutionBox" Width="64" Style="{DynamicResource NumberBox}"
                      AutomationProperties.AutomationId="FuseResolution" TextChanged="OnResolutionTyped" />
-            <TextBlock Text="voxels" Foreground="#FF9AA0A8" VerticalAlignment="Center" />
+            <TextBlock Text="voxels" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
         </StackPanel>
 
         <Slider x:Name="ResolutionSlider" TickFrequency="8" IsSnapToTickEnabled="True"
                 ValueChanged="OnResolutionDragged" Margin="0,0,0,8" />
 
         <Border Margin="0,4,0,12" Padding="8,6" CornerRadius="3"
-                Background="#FFEFF1F4" BorderBrush="#FFDDE0E4" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

@@ -152,7 +152,7 @@ public class RibbonRowTests(ITestOutputHelper output)
                 string text = Resource(name);
                 if (!text.TrimStart('\uFEFF').StartsWith("<view:ToolPanel")) continue;
                 text = Loose(Regex.Replace(text, "\\sx:Class=\"[^\"]*\"", "")).Replace("clr-namespace:FastCraft3D.View\"", "clr-namespace:FastCraft3D.View;assembly=3DFastCraft\"");
-                var box = new Border { Background = new SolidColorBrush(Color.FromRgb(0xEF, 0xF5, 0xFF)), Padding = new Thickness(10) };
+                var box = new Border { Background = (Brush)new ThemeTones()["Panel"], Padding = new Thickness(10) };
                 stack.Children.Add(box);
                 box.Child = (UIElement)XamlReader.Parse(text);
                 Settle(); Save(box, Path.Combine(folder, "tool-" + name[5..^11] + ".png"));
@@ -298,11 +298,12 @@ public class RibbonRowTests(ITestOutputHelper output)
             return text[start..text.IndexOf(next, start, StringComparison.Ordinal)];
         }
         const string switches = "<Style TargetType=\"CheckBox\" BasedOn=\"{StaticResource SwitchCheck}\" /><Style TargetType=\"ComboBox\" BasedOn=\"{StaticResource FieldList}\" /><Style TargetType=\"TextBox\" BasedOn=\"{StaticResource FieldBox}\" />";
+        const string ground = "{DynamicResource Ribbon}";
         // And the properties of what is selected, under the list of objects.
         int at = text.LastIndexOf("<Expander", text.IndexOf("\"PropertiesSection\"", StringComparison.Ordinal), StringComparison.Ordinal);
-        tools += $"<Border Margin=\"0,10,0,0\" Padding=\"10\" Background=\"#FFFAFAFB\">{text[at..(text.IndexOf("</Expander>", at, StringComparison.Ordinal) + 11)]}</Border>";
+        tools += $"<Border Margin=\"0,10,0,0\" Padding=\"10\" Background=\"{ground}\">{text[at..(text.IndexOf("</Expander>", at, StringComparison.Ordinal) + 11)]}</Border>";
         string side = wholeSide ? Between("<Border x:Name=\"SidePanel\"", "<!-- The side panel's edge") : $"""
-            <Border x:Name="SidePanel" Width="280" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#FFFAFAFB">
+            <Border x:Name="SidePanel" Width="280" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{ground}">
               <Border.Resources>{switches}</Border.Resources>
               <StackPanel>{tools}</StackPanel>
             </Border>
@@ -335,6 +336,7 @@ public class RibbonRowTests(ITestOutputHelper output)
                     Content = root, DataContext = model, Width = 2600, Height = 400, Left = -6000, Top = -6000, ShowActivated = false,
                     ShowInTaskbar = false, WindowStyle = WindowStyle.None, WindowStartupLocation = WindowStartupLocation.Manual,
                 };
+                window.Foreground = (System.Windows.Media.Brush)root.FindResource("InkPlain"); // as the main window has it
                 window.Show();
                 try { test(root.Children.OfType<TabControl>().Single(), window, model); }
                 finally { window.Close(); }

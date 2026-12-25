@@ -10,6 +10,7 @@
             <Setter Property="Margin" Value="0,1,0,0" />
         </Style>
         <Style x:Key="LithoSlider" TargetType="Slider">
+            <Setter Property="Template" Value="{DynamicResource SliderFace}" />
             <Setter Property="Grid.Column" Value="3" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="4,0,0,0" />
@@ -18,25 +19,25 @@
         </Style>
         <Style x:Key="LithoUnit" TargetType="TextBlock">
             <Setter Property="Grid.Column" Value="2" />
-            <Setter Property="Foreground" Value="#FF9AA0A8" />
+            <Setter Property="Foreground" Value="{DynamicResource InkFaint}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </view:ToolPanel.Resources>
 
     <view:ColumnFlow>
         <TextBlock Text="A picture carried as thickness in a thin plate: thin where it is white, thick where it is dark. It shows nothing until it is lit from behind."
-                   TextWrapping="Wrap" Foreground="#FF3A4550" Margin="0,0,0,12" />
+                   TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <Button x:Name="ChooseButton" Content="Picture" Style="{DynamicResource PanelButton}" Click="OnChoose"
                     AutomationProperties.AutomationId="LithophanePicture"
                     ToolTip="PNG, JPEG, BMP, GIF or TIFF. Anything see-through is read as white. Choose several at once for a lamp with a picture on each side." />
             <TextBlock x:Name="PictureText" VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="150"
-                       TextTrimming="CharacterEllipsis" Foreground="#FF5A5F66" />
+                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkSoft}" />
         </StackPanel>
 
         <!-- What it will look like lit, stepped to the layers it will really print at. -->
-        <Border Margin="0,4,0,12" Padding="4" Background="#FF23262A" BorderBrush="#FFD5DEEA" BorderThickness="1">
+        <Border Margin="0,4,0,12" Padding="4" Background="#FF23262A" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
             <Image x:Name="Backlit" Height="150" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
         </Border>
 
@@ -191,7 +192,7 @@
                 <TextBox x:Name="SidesBox" view:NumberField.Whole="True" Width="48" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                          AutomationProperties.AutomationId="LithophaneSides" ToolTip="Three to twelve panels round the lamp" />
             </StackPanel>
-            <TextBlock x:Name="PicturesText" TextWrapping="Wrap" Foreground="#FF5A5F66" Margin="0,0,0,12"
+            <TextBlock x:Name="PicturesText" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12"
                        Text="Choose several pictures at once for a picture on each side." />
             <CheckBox x:Name="SocketBox" Content="Base for a bulb socket (E26 / E27)" Checked="OnChanged" Unchecked="OnChanged"
                       AutomationProperties.AutomationId="LithophaneSocket" Margin="0,4,0,8"
@@ -201,13 +202,13 @@
                     <TextBlock Text="Socket hole" Style="{DynamicResource FieldLabel}" Width="80" />
                     <TextBox x:Name="SocketHoleBox" view:Units.Length="True" Width="48" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                              ToolTip="40 mm for a socket held by its shade ring; 10.5 mm for one on a threaded nipple (1/8 IP). Measure yours." />
-                    <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="4,0,0,0" />
+                    <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="4,0,0,0" />
                 </StackPanel>
                 <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
                     <TextBlock Text="Base height" Style="{DynamicResource FieldLabel}" Width="80" />
                     <TextBox x:Name="SocketBaseBox" view:Units.Length="True" Width="48" Style="{DynamicResource NumberBox}" Tag="number" TextChanged="OnChanged"
                              ToolTip="Room under the floor for the socket's body below its ring, and the cable" />
-                    <TextBlock Text="mm" view:Units.Label="True" Foreground="#FF9AA0A8" VerticalAlignment="Center" Margin="4,0,0,0" />
+                    <TextBlock Text="mm" view:Units.Label="True" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="4,0,0,0" />
                 </StackPanel>
             </StackPanel>
         </StackPanel>
@@ -235,8 +236,8 @@
         </StackPanel>
 
         <Border Margin="0,4,0,0" Padding="8,6" CornerRadius="3"
-                Background="White" BorderBrush="#FFD5DEEA" BorderThickness="1">
-            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />
+                Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1">
+            <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </Border>
     </view:ColumnFlow>
 </view:ToolPanel>

@@ -24,7 +24,7 @@ namespace FastCraft3D.Render;
 /// <param name="Reflects">Reflections are on. They are drawn under the board, so it has to be seen through.</param>
 public readonly record struct PlateLook(
     float Width, float Depth, float Height, bool Axes, bool ZAxis, bool Labels,
-    string UnitLabel, float UnitMillimetres, bool Endless = false, bool Reflects = false);
+    string UnitLabel, float UnitMillimetres, bool Endless = false, bool Reflects = false, bool Dark = false);
 
 /// <summary>
 /// The checkerboard build plate.
@@ -37,8 +37,17 @@ public static class BuildPlateVisual
 {
     public const float SquareSize = 10f;
 
-    private static readonly Color Light = Color.FromRgb(0xF2, 0xF3, 0xF5);
-    private static readonly Color Dark = Color.FromRgb(0xDD, 0xDF, 0xE3);
+    /// <summary>The colours of one theme: the two squares, the line round the bed and the view behind it.</summary>
+    /// <param name="Ambient">How much of the light from everywhere the board shows. Little in the dark, where it would lift near-black to grey.</param>
+    private sealed record Tones(Color Pale, Color Deep, Color Edge, Color Behind, float Ambient);
+
+    private static readonly Tones Day = new(Color.FromRgb(0xF2, 0xF3, 0xF5), Color.FromRgb(0xDD, 0xDF, 0xE3),
+        Color.FromRgb(0x88, 0x8C, 0x92), Color.FromRgb(0xB8, 0xBC, 0xC2), 1f);
+    private static readonly Tones Night = new(Color.FromRgb(0x56, 0x5D, 0x67), Color.FromRgb(0x48, 0x4E, 0x57),
+        Color.FromRgb(0x8E, 0x96, 0xA0), Color.FromRgb(0x24, 0x27, 0x2C), 0.35f);
+
+    /// <summary>The view behind the plate, which the table fades into.</summary>
+    public static Color BackgroundOf(bool dark) => (dark ? Night : Day).Behind;
 
     private static readonly Color XColour = Color.FromRgb(0xE8, 0x54, 0x62);
     private static readonly Color YColour = Color.FromRgb(0x35, 0xC7, 0x5A);
@@ -46,6 +55,7 @@ public static class BuildPlateVisual
 
     public static IEnumerable<Element3D> Create(PlateLook look)
     {
+        var tones = look.Dark ? Night : Day;
         var light = new Mesh();
         var dark = new Mesh();
 
@@ -81,17 +91,17 @@ public static class BuildPlateVisual
             // The plate drawn as the table is, so that nothing shows where one ends - but see-through
             // while it reflects: solid, it lay over the reflections, and the switch did nothing. The
             // plate alone, as in the other modes; the whole table see-through is what Table warns of.
-            yield return look.Reflects ? Tile(light, Light) : Ground(light, Light, 1f);
-            yield return look.Reflects ? Tile(dark, Dark) : Ground(dark, Dark, 1f);
-            if (look.Reflects) yield return Below();
-            foreach (var band in Table(halfX, halfY))
+            yield return look.Reflects ? Tile(light, tones.Pale, tones) : Ground(light, tones.Pale, 1f, tones);
+            yield return look.Reflects ? Tile(dark, tones.Deep, tones) : Ground(dark, tones.Deep, 1f, tones);
+            if (look.Reflects) yield return Below(tones);
+            foreach (var band in Table(halfX, halfY, tones))
                 yield return band;
         }
         else
         {
-            yield return Tile(light, Light);
-            yield return Tile(dark, Dark);
-            yield return Outline(halfX, halfY);
+            yield return Tile(light, tones.Pale, tones);
+            yield return Tile(dark, tones.Deep, tones);
+            yield return Outline(halfX, halfY, tones.Edge);
         }
 
         if (look.Axes)
@@ -108,7 +118,7 @@ public static class BuildPlateVisual
             yield return Line(new(0, 0, 0), new(0, 0, look.Height), ZColour, 1.8);
 
         if (look.Labels && Labels(look) is { TriangleCount: > 0 } writing)
-            yield return Writing(writing);
+            yield return Writing(writing, look.Dark);
     }
 
     /// <summary>
@@ -116,13 +126,13 @@ public static class BuildPlateVisual
     /// colour, but lit. Against the background itself, which no lamp reaches, the plate stood out as a
     /// paler square whenever the light was not full on the table round it.
     /// </summary>
-    private static MeshGeometryModel3D Below()
+    private static MeshGeometryModel3D Below(Tones tones)
     {
         const float half = 20_000f, depth = -3_000f;
         var sheet = new Mesh();
         sheet.AddTriangle(new Numerics.Vector3(-half, -half, depth), new Numerics.Vector3(half, -half, depth), new Numerics.Vector3(half, half, depth));
         sheet.AddTriangle(new Numerics.Vector3(-half, -half, depth), new Numerics.Vector3(half, half, depth), new Numerics.Vector3(-half, half, depth));
-        var model = Ground(sheet, Background, 1f);
+        var model = Ground(sheet, tones.Behind, 1f, tones);
         // Nothing falls that far down to shade it.
         ((PhongMaterial)model.Material).RenderShadowMap = false;
         return model;
@@ -149,7 +159,7 @@ public static class BuildPlateVisual
     /// It reaches about ten half-plates out, a metre and a half at most: ten-millimetre squares to the horizon
     /// would be millions of triangles, and past that the board is a few pixels a square anyway.
     /// </summary>
-    private static IEnumerable<MeshGeometryModel3D> Table(float halfX, float halfY)
+    private static IEnumerable<MeshGeometryModel3D> Table(float halfX, float halfY, Tones tones)
     {
         float reach = TableReach(halfX, halfY);
         float inner = MathF.Max(halfX, halfY);
@@ -193,8 +203,8 @@ public static class BuildPlateVisual
         {
             // From as solid as the plate at its edge to nothing at the far ring.
             float fade = 1f - (band + 0.5f) / Bands;
-            if (lights[band].TriangleCount > 0) yield return Ground(lights[band], Light, fade);
-            if (darks[band].TriangleCount > 0) yield return Ground(darks[band], Dark, fade);
+            if (lights[band].TriangleCount > 0) yield return Ground(lights[band], tones.Pale, fade, tones);
+            if (darks[band].TriangleCount > 0) yield return Ground(darks[band], tones.Deep, fade, tones);
         }
     }
 
@@ -225,17 +235,14 @@ public static class BuildPlateVisual
     /// </summary>
     private const float Solidity = 0.55f;
 
-    /// <summary>The view's background, which the table fades into; as MainWindow's viewport has it.</summary>
-    private static readonly Color Background = Color.FromRgb(0xB8, 0xBC, 0xC2);
-
     /// <summary>
     /// A ring of the table: solid, in the colour the see-through plate shows over the background,
     /// taken the given part of the way back toward the background.
     /// </summary>
-    private static MeshGeometryModel3D Ground(Mesh mesh, Color colour, float fade)
+    private static MeshGeometryModel3D Ground(Mesh mesh, Color colour, float fade, Tones tones)
     {
         byte Mix(byte tile, byte back) => (byte)Math.Round(back + (Solidity * tile + (1 - Solidity) * back - back) * fade);
-        var shown = Color.FromRgb(Mix(colour.R, Background.R), Mix(colour.G, Background.G), Mix(colour.B, Background.B));
+        var shown = Color.FromRgb(Mix(colour.R, tones.Behind.R), Mix(colour.G, tones.Behind.G), Mix(colour.B, tones.Behind.B));
 
         return new MeshGeometryModel3D
         {
@@ -244,7 +251,7 @@ public static class BuildPlateVisual
             {
                 DiffuseColor = shown.ToColor4(),
                 SpecularColor = new SharpDX.Color4(0, 0, 0, 1),
-                AmbientColor = new SharpDX.Color4(0.55f, 0.55f, 0.58f, 1f),
+                AmbientColor = new SharpDX.Color4(0.55f * tones.Ambient, 0.55f * tones.Ambient, 0.58f * tones.Ambient, 1f),
                 RenderShadowMap = true
             },
             DepthBias = 8,
@@ -255,7 +262,7 @@ public static class BuildPlateVisual
         };
     }
 
-    private static MeshGeometryModel3D Tile(Mesh mesh, Color colour)
+    private static MeshGeometryModel3D Tile(Mesh mesh, Color colour, Tones tones)
     {
         var shade = colour.ToColor4();
         shade.Alpha = Solidity;
@@ -267,7 +274,7 @@ public static class BuildPlateVisual
             {
                 DiffuseColor = shade,
                 SpecularColor = new SharpDX.Color4(0, 0, 0, 1),
-                AmbientColor = new SharpDX.Color4(0.55f, 0.55f, 0.58f, 1f),
+                AmbientColor = new SharpDX.Color4(0.55f * tones.Ambient, 0.55f * tones.Ambient, 0.58f * tones.Ambient, 1f),
 
                 // So a part standing on the board shows in shadow when Shadows is on. Off costs
                 // nothing extra - the viewport's own IsShadowMappingEnabled is what runs the pass.
@@ -323,7 +330,7 @@ public static class BuildPlateVisual
         (byte)((colour.R + 0xE6) / 2), (byte)((colour.G + 0xE8) / 2), (byte)((colour.B + 0xEC) / 2));
 
     /// <summary>A border so the printable area is unmistakable even when the plate is empty.</summary>
-    private static LineGeometryModel3D Outline(float halfX, float halfY)
+    private static LineGeometryModel3D Outline(float halfX, float halfY, Color colour)
     {
         var builder = new LineBuilder();
         var corners = new[]
@@ -337,7 +344,7 @@ public static class BuildPlateVisual
         return new LineGeometryModel3D
         {
             Geometry = builder.ToLineGeometry3D(),
-            Color = Color.FromRgb(0x88, 0x8C, 0x92),
+            Color = colour,
             Thickness = 1.2,
             IsHitTestVisible = false
         };
@@ -410,13 +417,13 @@ public static class BuildPlateVisual
         }
     }
 
-    private static MeshGeometryModel3D Writing(Mesh mesh) => new()
+    private static MeshGeometryModel3D Writing(Mesh mesh, bool dark) => new()
     {
         Geometry = MeshConverter.ToGeometry(mesh),
         Material = new PhongMaterial
         {
-            DiffuseColor = new SharpDX.Color4(0.36f, 0.38f, 0.42f, 1f),
-            AmbientColor = new SharpDX.Color4(0.30f, 0.31f, 0.34f, 1f),
+            DiffuseColor = dark ? new SharpDX.Color4(0.66f, 0.69f, 0.73f, 1f) : new SharpDX.Color4(0.36f, 0.38f, 0.42f, 1f),
+            AmbientColor = dark ? new SharpDX.Color4(0.45f, 0.46f, 0.48f, 1f) : new SharpDX.Color4(0.30f, 0.31f, 0.34f, 1f),
             SpecularColor = new SharpDX.Color4(0, 0, 0, 1)
         },
         IsHitTestVisible = false

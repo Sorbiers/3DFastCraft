@@ -4,7 +4,7 @@
         xmlns:view="clr-namespace:FastCraft3D.View"
         Title="Settings" Width="740" Height="650"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -26,13 +26,13 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
             <Style x:Key="Small" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="#FF5A5F66" />
+                <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
             <Style x:Key="PageTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="18" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="#FF23272C" />
+                <Setter Property="Foreground" Value="{DynamicResource InkStrong}" />
                 <Setter Property="Margin" Value="0,0,0,12" />
             </Style>
 
@@ -42,13 +42,13 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="view:SettingRow">
-                            <Border Background="White" BorderBrush="#FFE3E6EA" BorderThickness="1" CornerRadius="4"
+                            <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4"
                                     Padding="16,10" MinHeight="60">
                                 <DockPanel>
                                     <ContentPresenter DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" />
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{TemplateBinding Title}" Foreground="#FF23272C" TextWrapping="Wrap" />
-                                        <TextBlock x:Name="HintText" Text="{TemplateBinding Hint}" FontSize="11.5" Foreground="#FF6A7078"
+                                        <TextBlock Text="{TemplateBinding Title}" Foreground="{DynamicResource InkStrong}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="HintText" Text="{TemplateBinding Hint}" FontSize="11.5" Foreground="{DynamicResource InkDim}"
                                                    TextWrapping="Wrap" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </DockPanel>
@@ -70,17 +70,17 @@
                         <ControlTemplate TargetType="TabItem">
                             <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Padding="12,9" Margin="0,0,0,4">
                                 <StackPanel Orientation="Horizontal">
-                                    <Path Data="{TemplateBinding Tag}" Width="18" Height="18" Stretch="Uniform" Stroke="#FF33383F" StrokeThickness="1.3"
+                                    <Path Data="{TemplateBinding Tag}" Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource Ink}" StrokeThickness="1.3"
                                           StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                    <TextBlock Text="{TemplateBinding Header}" Margin="12,0,0,0" Foreground="#FF23272C" VerticalAlignment="Center" />
+                                    <TextBlock Text="{TemplateBinding Header}" Margin="12,0,0,0" Foreground="{DynamicResource InkStrong}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource ChoiceHover}" />
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceHover}" />
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource ChoiceChosen}" />
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceChosen}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -115,6 +115,10 @@
                     <view:SettingRow Title="Units" Hint="What the boxes read in. Models are always kept and exported in millimeters.">
                         <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}"
                                   AutomationProperties.AutomationId="SettingsUnits" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Theme" Hint="Light, dark, or whichever Windows has its apps in.">
+                        <ComboBox ItemsSource="{Binding ThemeNames}" SelectedItem="{Binding ThemeName, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="SettingsTheme" />
                     </view:SettingRow>
                     <view:SettingRow Title="Mode" Hint="{Binding UiMode.Hint}">
                         <ComboBox ItemsSource="{Binding UiModes}" SelectedItem="{Binding UiMode, Mode=TwoWay}" DisplayMemberPath="Name"
@@ -238,7 +242,7 @@
                         <StackPanel Width="250">
                             <DockPanel>
                                 <Button x:Name="KeyButton" DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="70" Click="OnKey" AutomationProperties.AutomationId="SettingsAiKeyKeep" />
-                                <PasswordBox x:Name="KeyBox" Padding="5,5" BorderBrush="{StaticResource FieldEdge}" VerticalContentAlignment="Center" PasswordChanged="OnKeyTyped"
+                                <PasswordBox x:Name="KeyBox" Padding="5,5" BorderBrush="{DynamicResource FieldEdge}" VerticalContentAlignment="Center" PasswordChanged="OnKeyTyped"
                                              AutomationProperties.Name="Key" AutomationProperties.AutomationId="SettingsAiKey" />
                             </DockPanel>
                             <TextBlock x:Name="KeyLinkText" Margin="0,6,0,0"><Hyperlink x:Name="KeyLink" RequestNavigate="OnGetKey">Get a key</Hyperlink></TextBlock>

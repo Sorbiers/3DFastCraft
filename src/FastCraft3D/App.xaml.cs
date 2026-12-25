@@ -62,6 +62,7 @@ public partial class App : Application
         // Off the UI thread: telling Explorer an association changed can take a moment.
         Task.Run(ShellRegistration.RegisterProjectFile);
 
+        FastCraft3D.View.Theme.DressTitleBars();
         base.OnStartup(e);
 
         // Set here rather than in App.xaml, where it cannot be left out: with --mcp there is no

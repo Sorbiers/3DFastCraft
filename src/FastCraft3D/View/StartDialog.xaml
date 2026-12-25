@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="3DFastCraft" Width="560" SizeToContent="Height" MaxHeight="760"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
-        Background="#FFF7F7F8">
+        Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
 
     <Window.Resources>
         <ResourceDictionary>
@@ -14,16 +14,16 @@
             <!-- A project to open: its picture, read lazily, and its name, with the folder under it. -->
             <DataTemplate x:Key="ProjectTile">
                 <Button Click="OnProject" Tag="{Binding Path}" ToolTip="{Binding Path}" Margin="0,0,0,6" Padding="6"
-                        HorizontalContentAlignment="Stretch" Background="#FFFFFFFF" BorderBrush="#FFD8DBE0"
+                        HorizontalContentAlignment="Stretch" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}"
                         AutomationProperties.Name="{Binding Name}">
                     <StackPanel Orientation="Horizontal">
                         <Border Width="64" Height="64" Margin="0,0,12,0" CornerRadius="3"
-                                Background="#FFEEF0F3" BorderBrush="#FFD8DBE0" BorderThickness="1">
+                                Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                             <Image Source="{Binding Picture}" Stretch="Uniform" Margin="2" />
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#FF23303C" />
-                            <TextBlock Text="{Binding Folder}" Foreground="#FF7A8088" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="380" />
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" />
+                            <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource InkDim}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="380" />
                         </StackPanel>
                     </StackPanel>
                 </Button>
@@ -47,9 +47,9 @@
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Grid>
-                                    <Ellipse x:Name="Disc" Fill="#FFEFF5FF" Stroke="#FFB8D2F0" StrokeThickness="1" />
+                                    <Ellipse x:Name="Disc" Fill="{DynamicResource Panel}" Stroke="{DynamicResource EdgePanel}" StrokeThickness="1" />
                                     <Path x:Name="Pin" Data="{StaticResource PinGlyph}" Width="16" Height="16" Stretch="Uniform"
-                                          Stroke="#FF2F6FD0" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                          Stroke="{DynamicResource PinInk}" StrokeThickness="1.6" StrokeLineJoin="Round"
                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           RenderTransformOrigin="0.5,0.5">
                                         <Path.RenderTransform>
@@ -61,8 +61,8 @@
                                 </Grid>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Disc" Property="Fill" Value="#FFFDECEA" />
-                                        <Setter TargetName="Disc" Property="Stroke" Value="#FFE8A49C" />
+                                        <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource Danger}" />
+                                        <Setter TargetName="Disc" Property="Stroke" Value="{DynamicResource EdgeDanger}" />
                                         <Setter TargetName="Pin" Property="Stroke" Value="#FFD0453A" />
                                         <Setter TargetName="Slash" Property="Opacity" Value="1" />
                                         <Trigger.EnterActions>
@@ -83,7 +83,7 @@
                                         </Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="Disc" Property="Fill" Value="#FFF8D3CE" />
+                                        <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource DangerHover}" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -100,7 +100,7 @@
     </Window.Resources>
 
     <StackPanel Margin="20,16,20,16">
-        <TextBlock Text="3DFastCraft" FontSize="20" FontWeight="SemiBold" Foreground="#FF23303C" Margin="0,0,0,12" />
+        <TextBlock Text="3DFastCraft" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource InkStrong}" Margin="0,0,0,12" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
             <Button Content="New project" MinWidth="130" Padding="12,6" Margin="0,0,10,0" Click="OnNew"
@@ -109,10 +109,10 @@
                     AutomationProperties.AutomationId="StartOpen" />
         </StackPanel>
 
-        <TextBlock x:Name="PinnedHeader" Text="Pinned" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,0,0,6" />
+        <TextBlock x:Name="PinnedHeader" Text="Pinned" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6" />
         <ItemsControl x:Name="PinnedList" ItemTemplate="{StaticResource PinnedTile}" AutomationProperties.AutomationId="StartPinned" />
 
-        <TextBlock x:Name="RecentHeader" Text="Recent" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,8,0,6" />
+        <TextBlock x:Name="RecentHeader" Text="Recent" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,8,0,6" />
         <ItemsControl x:Name="RecentList" ItemTemplate="{StaticResource ProjectTile}" AutomationProperties.AutomationId="StartRecent" />
 
         <CheckBox x:Name="ShowBox" Content="Show this when 3DFastCraft starts" Margin="0,12,0,0"

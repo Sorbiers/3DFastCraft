@@ -328,7 +328,7 @@ public class ChatTests(ITestOutputHelper output)
     public Task ThePanelListsTheModelsAndShowsTheTalk() => WithStudio(async (studio, model) =>
     {
         var panel = new ChatPanel(model, () => { });
-        var window = new Window { Content = panel, Width = 346, Height = 700, Left = -6000, Top = -6000, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Background = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFB)) };
+        var window = new Window { Content = panel, Width = 346, Height = 700, Left = -6000, Top = -6000, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Background = (Brush)new ThemeTones()["Ribbon"] };
         window.Show();
         try
         {
@@ -404,7 +404,7 @@ public class ChatTests(ITestOutputHelper output)
         var drawn = new DrawingVisual();
         using (var context = drawn.RenderOpen())
         {
-            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFB)), null, new Rect(what.RenderSize));
+            context.DrawRectangle((Brush)new ThemeTones()["Ribbon"], null, new Rect(what.RenderSize));
             context.DrawRectangle(new VisualBrush(what), null, new Rect(what.RenderSize));
         }
         var bitmap = new RenderTargetBitmap((int)what.ActualWidth, (int)what.ActualHeight, 96, 96, PixelFormats.Pbgra32);

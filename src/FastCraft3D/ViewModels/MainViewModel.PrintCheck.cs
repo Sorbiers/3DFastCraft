@@ -18,7 +18,9 @@ public sealed record PrintRow(string Title, string Said, PrintState State, strin
     public string Spoken => $"{Title}: {State switch { PrintState.Good => "good", PrintState.Look => "worth a look", _ => "to be put right" }}. {Said}";
 
     public static string ColourOf(PrintState state) =>
-        state switch { PrintState.Good => "#FF2E8B3D", PrintState.Look => "#FFB86E00", _ => "#FFC8321F" };
+        View.Theme.IsDark
+            ? state switch { PrintState.Good => "#FF6CC57C", PrintState.Look => "#FFF0B050", _ => "#FFF28B82" }
+            : state switch { PrintState.Good => "#FF2E8B3D", PrintState.Look => "#FFB86E00", _ => "#FFC8321F" };
 }
 
 /// <summary>
@@ -31,6 +33,7 @@ public sealed partial class MainViewModel
     private bool isPrintChecking;
     private string printVerdict = "";
     private string printVerdictColour = PrintRow.ColourOf(PrintState.Good);
+    private PrintState printVerdictState = PrintState.Good;
     private IReadOnlyList<PrintRow> printRows = [];
     private PrintCheck? printCheck;
     private CancellationTokenSource? printCheckWork;
@@ -127,6 +130,7 @@ public sealed partial class MainViewModel
     {
         printCheck = found;
         PrintVerdict = verdict;
+        printVerdictState = state;
         PrintVerdictColour = PrintRow.ColourOf(state);
         PrintRows = found is null ? [] : RowsOf(found);
     }

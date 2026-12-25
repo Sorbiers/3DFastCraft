@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Plates" SizeToContent="Height" Width="696" MaxHeight="760"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        ShowInTaskbar="False" Background="#FFF7F7F8">
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -18,7 +18,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Chrome" Background="White" BorderBrush="#FFD8DBE0" BorderThickness="1" CornerRadius="4" Padding="8,6,8,8">
+                            <Border x:Name="Chrome" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="4" Padding="8,6,8,8">
                                 <ContentPresenter />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -41,7 +41,7 @@
     </Window.Resources>
 
     <DockPanel Margin="18,14,10,14">
-        <TextBlock x:Name="Hint" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,8,10" />
+        <TextBlock x:Name="Hint" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,0,8,10" />
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,8,0">
             <Button x:Name="AllButton" Content="Show all plates" Click="OnAll" MinWidth="110" Padding="10,6" Margin="0,0,8,0"
                     AutomationProperties.AutomationId="ShowAllPlates" ToolTip="Show the parts of every plate again, side by side" />
@@ -59,10 +59,10 @@
                             <StackPanel>
                                 <Image Source="{Binding Picture}" Width="190" Height="172" Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#FF2C3037" Margin="0,4,0,0" />
-                                <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="#FF5A5F66" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="Warning" Text="Does not fit the printer" FontSize="11.5"
-                                           Foreground="#FFB3261E" TextWrapping="Wrap" />
+                                           Foreground="{DynamicResource InkError}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Button>
                         <DataTemplate.Triggers>

@@ -91,8 +91,7 @@ public sealed class ToolStrip
                 host.Children.Remove(home.Section);
                 foreach (var (property, value) in home.Look)
                 {
-                    if (value == DependencyProperty.UnsetValue) home.Section.ClearValue(property);
-                    else home.Section.SetValue(property, value);
+                    Tree.GiveBack(home.Section, property, value);
                 }
                 home.Look.Clear();
             }

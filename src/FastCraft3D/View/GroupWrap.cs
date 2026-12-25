@@ -22,7 +22,11 @@ public sealed class GroupWrap : Panel
     /// <summary>How far the line stops short of the top and bottom, as on the ribbon.</summary>
     private const double Inset = 8;
 
-    private static readonly Brush Line = Frozen(Color.FromRgb(0xC8, 0xCC, 0xD2));
+    /// <summary>What the lines are drawn in. A property, so that a change of theme draws them again.</summary>
+    private static readonly DependencyProperty LineProperty = DependencyProperty.Register(
+        "Line", typeof(Brush), typeof(GroupWrap), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public GroupWrap() => SetResourceReference(LineProperty, "LineStrong");
 
     private Rect[] placed = [];
     private readonly List<Rect> dividers = [];
@@ -57,7 +61,7 @@ public sealed class GroupWrap : Panel
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        foreach (var d in dividers) dc.DrawRectangle(Line, null, d);
+        foreach (var d in dividers) dc.DrawRectangle((Brush?)GetValue(LineProperty), null, d);
         drawn = dividers.ToList();
     }
 
@@ -113,12 +117,5 @@ public sealed class GroupWrap : Panel
         if (line.Count > 0) EndLine();
 
         return new Size(double.IsInfinity(width) ? widest : Math.Min(widest, width), y);
-    }
-
-    private static Brush Frozen(Color colour)
-    {
-        var brush = new SolidColorBrush(colour);
-        brush.Freeze();
-        return brush;
     }
 }

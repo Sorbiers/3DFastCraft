@@ -33,8 +33,8 @@ public partial class AiLinkDialog : Window
         StateText.Text = on
             ? "Sharing is on: an AI model given the address below works in this window."
             : "Sharing is off: no AI model can reach this window. Start sharing to get the address.";
-        StateBox.Background = new SolidColorBrush(on ? Color.FromRgb(0xE6, 0xF4, 0xEA) : Color.FromRgb(0xEF, 0xF1, 0xF4));
-        StateBox.BorderBrush = new SolidColorBrush(on ? Color.FromRgb(0xA8, 0xD5, 0xB5) : Color.FromRgb(0xDD, 0xE0, 0xE4));
+        StateBox.SetResourceReference(BackgroundProperty, on ? "Good" : "Well");
+        StateBox.SetResourceReference(BorderBrushProperty, on ? "EdgeGood" : "Edge");
         SharingButton.Content = on ? "Stop sharing" : "Start sharing";
         Details.IsEnabled = on;
         Details.Opacity = on ? 1 : 0.45;
