@@ -85,6 +85,7 @@ public sealed class SceneRenderer : IDisposable
     private bool showOverhangs;
     private float overhangAngle = Overhangs.DefaultAngle;
     private float overhangBridge = Bridges.DefaultSpan;
+    private float overhangLine;
 
     /// <summary>What a bridge short enough to print is marked in: a cool colour, as it is not a warning.</summary>
     private static readonly Vector3 BridgeColour = new(0.18f, 0.55f, 0.95f);
@@ -892,13 +893,15 @@ public sealed class SceneRenderer : IDisposable
     /// times a second, and turning a dense scan into world space for every one of them would make
     /// the drag itself stutter. Several changes waiting are done once.
     /// </summary>
-    public void ShowOverhangs(bool on, float angleDegrees, float bridge, Vector3 colour)
+    /// <param name="line">How wide a line the printer lays, to leave the bridges and the small overhangs unmarked; nought to mark them.</param>
+    public void ShowOverhangs(bool on, float angleDegrees, float bridge, float line, Vector3 colour)
     {
         Invalidate();
 
         showOverhangs = on;
         overhangAngle = angleDegrees;
         overhangBridge = bridge;
+        overhangLine = line;
         overhangColour = colour;
 
         foreach (var o in visuals.Keys) MarkOverhangs(o);
@@ -927,10 +930,10 @@ public sealed class SceneRenderer : IDisposable
             RemoveOverhangs(o);
             if (!showOverhangs || !visuals.TryGetValue(o, out var visual)) continue;
 
-            var found = Overhangs.Sorted(o.ToWorldMesh(), overhangAngle, overhangBridge);
+            var found = Overhangs.Sorted(o.ToWorldMesh(), overhangAngle, overhangBridge, line: overhangLine);
             var shown = new List<MeshGeometryModel3D>();
             if (found.Faces.TriangleCount > 0) shown.Add(Marked(found.Faces, overhangColour, visual.Visibility));
-            if (found.Bridged.TriangleCount > 0) shown.Add(Marked(found.Bridged, BridgeColour, visual.Visibility));
+            if (found.Bridged.TriangleCount > 0 && overhangLine <= 0) shown.Add(Marked(found.Bridged, BridgeColour, visual.Visibility));
             if (shown.Count == 0) continue;
 
             overhangs[o] = shown;

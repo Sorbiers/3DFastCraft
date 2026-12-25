@@ -126,6 +126,7 @@ public partial class MainWindow : Window
             if (kept.SidePanelWidth >= 260f) SidePanel.Width = kept.SidePanelWidth;
         }
         viewModel.SettingsChanged += () => LocalSettings.Save(viewModel.Remembered);
+        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsChatOpen)) ShowChat(); };
 
         toolStrip = new ToolStrip(SidePanel, ClassicToolHost, ClassicToolBar);
         toolStrip.Place(viewModel.IsClassicMode);
@@ -268,6 +269,8 @@ public partial class MainWindow : Window
         gizmo = new GizmoController(GizmoLayer, new Viewport3DXProjector(View), viewModel.Scene, viewModel.Undo);
         gizmo.Feedback += text => viewModel.Status = text;
         gizmo.GroupRotated += viewModel.NoteGroupTurn;
+        gizmo.Length = viewModel.InUnit;
+        gizmo.ShowSizes = viewModel.ShowSizeLabels;
         gizmo.KeepOnBedMove = viewModel.KeepOnBedMove;
         gizmo.KeepOnBedScale = viewModel.KeepOnBedScale;
         GizmoLayer.PreviewMouseLeftButtonDown += OnGizmoDown;
@@ -2521,7 +2524,7 @@ public partial class MainWindow : Window
         renderer.ShowEdges = viewModel.ShowOrthographic;
         renderer.ShowReflections = viewModel.ShowReflections;
         RefreshFocus();
-        renderer.ShowOverhangs(viewModel.ShowOverhangs, viewModel.OverhangAngle, viewModel.OverhangBridge, viewModel.OverhangColour);
+        renderer.ShowOverhangs(viewModel.ShowOverhangs, viewModel.OverhangAngle, viewModel.OverhangBridge, viewModel.OverhangLine, viewModel.OverhangColour);
 
         if (plateShown != PlateNow()) RebuildPlate();
 
@@ -2592,6 +2595,11 @@ public partial class MainWindow : Window
 
         if (e.PropertyName is nameof(MainViewModel.UniformScale) && gizmo is not null)
             gizmo.UniformScale = viewModel.UniformScale;
+
+        if (e.PropertyName is nameof(MainViewModel.ShowSizeLabels) && gizmo is not null)
+            gizmo.ShowSizes = viewModel.ShowSizeLabels;
+
+        if (e.PropertyName is nameof(MainViewModel.Unit)) gizmo?.Reposition();
 
         if (e.PropertyName is nameof(MainViewModel.ScaleOneSide) && gizmo is not null)
             gizmo.ScaleOneSide = viewModel.ScaleOneSide;
@@ -3454,6 +3462,21 @@ public partial class MainWindow : Window
     {
         if (aiLink is { } link) _ = link.DisposeAsync().AsTask();
         aiLink = null;
+    }
+
+    private ChatPanel? chat;
+
+    /// <summary>The chat opened or closed. Closed it is only out of sight: an answer under way goes on, and the talk is kept.</summary>
+    private void ShowChat()
+    {
+        if (!viewModel.IsChatOpen) return;
+        if (chat is null)
+        {
+            ChatSide.Child = chat = new ChatPanel(viewModel);
+            Closed += (_, _) => _ = chat.DisposeAsync().AsTask();
+        }
+        // Once it is laid out: a box not yet shown does not take the keyboard.
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(chat.Opened));
     }
 
     private void OnWebLink(object sender, RoutedEventArgs e)

@@ -7,20 +7,25 @@
         ShowInTaskbar="False" Background="#FFF7F7F8">
 
     <Window.Resources>
-        <view:ColourToBrushConverter x:Key="ColourToBrush" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Dialogs.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
-        <Style x:Key="ChannelBox" TargetType="TextBox">
-            <Setter Property="Width" Value="44" />
-            <Setter Property="Padding" Value="4,3" />
-            <Setter Property="Margin" Value="0,0,10,0" />
-            <Setter Property="HorizontalContentAlignment" Value="Right" />
-        </Style>
+            <view:ColourToBrushConverter x:Key="ColourToBrush" />
 
-        <Style x:Key="ChannelLabel" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="#FF5A5F66" />
-            <Setter Property="Margin" Value="0,0,5,0" />
-        </Style>
+            <Style x:Key="ChannelBox" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
+                <Setter Property="Width" Value="44" />
+                <Setter Property="Margin" Value="0,0,10,0" />
+                <Setter Property="HorizontalContentAlignment" Value="Right" />
+            </Style>
+
+            <Style x:Key="ChannelLabel" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="#FF5A5F66" />
+                <Setter Property="Margin" Value="0,0,5,0" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
     <StackPanel Margin="18,14,18,14">
@@ -105,7 +110,7 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                     <TextBlock Text="Hex" Style="{StaticResource ChannelLabel}" />
-                    <TextBox x:Name="HexBox" Width="86" Padding="4,3" TextChanged="OnHexTyped"
+                    <TextBox x:Name="HexBox" Width="86" TextChanged="OnHexTyped"
                              CharacterCasing="Upper" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">

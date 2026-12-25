@@ -4,6 +4,10 @@
         Title="Web link" SizeToContent="Height" Width="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
     <StackPanel Margin="20,16,20,14">
 
         <!-- More than one only where there is more than one network: a VPN, a virtual machine. -->
@@ -19,7 +23,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=ProjectsLink}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the projects link" />
-            <TextBox x:Name="ProjectsLink" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center"
+            <TextBox x:Name="ProjectsLink" IsReadOnly="True" VerticalContentAlignment="Center"
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Projects link" />
         </DockPanel>
 
@@ -28,7 +32,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=SceneLink}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the link to this scene" />
-            <TextBox x:Name="SceneLink" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center"
+            <TextBox x:Name="SceneLink" IsReadOnly="True" VerticalContentAlignment="Center"
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Link to this scene" />
         </DockPanel>
 
@@ -37,7 +41,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=PasswordText}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the password" />
-            <TextBox x:Name="PasswordText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center" FontFamily="Consolas"
+            <TextBox x:Name="PasswordText" IsReadOnly="True" VerticalContentAlignment="Center" FontFamily="Consolas"
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Password" />
         </DockPanel>
 
@@ -45,7 +49,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Open" Click="OnOpenFolder"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Open the folder" />
-            <TextBox x:Name="FolderText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center"
+            <TextBox x:Name="FolderText" IsReadOnly="True" VerticalContentAlignment="Center"
                      GotKeyboardFocus="OnLinkFocus" AutomationProperties.Name="Folder of the projects" />
         </DockPanel>
 

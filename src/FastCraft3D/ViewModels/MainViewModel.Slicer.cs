@@ -174,14 +174,14 @@ public sealed partial class MainViewModel
     {
         var parts = subjects.Select(PrintPart.Of).ToList();
         var printer = new Vector3(plateWidth, plateDepth, plateHeight);
-        float angle = overhangAngle, bridge = overhangBridge;
+        float angle = overhangAngle, bridge = overhangBridge, line = OverhangLine;
         var measure = unit;
 
         PrintCheck found;
         var stop = StartWork("Checking it will print");
         try
         {
-            found = await Task.Run(() => PrintCheck.Of(parts, printer, angle, mm => $"{measure.From(mm):0.##} {measure.Label}", stop, bridge), stop);
+            found = await Task.Run(() => PrintCheck.Of(parts, printer, angle, mm => $"{measure.From(mm):0.##} {measure.Label}", stop, bridge, line), stop);
         }
         catch (OperationCanceledException)
         {

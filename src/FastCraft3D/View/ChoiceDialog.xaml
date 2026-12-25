@@ -4,6 +4,10 @@
         SizeToContent="Height" Width="380"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
     <StackPanel Margin="18,14,18,14">
         <TextBlock x:Name="Question" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,0,10" />
         <ListBox x:Name="Choices" MaxHeight="260" MouseDoubleClick="OnDoubleClick" AutomationProperties.AutomationId="Choices" />

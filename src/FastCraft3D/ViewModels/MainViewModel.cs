@@ -2807,7 +2807,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             offset = d - along + (centreAlongAxis ? along : Vector3.Zero);
 
             if (!centreTurnParallel && MathF.Abs(Vector3.Dot(runA, runB)) < 0.9998f)
-                warn = " - the two axes are not parallel: tick Turn to parallel to stand it true";
+                warn = " - the two axes are not parallel: turn on Turn to parallel to stand it true";
         }
         else
         {
@@ -5655,6 +5655,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool ignoreSmallOverhangs = true;
+
+    /// <summary>
+    /// Leaves out what a slicer prints without support: bridges up to <see cref="OverhangBridge"/> and
+    /// small overhangs. Off, the bridges are marked in their own colour and the rest as any overhang.
+    /// </summary>
+    public bool IgnoreSmallOverhangs
+    {
+        get => ignoreSmallOverhangs;
+        set
+        {
+            Set(ref ignoreSmallOverhangs, value);
+            ViewChanged?.Invoke();
+            if (showOverhangs) DescribeOverhangs();
+        }
+    }
+
+    /// <summary>The line the printer lays, which says what is small; nought while nothing is left out for it.</summary>
+    public float OverhangLine => ignoreSmallOverhangs ? Printer.Nozzle : 0f;
+
     public IReadOnlyList<float> OverhangBridges { get; } = [0f, 5f, 10f, 20f, 40f];
 
     /// <summary>What an overhanging face is marked in. The viewer's own, like the grid: not saved with the project.</summary>
@@ -5713,13 +5733,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void DescribeOverhangs()
     {
         var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
-        var found = worlds.Select(w => Overhangs.Sorted(w, overhangAngle, overhangBridge)).ToList();
+        var found = worlds.Select(w => Overhangs.Sorted(w, overhangAngle, overhangBridge, line: OverhangLine)).ToList();
+        int small = found.Sum(f => f.Small);
         double area = found.Sum(f => f.Area);
         var crossed = found.SelectMany(f => f.Short).ToList();
-        string bridges = crossed.Count == 0 ? ""
-            : $" - {crossed.Count} bridge{(crossed.Count == 1 ? "" : "s")} up to {unit.From(crossed.Max()):0.##} {unit.Label} left out";
+        var left = new List<string>();
+        if (crossed.Count > 0) left.Add($"{crossed.Count} bridge{(crossed.Count == 1 ? "" : "s")} up to {unit.From(crossed.Max()):0.##} {unit.Label}");
+        if (small > 0) left.Add($"{small} small overhang{(small == 1 ? "" : "s")}");
+        string bridges = left.Count == 0 ? "" : $" - {string.Join(" and ", left)} left out";
         Status = (area < 1.0
-            ? $"No overhangs steeper than {overhangAngle:0} degrees - nothing needs support"
+            ? (left.Count > 0 ? "Nothing needs support" : $"No overhangs steeper than {overhangAngle:0} degrees - nothing needs support")
             : $"{area / 100.0:0.#} cm² steeper than {overhangAngle:0} degrees from upright will need support") + bridges;
 
         // Weighed against other faces with its bridges in, as those are weighed with theirs.
@@ -6004,13 +6027,33 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Light = settings.Light ?? LightSettings.Standard;
         projectFileDefault = settings.ProjectFileDefault;
         slicerPath = settings.Slicer;
+        chatAddress = settings.ChatAddress;
+        chatModel = settings.ChatModel;
+        ShowSizeLabels = !settings.HideSizeLabels;
     }
 
     public RememberedSettings Remembered =>
         new(plateWidth, plateDepth, plateHeight, unit.Label, showAxes, showZAxis, showGridLabels, !showProperties,
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
-            uiLevel.ToString(), slicerPath);
+            uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels);
+
+    private bool showSizeLabels = true;
+
+    /// <summary>Whether width, depth and height are written on the part while Resize is chosen.</summary>
+    public bool ShowSizeLabels
+    {
+        get => showSizeLabels;
+        set
+        {
+            if (showSizeLabels == value) return;
+            Set(ref showSizeLabels, value);
+            SettingsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>A length in millimetres as the boxes give it, with its unit.</summary>
+    public string InUnit(float mm) => $"{unit.From(mm):0.##} {unit.Label}";
 
     private float sidePanelWidth;
 

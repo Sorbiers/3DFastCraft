@@ -4,6 +4,10 @@
         Title="About 3DFastCraft" SizeToContent="Height" Width="430"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
     <StackPanel Margin="20,16,20,14">
 
         <StackPanel Orientation="Horizontal">

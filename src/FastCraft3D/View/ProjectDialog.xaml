@@ -4,6 +4,10 @@
         Title="Project" Height="580" Width="540"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
 
     <Grid Margin="18,14,18,14">
         <Grid.RowDefinitions>
@@ -27,7 +31,7 @@
         <TextBlock Grid.Row="2" Text="Notes" FontWeight="SemiBold" Foreground="#FF33383F" Margin="0,0,0,4" />
 
         <TextBox x:Name="NotesBox" Grid.Row="3" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto" Padding="4" AutomationProperties.AutomationId="ProjectNotes"
+                 VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="ProjectNotes"
                  ToolTip="Kept in the project file: what it is for, what is left to do, which filament, anything" />
 
         <!-- The .3dfp: see docs/plan-project-mode.md. -->
@@ -46,7 +50,7 @@
         </StackPanel>
 
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="OK" MinWidth="80" Margin="0,0,8,0" Padding="10,4" Click="OnAccept"
+            <Button Content="OK" Style="{StaticResource MainButton}" MinWidth="80" Margin="0,0,8,0" Padding="10,4" Click="OnAccept"
                     AutomationProperties.AutomationId="AcceptButton" />
             <Button Content="Cancel" MinWidth="80" Padding="10,4" IsCancel="True" />
         </StackPanel>

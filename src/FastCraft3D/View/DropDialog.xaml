@@ -4,6 +4,10 @@
         Title="Dropped on the plate" SizeToContent="Height" Width="440"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
 
     <StackPanel Margin="18,14,18,14">
         <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF33383F"

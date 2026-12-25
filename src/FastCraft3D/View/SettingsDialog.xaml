@@ -2,14 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:view="clr-namespace:FastCraft3D.View"
-        Title="Settings" Width="740" Height="570"
+        Title="Settings" Width="740" Height="650"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Icons.xaml" />
-                <ResourceDictionary Source="Controls.xaml" />
+                <ResourceDictionary Source="Dialogs.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
@@ -18,10 +17,6 @@
             </Style>
             <Style TargetType="ComboBox" BasedOn="{StaticResource FieldList}">
                 <Setter Property="Width" Value="190" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-            </Style>
-            <Style TargetType="Button">
-                <Setter Property="Padding" Value="12,5" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
             <Style x:Key="Box" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
@@ -151,6 +146,9 @@
                     <view:SettingRow Title="Grid labels" Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}" Hint="Distances along the X and Y axes">
                         <CheckBox IsChecked="{Binding ShowGridLabels, Mode=TwoWay}" />
                     </view:SettingRow>
+                    <view:SettingRow Title="Size labels" Hint="Width, depth and height on the part while Resize is chosen">
+                        <CheckBox IsChecked="{Binding ShowSizeLabels, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsSizeLabels" />
+                    </view:SettingRow>
                     <view:SettingRow Title="Shadows" Hint="Turn it off if turning the view is slow">
                         <CheckBox IsChecked="{Binding ShowShadows, Mode=TwoWay}" />
                     </view:SettingRow>
@@ -215,6 +213,10 @@
             <TabItem Header="AI" Tag="{StaticResource IconAiLink}">
                 <StackPanel>
                     <TextBlock Text="AI" Style="{StaticResource PageTitle}" />
+                    <view:SettingRow Title="LM Studio address" Hint="For AI chat on the File tab. Leave it as it is when LM Studio runs on this computer; empty puts the usual one back.">
+                        <TextBox x:Name="ChatAddressBox" Style="{StaticResource FieldBox}" Width="190" VerticalAlignment="Center"
+                                 Text="{Binding ChatAddress, UpdateSourceTrigger=LostFocus}" AutomationProperties.AutomationId="SettingsChatAddress" />
+                    </view:SettingRow>
                     <view:SettingRow x:Name="AiRow" Title="AI link">
                         <Button Content="AI link..." Click="OnAiLink" AutomationProperties.AutomationId="SettingsAiLink" />
                     </view:SettingRow>

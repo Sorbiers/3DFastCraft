@@ -57,17 +57,39 @@ public static class Overhangs
     /// The overhanging faces with the bridges among them told apart: those of at most
     /// <paramref name="bridge"/> millimetres print as they are, and are left out of what wants support.
     /// </summary>
-    public static Leaning Sorted(Mesh world, float angleDegrees, float bridge, float bedZ = 0f, float lift = 0.03f, CancellationToken token = default)
+    /// <param name="line">
+    /// How wide a line the printer lays, to leave out the small overhangs it prints as they are too,
+    /// as a slicer does; nought to leave them in.
+    /// </param>
+    public static Leaning Sorted(Mesh world, float angleDegrees, float bridge, float bedZ = 0f, float lift = 0.03f, CancellationToken token = default, float line = 0f)
     {
         var found = bridge > 0 ? Bridges.Find(world, bedZ, token) : [];
         var spared = found.Where(b => b.Span <= bridge + 1e-3f).SelectMany(b => b.Triangles).ToHashSet();
         Mesh bridged = new(), faces = new();
 
+        var minor = new HashSet<int>();
+        int small = 0;
+        if (line > 0)
+        {
+            var leans = new bool[world.Indices.Count / 3];
+            // The bridges too: the level facet at the crown of a round hole is one by itself, and left out
+            // it cut the arch in two halves that lean on nothing.
+            for (int t = 0; t < leans.Length; t++)
+                leans[t] = IsOverhang(world.Positions[world.Indices[3 * t]], world.Positions[world.Indices[3 * t + 1]], world.Positions[world.Indices[3 * t + 2]], angleDegrees, bedZ);
+            foreach (var patch in SmallOverhangs.Find(world, leans, line, bridge, token))
+            {
+                // Nothing but a bridge, and told of as one.
+                if (patch.All(spared.Contains)) continue;
+                small++;
+                minor.UnionWith(patch);
+            }
+        }
+
         double area = 0;
         for (int t = 0; t + 2 < world.Indices.Count; t += 3)
         {
             Vector3 a = world.Positions[world.Indices[t]], b = world.Positions[world.Indices[t + 1]], c = world.Positions[world.Indices[t + 2]];
-            if (!IsOverhang(a, b, c, angleDegrees, bedZ)) continue;
+            if (minor.Contains(t / 3) || !IsOverhang(a, b, c, angleDegrees, bedZ)) continue;
 
             var normal = Vector3.Cross(b - a, c - a);
             var up = Vector3.Normalize(normal) * lift;
@@ -77,7 +99,7 @@ public static class Overhangs
         }
 
         return new(faces, bridged, area,
-            found.Where(b => b.Span <= bridge + 1e-3f).Select(b => b.Span).ToList(), found.Where(b => b.Span > bridge + 1e-3f).Select(b => b.Span).ToList());
+            found.Where(b => b.Span <= bridge + 1e-3f && !b.Triangles.All(minor.Contains)).Select(b => b.Span).ToList(), found.Where(b => b.Span > bridge + 1e-3f && !b.Triangles.All(minor.Contains)).Select(b => b.Span).ToList(), small);
     }
 
     /// <summary>

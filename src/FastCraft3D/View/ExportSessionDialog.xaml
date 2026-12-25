@@ -4,18 +4,10 @@
         Title="Export session" SizeToContent="Height" Width="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
-
     <Window.Resources>
-        <Style x:Key="GroupHeader" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#FF33373D" />
-            <Setter Property="Margin" Value="0,14,0,6" />
-        </Style>
-        <Style TargetType="RadioButton">
-            <Setter Property="Margin" Value="2,3" />
-            <Setter Property="Foreground" Value="#FF33383F" />
-        </Style>
+        <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
+
 
     <StackPanel Margin="18,14,18,14">
         <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Foreground="#FF3A3F45" />

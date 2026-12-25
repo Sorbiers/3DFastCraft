@@ -97,10 +97,10 @@ public partial class SettingsDialog : Window
         SayAiLink();
     }
 
-    /// <summary>A size typed and not yet left would be lost: Esc closes the window with the box still in hand.</summary>
+    /// <summary>A size or an address typed and not yet left would be lost: Esc closes the window with the box still in hand.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
-        foreach (var box in new[] { PlateWidthBox, PlateDepthBox, PlateHeightBox })
+        foreach (var box in new[] { PlateWidthBox, PlateDepthBox, PlateHeightBox, ChatAddressBox })
             if (box.IsKeyboardFocused) box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         base.OnClosing(e);
     }

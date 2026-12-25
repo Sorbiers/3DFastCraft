@@ -72,7 +72,7 @@ public sealed partial class MainViewModel
         PropertyChanged += (_, e) =>
         {
             // AnyHidden is raised whenever something is hidden, shown, locked or unlocked, changed or not.
-            if (e.PropertyName is nameof(PlateWidth) or nameof(PlateDepth) or nameof(PlateHeight) or nameof(OverhangAngle) or nameof(OverhangBridge) or nameof(AnyHidden) or nameof(Unit))
+            if (e.PropertyName is nameof(PlateWidth) or nameof(PlateDepth) or nameof(PlateHeight) or nameof(OverhangAngle) or nameof(OverhangBridge) or nameof(IgnoreSmallOverhangs) or nameof(Printer) or nameof(AnyHidden) or nameof(Unit))
                 PrintCheckAgain();
             else if (e.PropertyName is nameof(ShowOverhangs) && printCheck is { } known) PrintRows = RowsOf(known);
         };
@@ -97,11 +97,11 @@ public sealed partial class MainViewModel
             var parts = Scene.Shown.Select(PrintPart.Of).ToList();
             int hidden = Scene.Objects.Count - parts.Count;
             var printer = new Vector3(plateWidth, plateDepth, plateHeight);
-            float angle = overhangAngle, bridge = overhangBridge;
+            float angle = overhangAngle, bridge = overhangBridge, line = OverhangLine;
             var measure = unit;
 
             // Away from the window: whether parts rest on each other is measured between their surfaces.
-            var found = await Task.Run(() => PrintCheck.Of(parts, printer, angle, mm => $"{measure.From(mm):0.##} {measure.Label}", stop, bridge), stop);
+            var found = await Task.Run(() => PrintCheck.Of(parts, printer, angle, mm => $"{measure.From(mm):0.##} {measure.Label}", stop, bridge, line), stop);
             if (stop.IsCancellationRequested) return;
 
             int wrong = found.Answers.Count(a => a.State == PrintState.Bad);

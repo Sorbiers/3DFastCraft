@@ -7,28 +7,34 @@
         ShowInTaskbar="False" Background="#FFF7F7F8">
 
     <Window.Resources>
-        <view:ColourToBrushConverter x:Key="ColourToBrush" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Dialogs.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
-        <Style x:Key="Swatch" TargetType="Button">
-            <Setter Property="Width" Value="48" />
-            <Setter Property="Height" Value="22" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="BorderBrush" Value="#FFB9BEC5" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" BorderThickness="1"
-                                BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="2" />
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="#FF1A73E8" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
+            <view:ColourToBrushConverter x:Key="ColourToBrush" />
+
+            <Style x:Key="Swatch" TargetType="Button">
+                <Setter Property="Width" Value="48" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="BorderBrush" Value="#FFB9BEC5" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}" BorderThickness="1"
+                                    BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="2" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="#FF1A73E8" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
     <StackPanel Margin="18,14,18,14">
@@ -57,7 +63,7 @@
                                 Background="{Binding Colour, Converter={StaticResource ColourToBrush}}"
                                 AutomationProperties.Name="{Binding Number, StringFormat='Color of filament {0}'}"
                                 ToolTip="Pick the color" />
-                        <TextBox Grid.Column="2" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Padding="3,2"
+                        <TextBox Grid.Column="2" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.Name="{Binding Number, StringFormat='Name of filament {0}'}" />
                     </Grid>
                 </DataTemplate>

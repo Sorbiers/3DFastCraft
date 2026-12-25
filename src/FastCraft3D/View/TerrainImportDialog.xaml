@@ -4,20 +4,24 @@
         Title="Terrain from a point cloud" SizeToContent="Height" Width="480"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
 
     <StackPanel Margin="18,14,18,14">
         <TextBlock x:Name="SubjectText" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,0,14" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
             <TextBlock Text="Width" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
-            <TextBox x:Name="WidthBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+            <TextBox x:Name="WidthBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainWidth" />
             <TextBlock Text="mm, west to east" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
             <TextBlock Text="Depth" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
-            <TextBox x:Name="DepthBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+            <TextBox x:Name="DepthBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainDepth" />
             <TextBlock Text="mm, south to north" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
         </StackPanel>
@@ -28,30 +32,30 @@
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
             <TextBlock Text="Detail" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
-            <TextBox x:Name="DetailBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+            <TextBox x:Name="DetailBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainDetail" />
             <TextBlock Text="samples along the longer side" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
             <TextBlock Text="Height scale" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
-            <TextBox x:Name="ExaggerationBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+            <TextBox x:Name="ExaggerationBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainExaggeration" />
             <TextBlock Text="x - 1 is true to scale; ground looks flat at it" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="Base" VerticalAlignment="Center" Foreground="#FF5A5F66" Width="96" />
-            <TextBox x:Name="BaseBox" Width="70" Padding="4,3" TextChanged="OnTextTyped"
+            <TextBox x:Name="BaseBox" Width="70" TextChanged="OnTextTyped"
                      AutomationProperties.AutomationId="TerrainBase" />
             <TextBlock Text="mm under the lowest point" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
         </StackPanel>
 
-        <TextBlock Text="Made from" Foreground="#FF5A5F66" Margin="0,0,0,4" />
+        <TextBlock Text="Made from" Foreground="#FF5A5F66" Margin="0,0,0,2" />
         <RadioButton x:Name="EverythingRadio" GroupName="Surface" Content="Everything: ground, buildings and trees"
-                     Checked="OnTyped" Margin="0,0,0,3" />
+                     Checked="OnTyped" />
         <RadioButton x:Name="BuildingsRadio" GroupName="Surface" Content="Ground and buildings, no trees"
-                     Checked="OnTyped" Margin="0,0,0,3" />
+                     Checked="OnTyped" />
         <RadioButton x:Name="GroundRadio" GroupName="Surface" Content="Bare ground"
                      Checked="OnTyped" />
         <CheckBox x:Name="SeparateCheck" Content="A part for each kind, in its own color" Margin="0,8,0,0" Checked="OnTyped" Unchecked="OnTyped"
@@ -62,9 +66,9 @@
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
             <CheckBox x:Name="TileCheck" Content="Cut into tiles of up to" VerticalAlignment="Center" Checked="OnTyped" Unchecked="OnTyped"
                       ToolTip="For ground larger than the printer: each tile goes on a plate of its own." AutomationProperties.AutomationId="TerrainTile" />
-            <TextBox x:Name="TileWidthBox" Width="56" Padding="4,3" Margin="8,0,0,0" TextChanged="OnTextTyped" AutomationProperties.AutomationId="TerrainTileWidth" />
+            <TextBox x:Name="TileWidthBox" Width="56" Margin="8,0,0,0" TextChanged="OnTextTyped" AutomationProperties.AutomationId="TerrainTileWidth" />
             <TextBlock Text="x" VerticalAlignment="Center" Foreground="#FF5A5F66" Margin="6,0" />
-            <TextBox x:Name="TileDepthBox" Width="56" Padding="4,3" TextChanged="OnTextTyped" AutomationProperties.AutomationId="TerrainTileDepth" />
+            <TextBox x:Name="TileDepthBox" Width="56" TextChanged="OnTextTyped" AutomationProperties.AutomationId="TerrainTileDepth" />
             <TextBlock Text="mm" VerticalAlignment="Center" Foreground="#FF9AA0A8" Margin="8,0,0,0" />
         </StackPanel>
         <CheckBox x:Name="KeysCheck" Content="Joined underneath by keys" Margin="18,5,0,0" Checked="OnTyped" Unchecked="OnTyped"

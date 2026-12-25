@@ -4,6 +4,10 @@
         Title="Versions" Height="520" Width="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
 
     <Grid Margin="18,14,18,14">
         <Grid.RowDefinitions>

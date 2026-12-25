@@ -522,74 +522,6 @@
             </Setter>
         </Style>
 
-        <!-- A choice as a tile with a picture of what it does: over its name in the side panel, before it
-             in Classic's bar, which is one line high. One template for the round choices and for those of
-             which several can be on. The tiles of a setting go in a Choices, which makes them equal. -->
-        <ControlTemplate x:Key="PictureTile" TargetType="ToggleButton">
-            <Border x:Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
-                    CornerRadius="3" Padding="6,4" MinWidth="52">
-                <StackPanel x:Name="Stack" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Viewbox x:Name="Picture" Width="28" Height="28" HorizontalAlignment="Center">
-                        <Canvas Width="24" Height="24">
-                            <Path Data="{TemplateBinding view:Pictogram.Solid}" Fill="{DynamicResource ChoiceFill}" />
-                            <Path Data="{TemplateBinding view:Pictogram.Lines}" Stroke="{DynamicResource ChoiceInk}" StrokeThickness="1.1"
-                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                        </Canvas>
-                    </Viewbox>
-                    <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="11.5" Margin="0,3,0,0"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource ChoiceInk}" />
-                </StackPanel>
-            </Border>
-            <ControlTemplate.Triggers>
-                <Trigger Property="view:Pictogram.Alone" Value="True">
-                    <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
-                    <Setter TargetName="Chrome" Property="Padding" Value="0,5" />
-                    <Setter TargetName="Picture" Property="Width" Value="22" />
-                    <Setter TargetName="Picture" Property="Height" Value="22" />
-                </Trigger>
-                <Trigger Property="view:ColumnFlow.Strip" Value="True">
-                    <Setter TargetName="Label" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Stack" Property="Orientation" Value="Horizontal" />
-                    <Setter TargetName="Picture" Property="Width" Value="22" />
-                    <Setter TargetName="Picture" Property="Height" Value="22" />
-                    <Setter TargetName="Label" Property="Margin" Value="8,0,0,0" />
-                    <Setter TargetName="Label" Property="FontSize" Value="13" />
-                    <Setter TargetName="Chrome" Property="Padding" Value="9,5" />
-                </Trigger>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceHover}" />
-                </Trigger>
-                <Trigger Property="IsChecked" Value="True">
-                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceChosen}" />
-                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ChoiceChosenEdge}" />
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.45" />
-                </Trigger>
-            </ControlTemplate.Triggers>
-        </ControlTemplate>
-        <Style x:Key="PictureRadio" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="Template" Value="{StaticResource PictureTile}" />
-        </Style>
-        <Style x:Key="PictureCheck" TargetType="CheckBox">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="Template" Value="{StaticResource PictureTile}" />
-        </Style>
-        <!-- Only the picture, for a table whose columns carry the names. -->
-        <Style x:Key="PictureOnlyRadio" TargetType="RadioButton" BasedOn="{StaticResource PictureRadio}">
-            <Setter Property="view:Pictogram.Alone" Value="True" />
-            <Setter Property="Width" Value="52" />
-            <Setter Property="Margin" Value="2,0" />
-            <Style.Triggers>
-                <Trigger Property="view:ColumnFlow.Strip" Value="True">
-                    <Setter Property="Width" Value="Auto" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
         <!-- A half of what a plane cuts, drawn for the name it goes by: that follows the plane as it is
              turned, and so does the picture. -->
         <Style x:Key="HalfRadio" TargetType="RadioButton" BasedOn="{StaticResource PictureRadio}">
@@ -1353,6 +1285,10 @@
                     <Button x:Name="WebLinkButton" Style="{StaticResource ToolButton}" Content="Web link" Tag="{StaticResource IconWebLink}"
                             Click="OnWebLink" MinWidth="70" Visibility="Collapsed"
                             ToolTip="The links that open this scene and the web projects in a browser on another computer" />
+                    <ToggleButton Style="{StaticResource ToolToggle}" Content="AI chat" Tag="{StaticResource IconAiChat}"
+                                  IsChecked="{Binding IsChatOpen, Mode=TwoWay}" MinWidth="64"
+                                  AutomationProperties.Name="AI chat" AutomationProperties.AutomationId="AiChat"
+                                  ToolTip="Talk to a model in LM Studio on this computer about the scene: ask how it stands, or say what to change" />
                     <Button Style="{StaticResource ToolButton}" Content="AI link" Tag="{StaticResource IconAiLink}"
                             Click="OnAiLink" MinWidth="64" AutomationProperties.AutomationId="AiLink"
                             ToolTip="Let an AI model work in this window's scene over MCP: you see each step as it is taken. The address to give its client, and the way to stop." />
@@ -1765,6 +1701,10 @@
             </Grid>
         </Border>
 
+        <!-- The AI chat, outermost, so the side panel keeps its place beside the view. Made when first opened. -->
+        <Border x:Name="ChatSide" DockPanel.Dock="Right" Width="330" Background="#FFFAFAFB" BorderBrush="#FFD8DBE0" BorderThickness="1,0,0,0"
+                Visibility="{Binding IsChatOpen, Converter={StaticResource BoolToVisibility}}" />
+
         <!-- Right panel -->
         <Border x:Name="SidePanel" DockPanel.Dock="Right" Width="300" Background="#FFFAFAFB"
                 BorderBrush="#FFD8DBE0" BorderThickness="1,0,0,0">
@@ -1773,17 +1713,10 @@
                 <Style TargetType="ComboBox" BasedOn="{StaticResource FieldList}" />
                 <Style TargetType="TextBox" BasedOn="{StaticResource FieldBox}" />
             </Border.Resources>
-            <Grid Margin="10" view:LabelColumn.Fit="True">
+            <Grid Margin="10">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition x:Name="ObjectListRow" Height="180" MinHeight="60" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -2054,8 +1987,15 @@
                        Cursor="SizeNS" Opacity="0" ToolTip="Drag to resize the list"
                        DragDelta="OnObjectListGripDrag" />
 
+                <!-- All that stands under the list scrolls as one. Each had a row of its own and only the
+                     last scrolled, so with Overhangs and the grid's settings open a tool came up below
+                     the window with nothing to reach it by. The tools stand first, over the panels
+                     that stay open while working. -->
+                <ScrollViewer x:Name="SideScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel view:LabelColumn.Fit="True" view:OpensInSight.IsOn="True">
+
                 <!-- Profile: Split's plane, to look inside with. No Split button, and one side always gone. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         AutomationProperties.AutomationId="ProfilePanel"
                         Visibility="{Binding IsProfileMode, Converter={StaticResource BoolToVisibility}}">
@@ -2125,7 +2065,7 @@
 
                 <!-- Split panel, shown only while a split is being set up. Blue like every other
                      tool's panel; beige is kept for printing advice. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -2295,7 +2235,7 @@
 
                 <!-- Surface info, shown while the tool is out. In the align-to-face row: no two
                      tools run together. -->
-                <Border Grid.Row="2" Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
+                <Border Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsSurfaceInfoMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2363,7 +2303,7 @@
 
                 <!-- Align-to-face panel, shown only while that tool is running. Shares Split's row:
                      the two never run together. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsAlignFaceMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow x:Name="AlignFacePanel">
@@ -2453,7 +2393,7 @@
 
                 <!-- Centre-face-to-face panel, shown only while that tool is running. Shares
                      Split's row: none of them ever run together. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="2" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsCentreFaceMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2490,7 +2430,7 @@
 
                 <!-- Sketch panel, shown only while sketching. Shares a row with Measure: the two are
                      never out at once. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="3" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         AutomationProperties.AutomationId="SketchPanel"
                         Visibility="{Binding IsSketchMode, Converter={StaticResource BoolToVisibility}}">
@@ -2593,7 +2533,7 @@
                 </Border>
 
                 <!-- Measure panel, shown only while measuring -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="3" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsMeasureMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow StripHeight="40">
@@ -2624,7 +2564,7 @@
                 </Border>
 
                 <!-- Engrave panel, shown only while a face is being picked -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="4" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsEngraveMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2733,7 +2673,7 @@
                 </Border>
 
                 <!-- Keyhole panel, shown while keyholes are being placed on a face -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsWallMountMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2831,7 +2771,7 @@
                 </Border>
 
                 <!-- Edit hole panel: only the hint until a hole is picked -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsEditHoleMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -2867,7 +2807,7 @@
                 </Border>
 
                 <!-- Lettering panel, shown only while a face is being lettered -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="5" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsEmbossMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow StripHeight="64">
@@ -3196,7 +3136,7 @@
                      applies to the whole selection and Selected is null once more than one
                      object is picked. -->
                 <!-- Connect objects panel: pins through the face two parts rest against each other on. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsConnectMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow>
@@ -3317,7 +3257,7 @@
                 </Border>
 
                 <!-- Extrude down panel. The plane on the model shows where the cut goes. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsExtrudeMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow StripHeight="40">
@@ -3346,7 +3286,7 @@
 
                 <!-- Subtract panel. A boolean cannot be taken back except by undo, and the two
                      settings here change what it produces, so it asks before it cuts. -->
-                <Border view:ToolStrip.IsSection="True" Grid.Row="6" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
+                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
                         Visibility="{Binding IsSubtractMode, Converter={StaticResource BoolToVisibility}}">
                     <view:ColumnFlow StripHeight="40">
@@ -3380,7 +3320,27 @@
                     </view:ColumnFlow>
                 </Border>
 
-                <StackPanel Grid.Row="8">
+                <!-- A tool's settings: Custom, Stair, Repeat, Smooth, Round, Simplify, Hollow, Rebuild,
+                     Mould, Twist, Taper and Bend. See View/ToolPanel. -->
+                <Border view:ToolStrip.IsSection="True" Padding="10" Margin="0,10,0,0" Background="#FFEFF5FF" BorderBrush="#FFB8D2F0"
+                        Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}"
+                        BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
+                    <view:ColumnFlow>
+                        <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="{Binding OpenPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <!-- Still being proved out. See ToolPanel.IsBeta. -->
+                            <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="8"
+                                    Background="#FFF3C969" BorderBrush="#FFC79A1E" BorderThickness="1"
+                                    Visibility="{Binding OpenPanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="This tool is new and still being proved out. It works, and it is worth checking what it gives you before you print it.">
+                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" Foreground="#FF5C4708" />
+                            </Border>
+                        </StackPanel>
+                        <ContentControl Content="{Binding OpenPanel}" Focusable="False" view:ColumnFlow.Span="True" />
+                    </view:ColumnFlow>
+                </Border>
+
+                <StackPanel view:OpensInSight.IsOn="True">
                 <!-- Print check: what it finds is put right with this open, so it is no tool either. -->
                 <Border Margin="0,10,0,0" Padding="8" Background="#FFEFF5FF"
                         BorderBrush="#FFB8D2F0" BorderThickness="1" CornerRadius="3"
@@ -3442,11 +3402,24 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="Bridges" Style="{StaticResource FieldLabel}" Width="50"
-                                       ToolTip="A level underside held at both ends, like the top of a doorway, prints without support up to some length. Those up to this one are marked blue and not counted." />
+                                       ToolTip="A level underside held at both ends, like the top of a doorway, prints without support up to some length. Those up to this one are not counted." />
                             <ComboBox Width="70" ItemsSource="{Binding OverhangBridges}" SelectedItem="{Binding OverhangBridge, Mode=TwoWay}"
                                       ItemStringFormat="{}{0:0} mm" AutomationProperties.AutomationId="OverhangBridge" />
                         </StackPanel>
-                        <TextBlock Text="Blue: a bridge that short prints without support." TextWrapping="Wrap" Foreground="#FF5A6470" FontSize="11" Margin="0,0,0,8" />
+                        <CheckBox Content="Ignore bridges and small overhangs" IsChecked="{Binding IgnoreSmallOverhangs, Mode=TwoWay}" Margin="0,4,0,6"
+                                  AutomationProperties.AutomationId="OverhangIgnoreSmall"
+                                  ToolTip="On: what a slicer prints without support is not marked - bridges up to the length above, the tops of small holes, and ledges narrower than about four printed lines. A ledge that reaches 3 mm or more past what holds it, or anything that starts in mid-air, is marked whatever its size." />
+                        <TextBlock Text="Blue: a bridge that short prints without support." TextWrapping="Wrap" Foreground="#FF5A6470" FontSize="11" Margin="0,0,0,8">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IgnoreSmallOverhangs}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
 
                         <!-- What turning the part over would save. Only when there is one object
                              and something to save by it; worked out away from the window, so it
@@ -3477,8 +3450,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="Custom..." Command="{Binding PickOverhangColourCommand}"
-                                HorizontalAlignment="Left" Padding="10,3" ToolTip="Pick any color" />
+                        <Button Content="Custom..." Command="{Binding PickOverhangColourCommand}" Style="{StaticResource PanelButton}"
+                                HorizontalAlignment="Left" ToolTip="Pick any color" />
                     </view:ColumnFlow>
                 </Border>
 
@@ -3659,9 +3632,9 @@
                 <!-- The selection: its name, then how it looks and where it is, under Properties so
                      they fold away when the objects list wants the room. Colour is for any
                      selection; the numbers only for one object. -->
-                <ScrollViewer Grid.Row="9" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0"
-                              Visibility="{Binding PropertiesVisible, Converter={StaticResource BoolToVisibility}}"
-                              IsEnabled="{Binding NothingInHand}">
+                <Border Margin="0,6,0,0" view:OpensInSight.LeftAlone="True"
+                        Visibility="{Binding PropertiesVisible, Converter={StaticResource BoolToVisibility}}"
+                        IsEnabled="{Binding NothingInHand}">
                     <StackPanel Visibility="{Binding HasAnySelection, Converter={StaticResource BoolToVisibility}}">
                         <!-- An assembly picked by its name: what it is called, what its parts show
                              in while it is selected, and where they go back to. -->
@@ -3920,30 +3893,9 @@
                             </StackPanel>
                         </Expander>
                     </StackPanel>
-                </ScrollViewer>
+                </Border>
 
-                <!-- A tool's settings: Custom, Stair, Repeat, Smooth, Round, Simplify, Hollow, Rebuild,
-                     Mould, Twist, Taper and Bend. In the tall last row, so a long panel scrolls rather
-                     than running off the bottom of the window. See View/ToolPanel. -->
-                <ScrollViewer Grid.Row="9" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0"
-                              Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}">
-                    <Border view:ToolStrip.IsSection="True" Padding="10" Background="#FFEFF5FF" BorderBrush="#FFB8D2F0"
-                            Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}"
-                            BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
-                        <view:ColumnFlow>
-                            <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6">
-                                <TextBlock Text="{Binding OpenPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <!-- Still being proved out. See ToolPanel.IsBeta. -->
-                                <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="8"
-                                        Background="#FFF3C969" BorderBrush="#FFC79A1E" BorderThickness="1"
-                                        Visibility="{Binding OpenPanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
-                                        ToolTip="This tool is new and still being proved out. It works, and it is worth checking what it gives you before you print it.">
-                                    <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" Foreground="#FF5C4708" />
-                                </Border>
-                            </StackPanel>
-                            <ContentControl Content="{Binding OpenPanel}" Focusable="False" view:ColumnFlow.Span="True" />
-                        </view:ColumnFlow>
-                    </Border>
+                </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Border>

@@ -216,7 +216,7 @@ internal sealed class WebSession
         model.PropertyChanged += OnModelChanged;
         model.SelectionChanged += Changed;
         model.Undo.Changed += () => { Unsaved(); Changed(); };
-        model.Undo.Executed += step => { if (trail is { } kept && doing == kept.Client) kept.Steps.Add(step); };
+        model.Undo.Executed += step => { if (trail is { } kept && doing == kept.Client) kept.Steps.Add(step); if (answer is { } said && doing == said.Client) said.Steps.Add(step); };
         model.Undo.Trimmed += () => { if (trail is { Steps: [var first, ..] } kept && !model.Undo.History.Contains(first)) kept.Lost = true; };
         model.Scene.Objects.CollectionChanged += (_, _) => { Watch(); Changed(); };
         Watch();
@@ -728,6 +728,45 @@ internal sealed class WebSession
         Changed();
         return null;
     });
+
+    // --- An answer of the chat's -------------------------------------------------------------------
+
+    /// <summary>The steps of an answer. Apart from the trail, which a batch among them begins and ends for itself.</summary>
+    private sealed record Told(WebClient Client, HashSet<IUndoableCommand> Steps);
+
+    private Told? answer;
+
+    /// <summary>Every step the chat has taken, those made one included: what it may undo by itself.</summary>
+    private readonly HashSet<IUndoableCommand> ownSteps = new(ReferenceEqualityComparer.Instance);
+
+    /// <param name="Count">How many it took that have not been undone.</param>
+    /// <param name="One">Whether one undo takes them all back.</param>
+    public readonly record struct AnswerSteps(int Count, bool One);
+
+    public Task<bool> BeginAnswer(WebClient client) => On(() =>
+    {
+        answer = new Told(client, new(ReferenceEqualityComparer.Instance));
+        return true;
+    });
+
+    /// <summary>Makes what was done since <see cref="BeginAnswer"/> one step, when nobody else's came between.</summary>
+    public Task<AnswerSteps> EndAnswer(WebClient client, string label) => On(() =>
+    {
+        if (answer is not { } told || told.Client != client) return default;
+        answer = null;
+        int count = model.Undo.History.Count(told.Steps.Contains);
+        if (count == 0) return default;
+
+        bool one = model.Undo.Join(told.Steps, label);
+        // Those let go of by the history are let go of here too, or their meshes would be kept for ever.
+        ownSteps.UnionWith(told.Steps);
+        if (one) ownSteps.Add(model.Undo.History[^1]);
+        ownSteps.IntersectWith(model.Undo.History);
+        return new AnswerSteps(count, one);
+    });
+
+    public Task<bool> OwnStepIsNext(WebClient client) => On(() =>
+        model.Undo.History is [.., var last] && (ownSteps.Contains(last) || answer?.Client == client && answer.Steps.Contains(last)));
 
     /// <summary>Notes what a client does to names, eyes and locks, while it is being kept track of.</summary>
     private void Marking(WebClient client, Action work)

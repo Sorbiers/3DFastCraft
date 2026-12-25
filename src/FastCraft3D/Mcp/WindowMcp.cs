@@ -37,15 +37,7 @@ internal sealed class WindowMcp : IAsyncDisposable
     {
         string folder = WebProjects.DefaultFolder;
         string token = McpHost.SavedToken(folder);
-        // Made once and kept: it listens to the window's model, and one made at every start
-        // would go on listening after the sharing it was made for had stopped.
-        if (!ReferenceEquals(sharedFor, window))
-        {
-            // Here, on the window's thread, which the scene's own work then runs on.
-            shared = WebSession.OfTheWindow(window, new WebProjects(folder));
-            sharedFor = window;
-        }
-        var scene = shared!;
+        var scene = Scene(window);
 
         for (int port = FirstPort; ; port++)
         {
@@ -65,6 +57,22 @@ internal sealed class WindowMcp : IAsyncDisposable
                 await tools.DisposeAsync();
             }
         }
+    }
+
+    /// <summary>
+    /// The window's scene, for the models that work in it: those connected here and the chat's. Called on the window's thread.
+    /// </summary>
+    internal static WebSession Scene(MainViewModel window)
+    {
+        // Made once and kept: it listens to the window's model, and one made at every start
+        // would go on listening after the sharing it was made for had stopped.
+        if (!ReferenceEquals(sharedFor, window))
+        {
+            // Here, on the window's thread, which the scene's own work then runs on.
+            shared = WebSession.OfTheWindow(window, new WebProjects(WebProjects.DefaultFolder));
+            sharedFor = window;
+        }
+        return shared!;
     }
 
     private static WebSession? shared;

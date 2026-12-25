@@ -1,0 +1,160 @@
+<UserControl x:Class="FastCraft3D.View.ChatPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:view="clr-namespace:FastCraft3D.View"
+             FontSize="12">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ComboBox" BasedOn="{StaticResource FieldList}" />
+            <Style x:Key="Plain" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="#FF2F6FB6" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Chrome" Background="Transparent" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource ChoiceHover}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.4" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Main" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Chrome" Background="{StaticResource SwitchOn}" CornerRadius="3" Padding="14,6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#FF2F74C0" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Chrome" Property="Background" Value="#FFB5BEC9" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <DockPanel Margin="12,10">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Plain}" Padding="7,6" Margin="4,0,0,0" Click="OnClose"
+                    AutomationProperties.Name="Close the chat" AutomationProperties.AutomationId="ChatClose" ToolTip="Close the chat. What was said stays while the app is open.">
+                <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="#FF44494F" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            </Button>
+            <Button x:Name="NewButton" DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="New chat" Padding="8,4" Click="OnNew"
+                    AutomationProperties.AutomationId="ChatNew" ToolTip="Forget what was said and start again. The scene stays as it is." />
+            <TextBlock Text="AI chat" FontSize="14" FontWeight="SemiBold" Foreground="#FF23272C" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <ComboBox x:Name="ModelList" DockPanel.Dock="Top" Margin="0,0,0,8" DisplayMemberPath="Label" MaxDropDownHeight="360"
+                  SelectionChanged="OnModel" DropDownOpened="OnModelsOpened"
+                  AutomationProperties.Name="Model" AutomationProperties.AutomationId="ChatModel"
+                  ToolTip="The model in LM Studio that answers. One that is not loaded is loaded with your first question." />
+
+        <!-- The way back in when LM Studio was not running. -->
+        <Border x:Name="Trouble" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFFFF4E0" BorderBrush="#FFE8CD93" BorderThickness="1"
+                CornerRadius="4" Padding="10,8" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock x:Name="TroubleText" TextWrapping="Wrap" Foreground="#FF5C4708" />
+                <Button Style="{StaticResource Plain}" Content="Try again" Padding="6,3" Margin="-6,4,0,0" HorizontalAlignment="Left" Click="OnTryAgain"
+                        AutomationProperties.AutomationId="ChatTryAgain" />
+            </StackPanel>
+        </Border>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource Main}" Content="Send" Margin="8,0,0,0" MinWidth="64" MinHeight="30"
+                    VerticalAlignment="Bottom" Click="OnSend" AutomationProperties.AutomationId="ChatSend" />
+            <Grid>
+                <TextBox x:Name="Box" Style="{StaticResource FieldBox}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="30" MaxHeight="130"
+                         VerticalScrollBarVisibility="Auto" Background="White" PreviewKeyDown="OnBoxKey" TextChanged="OnBoxChanged"
+                         AutomationProperties.Name="Message" AutomationProperties.AutomationId="ChatBox"
+                         ToolTip="Enter sends, Shift+Enter starts a new line" />
+                <TextBlock x:Name="BoxHint" Text="Ask, or say what to change" Foreground="#FF8A9098" Margin="9,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Grid>
+        </DockPanel>
+
+        <TextBlock x:Name="DoingText" DockPanel.Dock="Bottom" Visibility="Collapsed" Foreground="#FF5A6470" FontStyle="Italic" Margin="0,8,0,0"
+                   TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ChatDoing" />
+
+        <Grid>
+            <StackPanel x:Name="Welcome" Margin="0,8,0,0">
+                <TextBlock TextWrapping="Wrap" Foreground="#FF33383F" x:Name="WelcomeText" />
+                <TextBlock Text="For example:" Foreground="#FF5A6470" Margin="0,14,0,4" />
+                <Button Style="{StaticResource Plain}" Click="OnExample" Padding="8,6" HorizontalContentAlignment="Left" Margin="-8,0,0,0"
+                        Content="Will this print without support?" />
+                <Button Style="{StaticResource Plain}" Click="OnExample" Padding="8,6" HorizontalContentAlignment="Left" Margin="-8,0,0,0"
+                        Content="Make the selected part 20 mm taller" />
+                <Button Style="{StaticResource Plain}" Click="OnExample" Padding="8,6" HorizontalContentAlignment="Left" Margin="-8,0,0,0"
+                        Content="Make a box with a lid, 80 x 50 x 30 mm" />
+            </StackPanel>
+
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" ScrollChanged="OnScrolled">
+                <ItemsControl x:Name="Talk" Focusable="False" Margin="0,0,6,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Bubble" Padding="0,2" Margin="0,0,0,6" CornerRadius="6" HorizontalAlignment="Stretch">
+                                <DockPanel>
+                                    <TextBlock x:Name="Mark" DockPanel.Dock="Left" Visibility="Collapsed" Width="16" Foreground="#FF3E8E4E" Text="&#x2713;" />
+                                    <TextBlock x:Name="Words" view:ChatText.Of="{Binding Text}" TextWrapping="Wrap" Foreground="#FF23272C" LineHeight="17">
+                                        <TextBlock.ContextMenu>
+                                            <ContextMenu><MenuItem Header="Copy" Click="OnCopy" /></ContextMenu>
+                                        </TextBlock.ContextMenu>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="Person">
+                                    <Setter TargetName="Bubble" Property="Background" Value="{StaticResource ChoiceHover}" />
+                                    <Setter TargetName="Bubble" Property="Padding" Value="10,7" />
+                                    <Setter TargetName="Bubble" Property="Margin" Value="32,8,0,10" />
+                                    <Setter TargetName="Bubble" Property="HorizontalAlignment" Value="Right" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Step">
+                                    <Setter TargetName="Bubble" Property="Margin" Value="0,0,0,1" />
+                                    <Setter TargetName="Bubble" Property="ToolTip" Value="{Binding Detail}" />
+                                    <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Words" Property="Foreground" Value="#FF5A6470" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Note">
+                                    <Setter TargetName="Words" Property="Foreground" Value="#FF5A6470" />
+                                    <Setter TargetName="Words" Property="FontSize" Value="11.5" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Fault">
+                                    <Setter TargetName="Bubble" Property="Background" Value="#FFFFF4E0" />
+                                    <Setter TargetName="Bubble" Property="Padding" Value="10,7" />
+                                    <Setter TargetName="Words" Property="Foreground" Value="#FF5C4708" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Running}" Value="True">
+                                    <Setter TargetName="Mark" Property="Text" Value="&#x2026;" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Failed}" Value="True">
+                                    <Setter TargetName="Mark" Property="Text" Value="&#x2715;" />
+                                    <Setter TargetName="Mark" Property="Foreground" Value="#FFB3541E" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

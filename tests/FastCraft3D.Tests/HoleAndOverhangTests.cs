@@ -257,6 +257,85 @@ public class HoleAndOverhangTests
         Assert.Equal(0.0, Overhangs.Sorted(turned, 45f, 10f).Area, 3);
     }
 
+    // --- Small ones --------------------------------------------------------------------
+
+    private const float Line = 0.4f;
+
+    /// <summary>A wall with a ledge on it: how far out it stands, how long it is along the wall.</summary>
+    private static Mesh Ledge(float outward, float along) => Join(Slab(0, 0, 0, 5, 40, 30), Slab(4, 20 - along / 2, 20, 5 + outward, 20 + along / 2, 25));
+
+    [Theory]
+    // Raised lettering, a lip: next to nothing once a line is taken off all round.
+    [InlineData(1f, 30f, true)]
+    [InlineData(1.5f, 4f, true)]
+    [InlineData(1.8f, 30f, false)]
+    [InlineData(5f, 30f, false)]
+    // Narrow enough, but the end of it is too far from the wall.
+    [InlineData(2.8f, 1.2f, true)]
+    [InlineData(8f, 1.2f, false)]
+    public void ALedgeIsLeftOutWhileItIsNarrowAndKeepsNearTheWall(float outward, float along, bool ignored)
+    {
+        var found = Overhangs.Sorted(Ledge(outward, along), 45f, 10f, line: Line);
+        Assert.Equal(ignored ? 0 : outward * along, found.Area, 1);
+        Assert.Equal(ignored ? 1 : 0, found.Small);
+        // Only when asked.
+        Assert.Equal(outward * along, Overhangs.Sorted(Ledge(outward, along), 45f, 10f).Area, 1);
+    }
+
+    /// <summary>However small, what starts in the air has nothing to be laid on.</summary>
+    [Fact]
+    public void WhatStartsInMidAirIsMarkedHoweverSmall()
+    {
+        var hook = Join(Slab(0, 0, 0, 5, 10, 30), Slab(4, 4, 20, 6.2f, 5, 22), Slab(5.2f, 4, 18, 6.2f, 5, 21));
+        var found = Overhangs.Sorted(hook, 45f, 10f, line: Line);
+        Assert.True(found.Area > 0.9, $"{found.Area} mm2");
+
+        // A pin's point under a ceiling, and one loose above the bed.
+        var loose = MeshTransform.Transformed(Primitives.Box(1, 1, 1), Matrix4x4.CreateTranslation(0, 0, 10));
+        Assert.Equal(1.0, Overhangs.Sorted(loose, 45f, 10f, line: Line).Area, 3);
+    }
+
+    /// <summary>The top of a hole through a wall closes as an arch, layer by layer: a bridge in all but being level.</summary>
+    [Theory]
+    [InlineData(3f, true)]
+    [InlineData(10f, true)]
+    [InlineData(20f, false)]
+    public void TheTopOfASmallHoleThroughAWallIsLeftOut(float across, bool ignored)
+    {
+        var lying = Matrix4x4.CreateRotationX(MathF.PI / 2f) * Matrix4x4.CreateTranslation(0, 0, 20);
+        var hole = MeshTransform.Transformed(FastCraft3D.Generators.Shapes.Cylinder(across / 2, -8, 8), lying);
+        var wall = Cut(Slab(-25, -4, 0, 25, 4, 40), hole);
+
+        double all = Overhangs.Area(wall, 45f);
+        Assert.True(all > 5);
+        var found = Overhangs.Sorted(wall, 45f, 10f, line: Line);
+        // Of the wide one the crown, near enough level, is a bridge between the sides that are marked.
+        if (ignored) Assert.Equal((0.0, 1, 0), (Math.Round(found.Area, 2), found.Small, found.Short.Count));
+        else Assert.InRange(found.Area, all * 0.4, all);
+    }
+
+    /// <summary>Turned on the plate, or a ring seen from below, a narrow patch is as narrow.</summary>
+    [Fact]
+    public void NarrowIsNarrowWhicheverWayItRuns()
+    {
+        var turned = MeshTransform.Transformed(Ledge(0.7f, 30), Matrix4x4.CreateRotationZ(0.6f));
+        Assert.Equal(0.0, Overhangs.Sorted(turned, 45f, 10f, line: Line).Area, 3);
+
+        Mesh Rim(float outward) => Join(FastCraft3D.Generators.Shapes.Cylinder(20, 0, 30), FastCraft3D.Generators.Shapes.Cylinder(20 + outward, 20, 25));
+        Assert.Equal(0.0, Overhangs.Sorted(Rim(0.7f), 45f, 10f, line: Line).Area, 3);
+        Assert.True(Overhangs.Sorted(Rim(4f), 45f, 10f, line: Line).Area > 400);
+    }
+
+    [Fact]
+    public void AModelWithManyOverhangsIsLookedOverInGoodTime()
+    {
+        var ball = Primitives.Sphere(40, 400, 200);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var found = Overhangs.Sorted(MeshTransform.Transformed(ball, Matrix4x4.CreateTranslation(0, 0, 60)), 45f, 10f, line: Line);
+        Assert.True(found.Area > 100);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed} for {ball.TriangleCount} triangles");
+    }
+
     /// <summary>What was marked before is what is marked now, less the bridges: nothing lost and nothing counted twice.</summary>
     [Fact]
     public void WhatWantsSupportAndWhatBridgesComeToWhatOverhangs()

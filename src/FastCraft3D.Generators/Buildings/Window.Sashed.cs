@@ -314,7 +314,7 @@ public sealed partial class Window
 
         notes.Add(s.Flat
             ? "The trim and the shutters lie beside the window, each on its back, the face up: glue them to the wall round it."
-            : "The trim and the shutters are shown on the wall. Tick Lay flat to print them, each on its back.");
+            : "The trim and the shutters are shown on the wall. Turn on Lay flat to print them, each on its back.");
 
         return made;
     }

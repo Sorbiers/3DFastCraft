@@ -66,7 +66,7 @@ internal static class Glazing
 
     public static string Printing(bool flat) => flat
         ? "Printed lying on its back, the face up. Stand it in its opening once printed."
-        : "Shown standing, as it goes in the wall. Tick Lay flat to print it on its back, which prints it best.";
+        : "Shown standing, as it goes in the wall. Turn on Lay flat to print it on its back, which prints it best.";
 
     /// <summary>
     /// What it glazes and its glass, put down as an assembly: each a part of its own, the glass on

@@ -32,6 +32,18 @@ public class PrintCheckTests
     }
 
     [Fact]
+    public void SmallOverhangsAreNotNaggedAboutUnlessAskedFor()
+    {
+        var part = new SceneObject("Sign", FastCraft3D.Generators.Shapes.Union([
+            FastCraft3D.Generators.Shapes.Box(0, 0, 0, 5, 40, 30), FastCraft3D.Generators.Shapes.Box(4, 5, 20, 6, 35, 25)]));
+        PrintAnswer Said(float line) => Of(PrintCheck.Of([PrintPart.Of(part)], new(200, 200, 200), 45f, mm => $"{mm:0.##} mm", line: line), PrintConcern.Overhangs);
+
+        Assert.Equal(PrintState.Good, Said(0.4f).State);
+        Assert.Contains("A small overhang prints as it is.", Said(0.4f).Said);
+        Assert.Equal(PrintState.Look, Said(0f).State);
+    }
+
+    [Fact]
     public void AnOpenPartAndOneInsideOutAreBothSaid()
     {
         var box = Primitives.Box(20, 20, 20);

@@ -5,44 +5,50 @@
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
     <Window.Resources>
-        <!-- Each mode a card to click, the chosen one outlined: a radio button's dot is a small
-             thing to aim at for a choice this size. -->
-        <Style x:Key="ModeCard" TargetType="RadioButton">
-            <Setter Property="GroupName" Value="Mode" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,0,0,8" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Card" Background="White" BorderBrush="#FFD5D9DE" BorderThickness="1"
-                                CornerRadius="5" Padding="14,10">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="#FF9DB4D0" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="#FF1D5FA8" />
-                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
-                                <Setter TargetName="Card" Property="Background" Value="#FFF2F7FD" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#FF23272C" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="CardText" TargetType="TextBlock">
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="#FF4A5058" />
-            <Setter Property="Margin" Value="17,4,0,0" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Dialogs.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Each mode a card to click, the chosen one outlined: a radio button's dot is a small
+                 thing to aim at for a choice this size. -->
+            <Style x:Key="ModeCard" TargetType="RadioButton">
+                <Setter Property="GroupName" Value="Mode" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Margin" Value="0,0,0,8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Card" Background="White" BorderBrush="#FFD5D9DE" BorderThickness="1"
+                                    CornerRadius="5" Padding="14,10">
+                                <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="#FF9DB4D0" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="#FF1D5FA8" />
+                                    <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                                    <Setter TargetName="Card" Property="Background" Value="#FFF2F7FD" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="CardTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#FF23272C" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="CardText" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="#FF4A5058" />
+                <Setter Property="Margin" Value="17,4,0,0" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
     <StackPanel Margin="20,16,20,14">

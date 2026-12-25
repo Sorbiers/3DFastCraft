@@ -45,8 +45,9 @@ public sealed class PrintCheck
     /// <param name="angle">How far from upright a face may lean before it wants support.</param>
     /// <param name="length">A length in millimetres as it is to be written.</param>
     /// <param name="bridge">The longest bridge that prints without support, in millimetres.</param>
+    /// <param name="line">How wide a line the printer lays, to leave out small overhangs; nought to count them.</param>
     public static PrintCheck Of(IReadOnlyList<PrintPart> parts, Vector3 printer, float angle, Func<float, string> length, CancellationToken token = default,
-        float bridge = Bridges.DefaultSpan)
+        float bridge = Bridges.DefaultSpan, float line = 0f)
     {
         parts = parts.Where(p => p.Mesh.TriangleCount > 0).ToList();
         if (parts.Count == 0) return new PrintCheck { Answers = [], Lifts = new Dictionary<SceneObject, float>() };
@@ -55,7 +56,7 @@ public sealed class PrintCheck
         var (standing, lifts) = Standing(parts, worlds, length, token);
         return new PrintCheck
         {
-            Answers = [Closed(parts), standing, Fits(parts, printer, length), Overhang(parts, worlds, angle, bridge, length, token)],
+            Answers = [Closed(parts), standing, Fits(parts, printer, length), Overhang(parts, worlds, angle, bridge, line, length, token)],
             Lifts = lifts,
         };
     }
@@ -148,14 +149,16 @@ public sealed class PrintCheck
             : new(PrintConcern.Fits, PrintState.Bad, string.Join(" ", said), Objects(big.Concat(off).Concat(crowded.SelectMany(g => g)).Union(high)));
     }
 
-    private static PrintAnswer Overhang(IReadOnlyList<PrintPart> parts, List<Lazy<Mesh>> worlds, float angle, float bridge, Func<float, string> length, CancellationToken token)
+    private static PrintAnswer Overhang(IReadOnlyList<PrintPart> parts, List<Lazy<Mesh>> worlds, float angle, float bridge, float line, Func<float, string> length, CancellationToken token)
     {
+        int small = 0;
         var leaning = new List<(PrintPart Part, double Area)>();
         List<float> crossed = [], tooLong = [];
         for (int i = 0; i < parts.Count; i++)
         {
             token.ThrowIfCancellationRequested();
-            var found = Overhangs.Sorted(worlds[i].Value, angle, bridge, token: token);
+            var found = Overhangs.Sorted(worlds[i].Value, angle, bridge, token: token, line: line);
+            small += found.Small;
             if (found.Area >= LeastOverhang) leaning.Add((parts[i], found.Area));
             crossed.AddRange(found.Short);
             tooLong.AddRange(found.Long);
@@ -167,6 +170,8 @@ public sealed class PrintCheck
             1 => $"A bridge of {length(crossed[0])} is short enough to print.",
             _ => $"{crossed.Count} bridges, the longest {length(crossed.Max())}, are short enough to print."
         };
+        if (leaning.Count == 0 && small > 0)
+            bridges = $"{(small == 1 ? "A small overhang prints as it is." : $"{small} small overhangs print as they are.")} {bridges}".TrimEnd();
         if (leaning.Count == 0)
             return new(PrintConcern.Overhangs, PrintState.Good,
                 bridges.Length > 0 ? "Nothing wants support. " + bridges : $"Nothing leans out past {angle:0}°, so nothing wants support.", []);

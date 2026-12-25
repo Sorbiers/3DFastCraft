@@ -4,6 +4,10 @@
         Title="AI link" SizeToContent="Height" Width="560"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
     <StackPanel Margin="20,16,20,14">
 
         <TextBlock TextWrapping="Wrap" Foreground="#FF33383F"
@@ -21,7 +25,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=AddressText}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the address" />
-            <TextBox x:Name="AddressText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center" FontFamily="Consolas"
+            <TextBox x:Name="AddressText" IsReadOnly="True" VerticalContentAlignment="Center" FontFamily="Consolas"
                      GotKeyboardFocus="OnFocus" AutomationProperties.Name="Address" />
         </DockPanel>
 
@@ -30,7 +34,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=JsonText}" Click="OnCopy" VerticalAlignment="Top"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the mcp.json entry" />
-            <TextBox x:Name="JsonText" IsReadOnly="True" Padding="4,5" FontFamily="Consolas" TextWrapping="NoWrap"
+            <TextBox x:Name="JsonText" IsReadOnly="True" FontFamily="Consolas" TextWrapping="NoWrap"
                      GotKeyboardFocus="OnFocus" AutomationProperties.Name="mcp.json entry" />
         </DockPanel>
 
@@ -38,7 +42,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Copy" Tag="{Binding ElementName=CommandText}" Click="OnCopy"
                     MinWidth="76" Padding="10,5" Margin="8,0,0,0" AutomationProperties.Name="Copy the Claude Code command" />
-            <TextBox x:Name="CommandText" IsReadOnly="True" Padding="4,5" VerticalContentAlignment="Center" FontFamily="Consolas"
+            <TextBox x:Name="CommandText" IsReadOnly="True" VerticalContentAlignment="Center" FontFamily="Consolas"
                      GotKeyboardFocus="OnFocus" AutomationProperties.Name="Claude Code command" />
         </DockPanel>
 
@@ -48,7 +52,7 @@
                    Text="Claude Desktop and the ChatGPT app start a program instead of taking an address, and work with no window: give them 3DFastCraft.exe --mcp, as the website shows. The address stays the same from one start to the next. It works while sharing is on and the app is open." />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button x:Name="SharingButton" Click="OnSharing" MinWidth="110" Padding="10,6" Margin="0,0,8,0"
+            <Button x:Name="SharingButton" Style="{StaticResource MainButton}" Click="OnSharing" MinWidth="110" Padding="10,6" Margin="0,0,8,0"
                     AutomationProperties.AutomationId="SharingButton" />
             <Button Content="Close" IsDefault="True" IsCancel="True" MinWidth="80" Padding="10,6" />
         </StackPanel>

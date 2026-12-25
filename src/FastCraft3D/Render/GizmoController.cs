@@ -54,6 +54,9 @@ public sealed class GizmoController
     private readonly UndoStack undo;
     private readonly List<Handle> handles = new();
 
+    /// <summary>The sizes written on the box while resizing: width, depth and height.</summary>
+    private readonly List<(Axis Axis, Border Plate, TextBlock Text)> sizes = [];
+
     private GizmoMode mode = GizmoMode.Move;
     private Rect screenBox;
     private bool screenBoxValid;
@@ -192,6 +195,23 @@ public sealed class GizmoController
 
     public bool SnapRotation { get; set; } = true;
 
+    private bool showSizes = true;
+
+    /// <summary>Whether the size along each side is written on it while resizing.</summary>
+    public bool ShowSizes
+    {
+        get => showSizes;
+        set
+        {
+            if (showSizes == value) return;
+            showSizes = value;
+            Rebuild();
+        }
+    }
+
+    /// <summary>A length in millimetres as it is to be written.</summary>
+    public Func<float, string> Length { get; set; } = mm => FormattableString.Invariant($"{mm:0.##} mm");
+
     public GizmoMode Mode
     {
         get => mode;
@@ -208,6 +228,7 @@ public sealed class GizmoController
     {
         layer.Children.Clear();
         handles.Clear();
+        sizes.Clear();
 
         if (scene.Selection.Count == 0) return;
 
@@ -215,6 +236,7 @@ public sealed class GizmoController
             BuildAxisArrows(showBox: mode == GizmoMode.Scale);
         else
             BuildRotationRings();
+        if (mode == GizmoMode.Scale && showSizes) BuildSizes();
 
         Reposition();
     }
@@ -316,6 +338,7 @@ public sealed class GizmoController
                 case HandleKind.Corner: PositionCorner(handle, frame); break;
             }
         }
+        PositionSizes(frame);
     }
 
     // --- Building ---------------------------------------------------------------------
@@ -370,6 +393,28 @@ public sealed class GizmoController
                         : $"Drag to move along {axis}"
                 }, axis, HandleKind.AxisArrow, sign));
             }
+        }
+    }
+
+    /// <summary>On a white plate, as they lie over the part, and edged in the colour of the arrow that changes them.</summary>
+    private void BuildSizes()
+    {
+        foreach (var axis in new[] { Axis.X, Axis.Y, Axis.Z })
+        {
+            var text = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(0x23, 0x27, 0x2C)) };
+            var plate = new Border
+            {
+                Child = text,
+                Background = new SolidColorBrush(Color.FromArgb(0xF0, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(ColourFor(axis)),
+                BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(6, 1, 6, 2),
+                // Never in the way of a handle, or of a click on the part under it.
+                IsHitTestVisible = false
+            };
+            sizes.Add((axis, plate, text));
+            layer.Children.Add(plate);
         }
     }
 
@@ -660,6 +705,73 @@ public sealed class GizmoController
         handle.Visual.Visibility = Visibility.Visible;
         Canvas.SetLeft(handle.Visual, p.X - handle.Visual.Width / 2);
         Canvas.SetTop(handle.Visual, p.Y - handle.Visual.Height / 2);
+    }
+
+    /// <summary>
+    /// A side drawn this much shorter than its length, beside the best seen of the three, is looked at
+    /// end on. Not told by its length on screen alone: that took the height off every thin plate.
+    /// </summary>
+    private const double EndOn = 0.12;
+
+    /// <summary>A part smaller than this on screen is a dot, with no room for a word on it.</summary>
+    private const double LeastPartPixels = 12.0;
+
+    /// <summary>
+    /// Each size on the middle of a side it measures. Of the four sides that run the same way, the
+    /// lowest on screen for width and depth, and the outermost for height: those are on the outline
+    /// of the part, where the far ones would be read as something behind it.
+    /// </summary>
+    private void PositionSizes(Frame frame)
+    {
+        if (sizes.Count == 0 || !TryProject(frame.Centre, out Point centre)) return;
+
+        var sides = new (Point Middle, double PerMm)?[sizes.Count];
+        for (int i = 0; i < sizes.Count; i++)
+        {
+            var axis = sizes[i].Axis;
+            int along = axis switch { Axis.X => 1, Axis.Y => 2, _ => 4 };
+            (Point Middle, double Length, double Rank)? best = null;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                if ((corner & along) != 0) continue;
+                if (!TryProject(frame.Corner(corner), out Point a) || !TryProject(frame.Corner(corner | along), out Point b)) continue;
+
+                var middle = new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+                double rank = axis == Axis.Z ? Math.Abs(middle.X - centre.X) + (middle.X > centre.X ? 0.5 : 0) : middle.Y;
+                if (best is null || rank > best.Value.Rank + 1e-6) best = (middle, (b - a).Length, rank);
+            }
+
+            if (best is { } found && frame.Reach(axis) > 1e-4f) sides[i] = (found.Middle, found.Length / frame.Reach(axis));
+        }
+
+        bool room = Math.Max(screenBox.Width, screenBox.Height) >= LeastPartPixels;
+        double clearest = sides.Max(s => s?.PerMm ?? 0);
+        var taken = new List<Rect>();
+        for (int i = 0; i < sizes.Count; i++)
+        {
+            var (axis, plate, text) = sizes[i];
+            if (!room || sides[i] is not { } side || side.PerMm <= clearest * EndOn)
+            {
+                plate.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            plate.Visibility = Visibility.Visible;
+            text.Text = Length(frame.Reach(axis));
+            plate.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var size = plate.DesiredSize;
+            var at = new Rect(side.Middle.X - size.Width / 2, side.Middle.Y - size.Height / 2, size.Width, size.Height);
+
+            // On a small part they would lie on each other: moved out from its middle until they do not.
+            var outward = side.Middle - centre;
+            if (outward.Length < 1) outward = new Vector(0, 1);
+            outward.Normalize();
+            for (int step = 0; step < 40 && taken.Any(t => t.IntersectsWith(at)); step++) at.Offset(outward * 4);
+
+            taken.Add(at);
+            Canvas.SetLeft(plate, at.X);
+            Canvas.SetTop(plate, at.Y);
+        }
     }
 
     // --- Dragging ---------------------------------------------------------------------

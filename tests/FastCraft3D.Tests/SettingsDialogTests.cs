@@ -81,6 +81,24 @@ public class SettingsDialogTests
         Assert.Equal(3, saved);
     });
 
+    /// <summary>A file from before there were any has no word on them, and they are to show.</summary>
+    [Fact]
+    public void SizeLabelsShowUntilTurnedOffAndStayOff() => WithDialog((dialog, model) =>
+    {
+        Assert.True(model.ShowSizeLabels);
+        ((TabControl)dialog.FindName("Pages")).SelectedIndex = 1;
+        Settle();
+        var labels = All<CheckBox>(dialog).Single(c => AutomationProperties.GetAutomationId(c) == "SettingsSizeLabels");
+        Assert.True(labels.IsChecked);
+        labels.IsChecked = false;
+
+        var next = new MainViewModel();
+        next.ApplySettings(model.Remembered);
+        Assert.False(next.ShowSizeLabels);
+        next.ApplySettings(System.Text.Json.JsonSerializer.Deserialize<RememberedSettings>("{}"));
+        Assert.True(next.ShowSizeLabels);
+    });
+
     [Fact]
     public void AnotherPrinterProfileIsTakenUpAndKept() => WithDialog((dialog, model) =>
     {

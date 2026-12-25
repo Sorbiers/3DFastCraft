@@ -100,6 +100,9 @@ public static class Bridges
         return bridges;
     }
 
+    /// <summary>The same question of edges found elsewhere, seen from above: how far across, or null when it is not held both sides.</summary>
+    internal static float? Across(IEnumerable<(Vector2 A, Vector2 B, bool Held)> edges) => Span(edges.Select(e => new Edge(e.A, e.B, e.Held)).ToList());
+
     /// <summary>
     /// The longest a strand is, laid the way that keeps it shortest; null where there is no way in
     /// which all of them are held at both ends.
@@ -179,4 +182,5 @@ public static class Bridges
 /// <param name="Area">Of what wants support, in square millimetres.</param>
 /// <param name="Short">How far each bridge that was allowed goes.</param>
 /// <param name="Long">And each that is too long, which is among the faces that want support.</param>
-public sealed record Leaning(Mesh Faces, Mesh Bridged, double Area, IReadOnlyList<float> Short, IReadOnlyList<float> Long);
+/// <param name="Small">How many overhangs too small to want support were left out, when they were asked to be.</param>
+public sealed record Leaning(Mesh Faces, Mesh Bridged, double Area, IReadOnlyList<float> Short, IReadOnlyList<float> Long, int Small = 0);

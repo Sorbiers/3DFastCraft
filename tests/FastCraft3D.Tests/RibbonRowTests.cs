@@ -175,6 +175,57 @@ public class RibbonRowTests(ITestOutputHelper output)
         });
     }
 
+    /// <summary>
+    /// With Overhangs and the grid's settings open, which take most of the window, a tool came up below
+    /// them past its bottom edge, and nothing scrolled.
+    /// </summary>
+    [Fact]
+    public void AToolOpenedWithOtherPanelsOpenIsInSightAndAllOfThemCanBeReached() => OnTheRibbon((ribbon, window, model) =>
+    {
+        ribbon.Visibility = Visibility.Collapsed;
+        var root = (Grid)window.Content;
+        var side = (Border)root.FindName("SidePanel");
+        window.Height = root.Height = side.Height = 700;
+        root.Children.OfType<Border>().Single(b => b.Name == "ClassicToolBar").Visibility = Visibility.Collapsed;
+        model.Scene.Objects.Add(new FastCraft3D.Model.SceneObject("Box", FastCraft3D.Geometry.Primitives.Box(20, 20, 20)) { IsSelected = true });
+        model.RefreshSelection();
+        model.IsGridPanelOpen = true;
+        Settle();
+        model.ShowOverhangs = true;
+        Settle();
+
+        var scroller = (ScrollViewer)root.FindName("SideScroller");
+        Assert.True(scroller.ScrollableHeight > 0, "nothing to scroll");
+        Assert.Equal(Visibility.Visible, scroller.ComputedVerticalScrollBarVisibility);
+        Assert.True(scroller.ActualHeight + scroller.TranslatePoint(new Point(), side).Y <= 700, "it runs past the window");
+        AssertInSight("OverhangsPanel");
+
+        scroller.ScrollToEnd();
+        Settle();
+        model.BeginProfileCommand.Execute(null);
+        Settle();
+        AssertInSight("ProfilePanel");
+        if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder) Save(side, Path.Combine(folder, "side-whole.png"));
+
+        void AssertInSight(string id)
+        {
+            var panel = Under<Border>(scroller).Single(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == id);
+            Assert.True(panel.IsVisible, id);
+            double top = panel.TranslatePoint(new Point(), scroller).Y;
+            Assert.InRange(top, -1, scroller.ViewportHeight - Math.Min(panel.ActualHeight, scroller.ViewportHeight - 1));
+        }
+    }, wholeSide: true);
+
+    private static IEnumerable<T> Under<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T found) yield return found;
+            foreach (var inner in Under<T>(child)) yield return inner;
+        }
+    }
+
     private static string Resource(string name)
     {
         using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)!);
@@ -217,7 +268,7 @@ public class RibbonRowTests(ITestOutputHelper output)
     private static void Settle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
 
     /// <summary>Not the window itself, which has a 3D view in it: its resources and its ribbon, without the clicks.</summary>
-    private static void OnTheRibbon(Action<TabControl, Window, MainViewModel> test)
+    private static void OnTheRibbon(Action<TabControl, Window, MainViewModel> test, bool wholeSide = false)
     {
         string text = Resource("MainWindow.xaml");
         string resources = Regex.Match(text, "<Window.Resources>(.*?)</Window.Resources>", RegexOptions.Singleline).Groups[1].Value;
@@ -226,7 +277,7 @@ public class RibbonRowTests(ITestOutputHelper output)
         string ribbon = text[from..(text.IndexOf("</TabControl>", custom, StringComparison.Ordinal) + "</TabControl>".Length)];
         string bar = Between("<Border x:Name=\"ClassicToolBar\"", "<!-- Classic or Advanced:");
         // Every row of every tool at once, whatever it waits for.
-        string tools = string.Concat(Regex.Matches(text, "^( +)<Border view:ToolStrip.IsSection=\"True\" Grid.Row.*?^\\1</Border>", RegexOptions.Singleline | RegexOptions.Multiline)
+        string tools = string.Concat(Regex.Matches(text, "^( +)<Border view:ToolStrip.IsSection=\"True\" Margin.*?^\\1</Border>", RegexOptions.Singleline | RegexOptions.Multiline)
             .Select(m => Regex.Replace(Regex.Replace(m.Value, "<Border.Style>.*?</Border.Style>", "", RegexOptions.Singleline), "\\sVisibility=\"\\{Binding[^\"]*\"", "")));
         bar = Regex.Replace(bar, "MinHeight=\"[^\"]*\"", "");
         string Between(string first, string next)
@@ -238,6 +289,12 @@ public class RibbonRowTests(ITestOutputHelper output)
         // And the properties of what is selected, under the list of objects.
         int at = text.LastIndexOf("<Expander", text.IndexOf("\"PropertiesSection\"", StringComparison.Ordinal), StringComparison.Ordinal);
         tools += $"<Border Margin=\"0,10,0,0\" Padding=\"10\" Background=\"#FFFAFAFB\">{text[at..(text.IndexOf("</Expander>", at, StringComparison.Ordinal) + 11)]}</Border>";
+        string side = wholeSide ? Between("<Border x:Name=\"SidePanel\"", "<!-- The side panel's edge") : $"""
+            <Border x:Name="SidePanel" Width="280" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#FFFAFAFB">
+              <Border.Resources>{switches}</Border.Resources>
+              <StackPanel>{tools}</StackPanel>
+            </Border>
+            """;
         string markup = $"""
             <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                   xmlns:view="clr-namespace:FastCraft3D.View;assembly=3DFastCraft" xmlns:model="clr-namespace:FastCraft3D.Model;assembly=3DFastCraft">
@@ -246,10 +303,7 @@ public class RibbonRowTests(ITestOutputHelper output)
                 {resources}
               </ResourceDictionary></Grid.Resources>
               {ribbon}
-              <Border x:Name="SidePanel" Width="280" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#FFFAFAFB">
-                <Border.Resources>{switches}</Border.Resources>
-                <StackPanel>{tools}</StackPanel>
-              </Border>
+              {side}
               {bar}
             </Grid>
             """;

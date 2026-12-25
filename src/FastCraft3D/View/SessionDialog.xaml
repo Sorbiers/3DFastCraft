@@ -4,6 +4,10 @@
         Title="History" Height="560" Width="760" MinWidth="560" MinHeight="380"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary Source="Dialogs.xaml" />
+    </Window.Resources>
+
 
     <Grid Margin="18,14,18,14">
         <Grid.RowDefinitions>

@@ -130,7 +130,7 @@ public partial class ExportDialog : Window
         return (sunk.Count == 1
                    ? $"{sunk[0].Name} reaches {deepest} below the plate"
                    : $"{sunk.Count} objects reach below the plate, {sunk[0].Name} the furthest at {deepest}")
-               + " - a slicer may cut that off. Tick Drop to the build plate to lift everything clear.";
+               + " - a slicer may cut that off. Turn on Drop to the build plate to lift everything clear.";
     }
 
     private void OnExport(object sender, RoutedEventArgs e)

@@ -123,6 +123,119 @@ public class GizmoControllerTests
         });
     }
 
+    // --- Sizes written on the box -------------------------------------------------------
+
+    /// <summary>From the front right, above: all three ways show.</summary>
+    private sealed class CornerProjector(double pixelsPerMm) : IScreenProjector
+    {
+        public bool TryProject(Vector3 world, out Point screen)
+        {
+            screen = new Point(500 + (world.X * 0.8 - world.Y * 0.6) * pixelsPerMm * -1, 400 + (world.X * 0.3 + world.Y * 0.4 - world.Z * 0.85) * pixelsPerMm);
+            return true;
+        }
+
+        public Vector3 ViewDirection => new(-0.6f, -0.6f, -0.5f);
+        public bool IsReady => true;
+    }
+
+    private static List<(string Text, Rect At)> Sizes(Canvas canvas) => canvas.Children.OfType<Border>()
+        .Where(b => b.Visibility == Visibility.Visible)
+        .Select(b => (((TextBlock)b.Child).Text, new Rect(new Point(Canvas.GetLeft(b), Canvas.GetTop(b)), b.DesiredSize))).ToList();
+
+    [Fact]
+    public void EachSizeStandsOnASideThatRunsItsWayAndFollowsTheDrag() => RunSta(() =>
+    {
+        var scene = new Scene();
+        var part = new SceneObject("Part", Primitives.Box(40, 30, 20)) { IsSelected = true };
+        scene.Objects.Add(part);
+        var canvas = new Canvas();
+        var gizmo = new GizmoController(canvas, new FrontProjector(), scene, new UndoStack(scene)) { Mode = GizmoMode.Scale };
+        gizmo.Rebuild();
+
+        // From the front the depth is seen end on, and has no side to stand on.
+        var shown = Sizes(canvas);
+        Assert.Equal(["40 mm", "20 mm"], shown.Select(s => s.Text));
+        // The width under the part, the height at its side.
+        Assert.Equal((500.0, 440.0), (Math.Round(shown[0].At.X + shown[0].At.Width / 2), Math.Round(shown[0].At.Y + shown[0].At.Height / 2)));
+        Assert.Equal((580.0, 400.0), (Math.Round(shown[1].At.X + shown[1].At.Width / 2), Math.Round(shown[1].At.Y + shown[1].At.Height / 2)));
+
+        var right = canvas.Children.OfType<FrameworkElement>().Where(h => (h.ToolTip as string) == "Drag to resize along X").MaxBy(Canvas.GetLeft)!;
+        Assert.True(gizmo.TryBeginDrag(new Point(600, 400), right));
+        gizmo.ContinueDrag(new Point(620, 400));
+        Assert.Equal($"{part.SizeX:0.##} mm", Sizes(canvas)[0].Text);
+        Assert.NotEqual("40 mm", Sizes(canvas)[0].Text);
+        gizmo.EndDrag();
+        Assert.Equal($"{part.SizeX:0.##} mm", Sizes(canvas)[0].Text);
+    });
+
+    [Theory]
+    [InlineData(6.0)]
+    [InlineData(1.0)]
+    [InlineData(0.7)]
+    public void AllThreeCanBeReadHoweverSmallThePartIsOnScreen(double pixelsPerMm) => RunSta(() =>
+    {
+        var scene = new Scene();
+        scene.Objects.Add(new SceneObject("Part", Primitives.Box(40, 30, 20)) { IsSelected = true });
+        var canvas = new Canvas();
+        var gizmo = new GizmoController(canvas, new CornerProjector(pixelsPerMm), scene, new UndoStack(scene)) { Mode = GizmoMode.Scale };
+        gizmo.Rebuild();
+
+        var shown = Sizes(canvas);
+        Assert.Equal(["40 mm", "30 mm", "20 mm"], shown.Select(s => s.Text));
+        for (int i = 0; i < 3; i++)
+            for (int j = i + 1; j < 3; j++) Assert.False(shown[i].At.IntersectsWith(shown[j].At), $"{shown[i]} over {shown[j]}");
+
+        // For looking at: FC_RIBBON names a folder to put a picture in.
+        if (Environment.GetEnvironmentVariable("FC_RIBBON") is not { Length: > 0 } folder) return;
+        canvas.Background = System.Windows.Media.Brushes.LightGray;
+        canvas.Measure(new Size(1000, 800));
+        canvas.Arrange(new Rect(0, 0, 1000, 800));
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(1000, 800, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(canvas);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var to = System.IO.File.Create(System.IO.Path.Combine(folder, $"sizes-{pixelsPerMm}.png"));
+        png.Save(to);
+    });
+
+    /// <summary>A thin plate's height is a few pixels, and as much worth reading as the rest.</summary>
+    [Fact]
+    public void AThinPlateHasItsHeightWrittenOnItAndADotHasNothing() => RunSta(() =>
+    {
+        var scene = new Scene();
+        scene.Objects.Add(new SceneObject("Plate", Primitives.Box(100, 80, 1.2f)) { IsSelected = true });
+        List<(string Text, Rect At)> At(double pixelsPerMm)
+        {
+            var canvas = new Canvas();
+            new GizmoController(canvas, new CornerProjector(pixelsPerMm), scene, new UndoStack(scene)) { Mode = GizmoMode.Scale }.Rebuild();
+            return Sizes(canvas);
+        }
+
+        Assert.Equal(["100 mm", "80 mm", "1.2 mm"], At(3).Select(s => s.Text));
+        Assert.Empty(At(0.05));
+    });
+
+    [Fact]
+    public void SizesAreInTheUnitChosenOnlyWhileResizingAndNotWhenTurnedOff() => RunSta(() =>
+    {
+        var scene = new Scene();
+        scene.Objects.Add(new SceneObject("Part", Primitives.Box(25.4f, 30, 20)) { IsSelected = true });
+        var canvas = new Canvas();
+        var gizmo = new GizmoController(canvas, new CornerProjector(4), scene, new UndoStack(scene)) { Mode = GizmoMode.Scale, Length = mm => FormattableString.Invariant($"{mm / 25.4f:0.##} in") };
+        gizmo.Rebuild();
+        Assert.Equal("1 in", Sizes(canvas)[0].Text);
+        // A click goes through them, to the part or a handle.
+        Assert.All(canvas.Children.OfType<Border>(), b => Assert.False(b.IsHitTestVisible));
+
+        gizmo.ShowSizes = false;
+        Assert.Empty(Sizes(canvas));
+        Assert.Equal(15, gizmo.HandleCount);
+        gizmo.ShowSizes = true;
+        Assert.Equal(3, Sizes(canvas).Count);
+        gizmo.Mode = GizmoMode.Move;
+        Assert.Empty(Sizes(canvas));
+    });
+
     // --- Dragging ---------------------------------------------------------------------
 
     /// <summary>Reaches into the canvas for the handle a real click would have landed on.</summary>

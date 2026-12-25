@@ -60,6 +60,74 @@
         </Style.Triggers>
     </Style>
 
+    <!-- A choice as a tile with a picture of what it does: over its name in the side panel, before it
+         in Classic's bar, which is one line high. One template for the round choices and for those of
+         which several can be on. The tiles of a setting go in a Choices, which makes them equal. -->
+    <ControlTemplate x:Key="PictureTile" TargetType="ToggleButton">
+        <Border x:Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                CornerRadius="3" Padding="6,4" MinWidth="52">
+            <StackPanel x:Name="Stack" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Viewbox x:Name="Picture" Width="28" Height="28" HorizontalAlignment="Center">
+                    <Canvas Width="24" Height="24">
+                        <Path Data="{TemplateBinding view:Pictogram.Solid}" Fill="{DynamicResource ChoiceFill}" />
+                        <Path Data="{TemplateBinding view:Pictogram.Lines}" Stroke="{DynamicResource ChoiceInk}" StrokeThickness="1.1"
+                              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Canvas>
+                </Viewbox>
+                <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="11.5" Margin="0,3,0,0"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource ChoiceInk}" />
+            </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="view:Pictogram.Alone" Value="True">
+                <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Chrome" Property="Padding" Value="0,5" />
+                <Setter TargetName="Picture" Property="Width" Value="22" />
+                <Setter TargetName="Picture" Property="Height" Value="22" />
+            </Trigger>
+            <Trigger Property="view:ColumnFlow.Strip" Value="True">
+                <Setter TargetName="Label" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Stack" Property="Orientation" Value="Horizontal" />
+                <Setter TargetName="Picture" Property="Width" Value="22" />
+                <Setter TargetName="Picture" Property="Height" Value="22" />
+                <Setter TargetName="Label" Property="Margin" Value="8,0,0,0" />
+                <Setter TargetName="Label" Property="FontSize" Value="13" />
+                <Setter TargetName="Chrome" Property="Padding" Value="9,5" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceHover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceChosen}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ChoiceChosenEdge}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="PictureRadio" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="Template" Value="{StaticResource PictureTile}" />
+    </Style>
+    <Style x:Key="PictureCheck" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="Template" Value="{StaticResource PictureTile}" />
+    </Style>
+    <!-- Only the picture, for a table whose columns carry the names. -->
+    <Style x:Key="PictureOnlyRadio" TargetType="RadioButton" BasedOn="{StaticResource PictureRadio}">
+        <Setter Property="view:Pictogram.Alone" Value="True" />
+        <Setter Property="Width" Value="52" />
+        <Setter Property="Margin" Value="2,0" />
+        <Style.Triggers>
+            <Trigger Property="view:ColumnFlow.Strip" Value="True">
+                <Setter Property="Width" Value="Auto" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- A box to type in: white, thin-edged and a little rounded, as the tiles beside it are. The edge
          is the box's own brush, so a tool can still turn it red. -->
     <SolidColorBrush x:Key="FieldEdge" Color="#FFC3C9D1" />

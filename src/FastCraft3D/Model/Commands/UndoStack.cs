@@ -141,6 +141,26 @@ public sealed class UndoStack
         Stepped?.Invoke("Redo " + command.Label);
     }
 
+    /// <summary>
+    /// Makes these steps one, so a single undo takes them all back - an answer of the chat's, which may
+    /// have been twenty. Only when they are the last there are, one on another: a step of somebody
+    /// else's among them cannot be stepped over, and taking it back with them would lose their work.
+    /// </summary>
+    /// <returns>Whether those still in the history are now one step.</returns>
+    public bool Join(IReadOnlySet<IUndoableCommand> steps, string label)
+    {
+        int from = done.Count;
+        while (from > 0 && steps.Contains(done[from - 1])) from--;
+        if (done.Take(from).Any(steps.Contains)) return false;
+
+        var own = done.GetRange(from, done.Count - from);
+        if (own.Count < 2) return true;
+        done.RemoveRange(from, own.Count);
+        done.Add(new CompoundCommand(label, own));
+        Changed?.Invoke();
+        return true;
+    }
+
     public void Clear()
     {
         done.Clear();

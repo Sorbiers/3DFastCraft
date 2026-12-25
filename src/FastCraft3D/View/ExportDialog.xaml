@@ -4,24 +4,16 @@
         Title="Export" SizeToContent="Height" Width="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="#FFF7F7F8">
-
     <Window.Resources>
-        <Style x:Key="GroupHeader" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#FF33373D" />
-            <Setter Property="Margin" Value="0,14,0,6" />
-        </Style>
-        <Style TargetType="RadioButton">
-            <Setter Property="Margin" Value="2,3" />
-            <Setter Property="Foreground" Value="#FF33383F" />
-        </Style>
+        <ResourceDictionary Source="Dialogs.xaml" />
     </Window.Resources>
+
 
     <StackPanel Margin="18,14,18,14">
         <TextBlock Text="What to export" Style="{StaticResource GroupHeader}" Margin="0,0,0,6" />
         <RadioButton x:Name="ScopeAll" GroupName="Scope" IsChecked="True" Checked="OnOptionChanged" />
         <RadioButton x:Name="ScopeSelected" GroupName="Scope" Checked="OnOptionChanged" />
-        <CheckBox x:Name="ByPlate" Margin="2,8,2,2" Foreground="#FF33383F"
+        <CheckBox x:Name="ByPlate" Margin="0,8,0,0"
                   ToolTip="A file for each plate in use, named with its number - for a slicer such as Bambu Studio, which takes plates one file at a time"
                   Checked="OnByPlateChanged" Unchecked="OnByPlateChanged" />
 
@@ -35,7 +27,7 @@
         <RadioButton x:Name="Format3mf" GroupName="Format"
                      Content="3MF - keeps parts, names, colors and filaments" Checked="OnOptionChanged" />
 
-        <CheckBox x:Name="DropToPlate" Margin="2,16,2,2" Foreground="#FF33383F"
+        <CheckBox x:Name="DropToPlate" Margin="0,16,0,0"
                   Content="Drop to the build plate"
                   ToolTip="Move everything together so the lowest point rests on Z = 0"
                   Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
