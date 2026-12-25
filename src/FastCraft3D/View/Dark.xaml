@@ -71,6 +71,7 @@
     <SolidColorBrush x:Key="ButtonPlain" Color="#FF3A4047" />
     <SolidColorBrush x:Key="EdgePlain" Color="#FF59616C" />
     <SolidColorBrush x:Key="EdgeList" Color="#FF59616C" />
+    <SolidColorBrush x:Key="EdgeDot" Color="#80FFFFFF" />
     <SolidColorBrush x:Key="PinInk" Color="#FF7DB1EC" />
     <SolidColorBrush x:Key="SliderTrack" Color="#FF454C56" />
     <SolidColorBrush x:Key="SliderTrackEdge" Color="#FF59616C" />

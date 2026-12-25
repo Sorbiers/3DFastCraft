@@ -1842,7 +1842,7 @@
                                     </Path>
                                 </Button>
                                 <Ellipse x:Name="AssemblyBubble" DockPanel.Dock="Left" Width="11" Height="11" Margin="4,0,4,0"
-                                         Stroke="#40000000" StrokeThickness="1"
+                                         Stroke="{DynamicResource EdgeDot}" StrokeThickness="1"
                                          Fill="{Binding Colour, Converter={StaticResource ColourToBrush}}" />
                                 <!-- Lined up with the parts' own: the whole assembly at once. Dark
                                      while any part is hidden or locked; showing hidden or locked
@@ -1915,7 +1915,7 @@
                                         Command="{Binding DataContext.PickObjectColourCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}" AutomationProperties.Name="Colour"
                                         ToolTip="Color: pick one for this object, or for the whole selection when it is part of it">
-                                    <Ellipse x:Name="ColourBubble" Width="11" Height="11" Stroke="#40000000" StrokeThickness="1"
+                                    <Ellipse x:Name="ColourBubble" Width="11" Height="11" Stroke="{DynamicResource EdgeDot}" StrokeThickness="1"
                                              Fill="{Binding Colour, Converter={StaticResource ColourToBrush}}" />
                                 </Button>
                                 <TextBlock x:Name="NameText" Text="{Binding Name}" Padding="2" TextTrimming="CharacterEllipsis" />

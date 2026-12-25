@@ -68,7 +68,7 @@ public class ThemeTests
     private static readonly Dictionary<string, int> WrittenOut = new()
     {
         ["AboutDialog.xaml"] = 1, ["ChatPanel.xaml"] = 2, ["ColourDialog.xaml"] = 13, ["Controls.xaml"] = 1, ["Dialogs.xaml"] = 3,
-        ["DrawingWindow.xaml"] = 3, ["FilamentsDialog.xaml"] = 1, ["LithophaneDialog.xaml"] = 1, ["MainWindow.xaml"] = 69,
+        ["DrawingWindow.xaml"] = 3, ["FilamentsDialog.xaml"] = 1, ["LithophaneDialog.xaml"] = 1, ["MainWindow.xaml"] = 67,
         ["ModeDialog.xaml"] = 3, ["StartDialog.xaml"] = 2,
     };
 
@@ -128,6 +128,19 @@ public class ThemeTests
             Assert.True(Contrast(dark["Ink"], dark[lit]) >= 4.5, $"Ink on {lit}: {Contrast(dark["Ink"], dark[lit]):0.0}");
         Assert.True(Contrast(dark["InkNote"], dark["Note"]) >= 4.5);
         Assert.True(Contrast(Colors.White, dark["SwitchOn"]) >= 4);
+    }
+
+    [Fact]
+    public void ABlackPartsDotAndAWhiteOnesCanBothBeSeenInTheObjectList()
+    {
+        foreach (string theme in new[] { "Light", "Dark" })
+        {
+            var tones = Colours(theme);
+            Color ring = tones["EdgeDot"], under = tones["Card"];
+            byte Over(byte top, byte below) => (byte)((top * ring.A + below * (255 - ring.A)) / 255);
+            var seen = Color.FromRgb(Over(ring.R, under.R), Over(ring.G, under.G), Over(ring.B, under.B));
+            Assert.True(Contrast(seen, under) >= 1.5, $"{theme}: {Contrast(seen, under):0.0}");
+        }
     }
 
     [Fact]

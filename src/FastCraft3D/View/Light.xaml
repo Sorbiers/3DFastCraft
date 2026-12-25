@@ -74,6 +74,7 @@
     <SolidColorBrush x:Key="ButtonPlain" Color="#FFDDDDDD" />
     <SolidColorBrush x:Key="EdgePlain" Color="#FF707070" />
     <SolidColorBrush x:Key="EdgeList" Color="#FFABADB3" />
+    <SolidColorBrush x:Key="EdgeDot" Color="#40000000" /> <!-- Round the dot of a part's own color, which may be the list's. -->
     <SolidColorBrush x:Key="PinInk" Color="#FF2F6FD0" />
     <SolidColorBrush x:Key="SliderTrack" Color="#FFE7EAEA" />
     <SolidColorBrush x:Key="SliderTrackEdge" Color="#FFD6D6D6" />

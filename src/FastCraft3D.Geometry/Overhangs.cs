@@ -19,6 +19,12 @@ public static class Overhangs
     /// <summary>How near the bed a face may be and still count as standing on it.</summary>
     internal const float OnTheBed = 0.05f;
 
+    /// <summary>
+    /// The shortest bridge worth telling of: about the width of one printed line. A carved model has slivers
+    /// of level faces narrower than that all over, and "54 bridges, the longest 0 mm" was said of one.
+    /// </summary>
+    public const float LeastBridge = 0.4f;
+
     /// <summary>Whether a world-space triangle overhangs past the angle.</summary>
     public static bool IsOverhang(Vector3 a, Vector3 b, Vector3 c, float angleDegrees, float bedZ = 0f)
     {
@@ -99,7 +105,7 @@ public static class Overhangs
         }
 
         return new(faces, bridged, area,
-            found.Where(b => b.Span <= bridge + 1e-3f && !b.Triangles.All(minor.Contains)).Select(b => b.Span).ToList(), found.Where(b => b.Span > bridge + 1e-3f && !b.Triangles.All(minor.Contains)).Select(b => b.Span).ToList(), small);
+            found.Where(b => b.Span >= LeastBridge - 1e-3f && b.Span <= bridge + 1e-3f && !b.Triangles.All(minor.Contains)).Select(b => b.Span).ToList(), found.Where(b => b.Span > bridge + 1e-3f && !b.Triangles.All(minor.Contains)).Select(b => b.Span).ToList(), small);
     }
 
     /// <summary>

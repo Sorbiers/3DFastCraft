@@ -168,6 +168,21 @@ public class PrintCheckTests
         Assert.Contains("The longest bridge is 40 mm, over the 10 mm allowed", wide.Said);
     }
 
+    [Fact]
+    public void ASlitNarrowerThanAPrintedLineIsNoBridgeToTellOf()
+    {
+        Mesh Slit(Mesh from, float x, float wide) => FastCraft3D.Generators.Shapes.Subtract(from,
+            FastCraft3D.Generators.Shapes.Box(x - wide / 2, -6, -1, x + wide / 2, 6, 20));
+        var block = FastCraft3D.Generators.Shapes.Box(-30, -5, 0, 30, 5, 30);
+
+        var slits = Of(Check(new SceneObject("Gate", Slit(Slit(block, -20, 0.05f), 20, 0.05f))), PrintConcern.Overhangs);
+        Assert.Equal(PrintState.Good, slits.State);
+        Assert.DoesNotContain("bridge", slits.Said);
+
+        var both = Of(Check(new SceneObject("Gate", Slit(Slit(block, -20, 0.05f), 10, 8f))), PrintConcern.Overhangs);
+        Assert.Contains("A bridge of 8 mm is short enough to print", both.Said);
+    }
+
     // --- The panel ---------------------------------------------------------------------------
 
     /// <summary>With the window's thread running, as the check goes away from it and comes back.</summary>
