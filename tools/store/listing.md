@@ -61,7 +61,7 @@ AS SIMPLE AS YOU LIKE
 Beginner mode shows only the first tools, Advanced shows them all, and Classic has a layout with its tools across the top. Work in millimeters or inches, in a light or dark window.
 
 AI, IF YOU WANT IT
-AI chat uses live generative AI. You choose the model and connect it yourself: one that runs on your own PC with LM Studio, or a service such as OpenAI, Gemini or Claude with your own key, which that company bills you for. It answers questions about your model and changes it when asked, and one Undo takes an answer back. A service on the internet is sent what you write and what it looks at in your scene. Its answers can be wrong, so check a part before you print it. To report an answer that is wrong or offensive, use Feedback on the File tab. Without AI chat, the app works in full and sends nothing.
+AI chat uses live generative AI. You choose the model and connect it yourself: one that runs on your own PC with LM Studio, or a service such as OpenAI, Gemini or Claude with your own key, which that company bills you for. It answers questions about your model and changes it when asked, and one Undo takes an answer back. A service on the internet is sent what you write and what it looks at in your scene. AI programs that speak MCP, such as Claude, ChatGPT or LM Studio, can build parts with the app too. AI answers can be wrong, so check a part before you print it. To report an answer that is wrong or offensive, use Feedback on the File tab. Without AI chat, the app works in full and sends nothing.
 
 Some parts are marked beta: they have not been proved in enough real prints yet.
 <!-- /description -->
@@ -96,6 +96,7 @@ Opens the model in your slicer in one step
 Versions and history kept with the project
 Opens STL, 3MF, OBJ, SVG, GLB and LAS; saves 3MF, STL and OBJ
 Optional AI chat about the open model, with a model on your PC or a service of your choice
+Works as an MCP server: AI programs such as Claude, ChatGPT or LM Studio can build and check parts with it
 <!-- /features -->
 
 ### Search terms
