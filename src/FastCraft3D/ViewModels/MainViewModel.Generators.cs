@@ -66,7 +66,7 @@ public sealed partial class MainViewModel
     /// </summary>
     private SceneObject? EditablePart =>
         Selected?.Recipe is not null ? Selected
-        : SelectedAssembly is { } assembly ? Scene.MembersOf(assembly).FirstOrDefault(o => o.Recipe is not null)
+        : SelectedAssembly is { } assembly ? MadeParts(assembly).FirstOrDefault(o => o.Recipe is not null)
         : null;
 
     private Printer CurrentPrinter => printer ??= PrinterProfile.Load();

@@ -1793,7 +1793,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             var selection = Scene.Selection;
             if (selection.Count == 0) return $"{Scene.Objects.Count} object(s) on the plate";
             if (selection.Count > 1)
-                return SelectedAssembly is { } assembly && Scene.IsWhollySelected(assembly) && selection.All(o => o.Assembly == assembly)
+                return SelectedAssembly is { } assembly && Scene.IsWhollySelected(assembly) && selection.All(o => o.IsIn(assembly))
                     ? $"{assembly.Name} - {selection.Count} objects selected"
                     : $"{selection.Count} objects selected";
 
@@ -6215,8 +6215,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
 
             RaisePrintFields();
-            Status = picked.Count == 1 && selection.All(o => o.Assembly == picked[0]) ? $"{picked[0].Name} on plate {wanted}"
-                : picked.Count > 1 && selection.All(o => o.Assembly is { IsSelected: true }) ? $"{picked.Count} assemblies on plate {wanted}"
+            Status = picked.Count == 1 && selection.All(o => o.IsIn(picked[0])) ? $"{picked[0].Name} on plate {wanted}"
+                : picked.Count > 1 && selection.All(o => o.PickedAssembly is not null) ? $"{picked.Count} assemblies on plate {wanted}"
                 : selection.Count == 1 ? $"On plate {wanted}"
                 : $"{selection.Count} objects on plate {wanted}";
         }
@@ -6891,7 +6891,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     /// <summary>One object by its own name; an assembly picked by its name, by that.</summary>
     private static string NameOfPick(IReadOnlyList<SceneObject> pick) =>
-        pick.Count > 1 && pick[0].Assembly is { } assembly ? $"{assembly.Name} ({pick.Count} parts)"
+        pick.Count > 1 && (pick[0].PickedAssembly ?? pick[0].Assembly) is { } assembly ? $"{assembly.Name} ({pick.Count} parts)"
         : pick.Count > 0 ? pick[^1].Name
         : "";
 
@@ -7703,9 +7703,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         // An assembly picked whole is set aside as one block, by its own width: stepped part by
         // part, each by its own width, it came out pulled apart.
-        var blocks = selection.Select(o => o.Assembly).OfType<Assembly>().Distinct()
-            .Where(Scene.IsWhollySelected)
-            .ToDictionary(a => a, a => offset ? Beside(selection.Where(o => o.Assembly == a)) : Vector3.Zero);
+        var blocks = AssemblyTools.Units(Scene, selection).Whole
+            .ToDictionary(a => a, a => offset ? Beside(selection.Where(o => o.IsIn(a))) : Vector3.Zero);
 
         var name = Namer();
         var made = new Dictionary<Assembly, Assembly>();
@@ -7713,9 +7712,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             var copy = o.Clone();
             copy.Name = name(o.Name);
-            if (o.Assembly is { } assembly && blocks.TryGetValue(assembly, out var shift))
+            if (blocks.Keys.FirstOrDefault(o.IsIn) is { } block)
             {
-                copy.Assembly = TwinOf(assembly, made);
+                var shift = blocks[block];
+                copy.Assembly = TwinOf(o.Assembly!, block, made);
                 copy.Position += shift;
                 copy.HomePosition = o.HomePosition + shift;
                 copy.HomeRotation = o.HomeRotation;
@@ -7731,10 +7731,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Undo.Execute(Added(offset ? "Duplicate" : "Duplicate in place", copies));
 
         // After the add, as for Paste: a heading picked while the parts were still arriving was let go.
-        foreach (var assembly in made.Values) assembly.IsSelected = true;
+        var outermost = made.Values.Where(a => a.Parent is null).ToList();
+        foreach (var assembly in outermost) assembly.IsSelected = true;
         RefreshSelection();
 
-        string what = made.Count == 1 && copies.All(o => o.Assembly is not null) ? $" {made.Values.First().Name}" : "";
+        string what = outermost.Count == 1 && copies.All(o => o.Assembly is not null) ? $" {outermost[0].Name}" : "";
         Status = offset ? $"Duplicated{what}" : $"Duplicated{what} in place";
     }
 
@@ -7744,14 +7745,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     /// <summary>
     /// The new assembly that copies of <paramref name="original"/>'s parts join: one per original
-    /// in each Paste or Duplicate, named apart from the plate and from the others made with it.
+    /// in each Paste or Duplicate, named apart from the plate and from the others made with it, and
+    /// standing in one another as the originals do - out to <paramref name="block"/>, the outermost
+    /// that is copied with every part.
     /// </summary>
-    private Assembly TwinOf(Assembly original, Dictionary<Assembly, Assembly> made)
+    private Assembly TwinOf(Assembly original, Assembly block, Dictionary<Assembly, Assembly> made)
     {
         if (!made.TryGetValue(original, out var twin))
             made[original] = twin = new Assembly(Scene.UniqueAssemblyName(original.Name, made.Values.Select(a => a.Name)))
             {
-                Colour = original.Colour
+                Colour = original.Colour, IsExpanded = original.IsExpanded,
+                Parent = original == block ? null : TwinOf(original.Parent!, block, made)
             };
         return twin;
     }
@@ -9025,9 +9029,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         var before = selection.Select(TransformState.Capture).ToList();
 
         // With Each off an assembly goes down as one block, so its parts keep their places relative
-        // to each other: set down one by one the roof would land on the plate beside the walls.
+        // to each other: set down one by one the roof would land on the plate beside the walls. The
+        // outermost of several, unless one inside it was picked by its name.
         // A part outside any assembly, and every part with Each on, is set down by itself.
-        foreach (var block in selection.GroupBy(o => o.Assembly is { } assembly && !EachOnItsOwn ? (object)assembly : o))
+        foreach (var block in selection.GroupBy(o => o.Assembly is { } assembly && !EachOnItsOwn ? (object)(o.PickedAssembly ?? assembly.Top) : o))
         {
             var parts = block.ToList();
             float bottom = parts.Min(o => o.WorldBounds.Min.Z);
@@ -9510,14 +9515,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private List<SceneObject> Clipped(IReadOnlyList<SceneObject> selection)
     {
         var standIns = new Dictionary<Assembly, Assembly>();
+        var blocks = AssemblyTools.Units(Scene, selection).Whole;
+        Assembly StandIn(Assembly a, Assembly block) => standIns.TryGetValue(a, out var standIn) ? standIn
+            : standIns[a] = new Assembly(a.Name) { Colour = a.Colour, IsExpanded = a.IsExpanded, Parent = a == block ? null : StandIn(a.Parent!, block) };
+
         return selection.Select(o =>
         {
             var copy = o.Clone();
-            if (o.Assembly is { } assembly && Scene.IsWhollySelected(assembly))
+            if (blocks.FirstOrDefault(o.IsIn) is { } block)
             {
-                if (!standIns.TryGetValue(assembly, out var standIn))
-                    standIns[assembly] = standIn = new Assembly(assembly.Name) { Colour = assembly.Colour };
-                copy.Assembly = standIn;
+                copy.Assembly = StandIn(o.Assembly!, block);
                 copy.HomePosition = o.HomePosition;
                 copy.HomeRotation = o.HomeRotation;
             }
@@ -9570,7 +9577,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             // Joined before it is on the plate, so the list is built with the heading in place.
             if (source.Assembly is { } held)
             {
-                copy.Assembly = TwinOf(held, made);
+                copy.Assembly = TwinOf(held, held.Top, made);
                 copy.HomePosition = source.HomePosition;
                 copy.HomeRotation = source.HomeRotation;
             }
@@ -9582,13 +9589,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         // Picked by its heading, as an assembly clicked in the view is. Not before: the parts
         // join the plate one at a time, and the first one in alone let go of a heading set early.
-        foreach (var assembly in made.Values) assembly.IsSelected = true;
+        var outermost = made.Values.Where(a => a.Parent is null).ToList();
+        foreach (var assembly in outermost) assembly.IsSelected = true;
         RefreshSelection();
 
         // Said plainly, because what has just landed is invisible when it has landed on top of
         // what it was copied from - and it is the paste that is selected, so a drag moves it.
-        Status = made.Count == 1 && pasted.All(o => o.Assembly is not null)
-            ? $"Pasted {made.Values.First().Name} where it came from"
+        Status = outermost.Count == 1 && pasted.All(o => o.Assembly is not null)
+            ? $"Pasted {outermost[0].Name} where it came from"
             : pasted.Count == 1
                 ? "Pasted 1 object where it came from"
                 : $"Pasted {pasted.Count} objects where they came from";

@@ -13,7 +13,7 @@ namespace FastCraft3D.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    private ICommand? assemble, reassemble, updateAssembly, ungroupAssembly, leaveAssembly;
+    private ICommand? assemble, reassemble, updateAssembly, ungroupAssembly, leaveAssembly, putInto;
     private ICommand? setAssemblyColour, pickAssemblyColour, foldAssembly, foldAll, hideAssembly, lockAssembly;
 
     /// <summary>
@@ -41,6 +41,21 @@ public sealed partial class MainViewModel
 
     /// <summary>The selected parts out of their assemblies, standing where they are. An assembly left with nothing is gone from the list.</summary>
     public ICommand LeaveAssemblyCommand => leaveAssembly ??= RelayCommand.Simple(LeaveAssembly, () => Scene.Selection.Any(o => o.Assembly is not null));
+
+    /// <summary>The selection into an assembly that is there already, given as the parameter: from the menu on the list.</summary>
+    public ICommand PutIntoAssemblyCommand => putInto ??= new RelayCommand(p => { if (p is Assembly a && AssembliesToPutInto.Contains(a)) PutInto(a); });
+
+    /// <summary>Those the selection can go into: not one it is all in already, nor one that would then stand in itself.</summary>
+    public IReadOnlyList<Assembly> AssembliesToPutInto
+    {
+        get
+        {
+            var selection = Scene.Selection;
+            var (whole, loose) = AssemblyTools.Units(Scene, selection);
+            return Scene.Assemblies.Where(a => !whole.Any(a.IsWithin)
+                && (whole.Any(w => w.Parent != a) || loose.Any(o => o.Assembly != a))).ToList();
+        }
+    }
 
     public ICommand UngroupAssemblyCommand => ungroupAssembly ??= RelayCommand.Simple(UngroupAssemblies, () => Scene.Assemblies.Any(a => a.IsSelected));
 
@@ -153,27 +168,44 @@ public sealed partial class MainViewModel
     private void RebuildListRows()
     {
         var wanted = new List<object>();
-        var listed = new HashSet<Assembly>();
-        var objects = Scene.Objects;
+        var counts = new Dictionary<Assembly, int>();
 
-        foreach (var o in objects)
+        // What stands directly in each assembly, and in none, in the order of the first part of it.
+        var outside = new List<object>();
+        var inside = new Dictionary<Assembly, List<object>>();
+        foreach (var o in Scene.Objects)
         {
+            foreach (var a in o.Assembly?.Outward ?? []) counts[a] = counts.GetValueOrDefault(a) + 1;
+
             // Filtered out, it is not listed; an assembly is, from the first of its parts that is.
             if (!Listed(o)) continue;
 
-            if (o.Assembly is not { } a)
+            object item = o;
+            var around = o.Assembly;
+            while (around is not null)
             {
-                wanted.Add(o);
-                continue;
+                bool known = inside.TryGetValue(around, out var there);
+                if (!known) inside[around] = there = [];
+                there!.Add(item);
+                if (known) break;
+                (item, around) = (around, around.Parent);
             }
-
-            if (!listed.Add(a)) continue;
-
-            var members = objects.Where(m => m.Assembly == a).ToList();
-            a.MemberCount = members.Count;
-            wanted.Add(a);
-            if (a.IsExpanded) wanted.AddRange(members.Where(Listed));
+            if (around is null) outside.Add(item);
         }
+
+        void Lay(List<object> items, int depth)
+        {
+            foreach (var item in items)
+            {
+                wanted.Add(item);
+                if (item is SceneObject o) o.Depth = depth;
+                if (item is not Assembly a) continue;
+                a.Depth = depth;
+                a.MemberCount = counts[a];
+                if (a.IsExpanded) Lay(inside[a], depth + 1);
+            }
+        }
+        Lay(outside, 0);
 
         Raise(nameof(HasAssemblies));
         if (IsListFiltered) Raise(nameof(ListFilterSummary));
@@ -218,7 +250,8 @@ public sealed partial class MainViewModel
     {
         foreach (var a in Scene.Assemblies)
         {
-            if (a.IsSelected && !Scene.IsWhollySelected(a)) a.IsSelected = false;
+            // Nor by its own name when one round it is picked by its: that one is what was picked.
+            if (a.IsSelected && (!Scene.IsWhollySelected(a) || a.Outward.Skip(1).Any(o => o.IsSelected))) a.IsSelected = false;
 
             var members = Scene.MembersOf(a);
             a.AnyHidden = members.Any(o => o.IsHidden);
@@ -229,7 +262,7 @@ public sealed partial class MainViewModel
 
         RefreshTints();
         foreach (var o in Scene.Objects)
-            o.InPickedAssembly = o.IsSelected && o.Assembly is { IsSelected: true };
+            o.InPickedAssembly = o.IsSelected && o.PickedAssembly is not null;
 
         Raise(nameof(SelectedAssembly));
         Raise(nameof(AssemblyName));
@@ -238,7 +271,10 @@ public sealed partial class MainViewModel
 
     /// <summary>How the selected assembly's parts were made, when a generator made them: its panel offers Edit settings.</summary>
     public FastCraft3D.Geometry.Recipe? AssemblyRecipe =>
-        SelectedAssembly is { } a ? Scene.MembersOf(a).Select(o => o.Recipe).FirstOrDefault(r => r is not null) : null;
+        SelectedAssembly is { } a ? MadeParts(a).Select(o => o.Recipe).FirstOrDefault(r => r is not null) : null;
+
+    /// <summary>The parts a set's settings are asked of: those of this assembly itself. A room with a chest and a door in it is neither.</summary>
+    private IEnumerable<SceneObject> MadeParts(Assembly a) => Scene.Objects.Where(o => o.Assembly == a);
 
     private void Assemble()
     {
@@ -249,19 +285,21 @@ public sealed partial class MainViewModel
         // than all of it going into a new one and the old one's name and colour being lost.
         if (SelectedAssembly is { } target)
         {
-            var joining = selection.Where(o => o.Assembly != target).ToList();
+            var joining = selection.Where(o => !o.IsIn(target)).ToList();
             if (joining.Count == 0)
             {
                 Status = $"Everything selected is in {target.Name} already - select more objects to add them to it";
                 return;
             }
 
-            Undo.Execute(AssemblyTools.Join(target, joining));
-            Scene.SelectAssembly(target);
-            RefreshSelection();
-            Status = joining.Count == 1
-                ? $"Added {joining[0].Name} to {target.Name}"
-                : $"Added {joining.Count} objects to {target.Name}";
+            PutInto(target, joining);
+            return;
+        }
+
+        var (whole, loose) = AssemblyTools.Units(Scene, selection);
+        if (whole is [var only] && loose.Count == 0)
+        {
+            Status = $"Everything selected is in {only.Name} already - select more objects or assemblies to put together with it";
             return;
         }
 
@@ -270,7 +308,34 @@ public sealed partial class MainViewModel
         RefreshSelection();
         Status = selection.Count == 1
             ? $"Made {made.Name} from {selection[0].Name} - click its name in the list to select it"
-            : $"Made {made.Name} from {selection.Count} objects - click its name in the list to select them all";
+            : $"Made {made.Name} from {Said(whole, loose)} - click its name in the list to select them all";
+    }
+
+    /// <summary>What was put together, assemblies by how many there are and not by their parts.</summary>
+    private static string Said(IReadOnlyList<Assembly> whole, IReadOnlyList<SceneObject> loose)
+    {
+        string assemblies = whole.Count == 0 ? "" : whole.Count == 1 ? whole[0].Name : $"{whole.Count} assemblies";
+        string objects = loose.Count == 0 ? "" : loose.Count == 1 ? loose[0].Name : $"{loose.Count} objects";
+        return assemblies.Length > 0 && objects.Length > 0 ? $"{assemblies} and {objects}" : assemblies + objects;
+    }
+
+    private void PutInto(Assembly target, IReadOnlyList<SceneObject>? objects = null)
+    {
+        // What is in it already, among others that are not, stays as it is.
+        objects ??= Scene.Selection.Where(o => o.Assembly != target).ToList();
+        var (whole, loose) = AssemblyTools.Units(Scene, objects);
+        whole = whole.Where(a => a.Parent != target).ToList();
+        objects = objects.Where(o => loose.Contains(o) || whole.Any(o.IsIn)).ToList();
+        if (objects.Count == 0) return;
+
+        Undo.Execute(AssemblyTools.Join(Scene, target, objects));
+        // The list opened to where they went, or they would seem to be gone.
+        foreach (var a in target.Outward) a.IsExpanded = true;
+        RebuildListRows();
+        Scene.ClearSelection();
+        Scene.SelectAssembly(target);
+        RefreshSelection();
+        Status = $"Added {Said(whole, loose)} to {target.Name}";
     }
 
     private void Reassemble()
@@ -300,30 +365,43 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// Every assembly picked by its name taken apart, as one step - from the panel's button, and
-    /// from Ungroup, which does this rather than split meshes while an assembly is picked.
+    /// Out by one: a part from the assembly it is in, and one picked by its name that stands in
+    /// another out of that one, as it is.
     /// </summary>
     private void LeaveAssembly()
     {
-        var leaving = Scene.Selection.Where(o => o.Assembly is not null).ToList();
-        if (leaving.Count == 0) return;
+        var whole = Scene.Assemblies.Where(a => a is { IsSelected: true, Parent: not null }).ToList();
+        var leaving = Scene.Selection.Where(o => o.Assembly is not null && !whole.Any(o.IsIn)).ToList();
+        if (leaving.Count + whole.Count == 0) return;
 
-        Undo.Execute(new MembershipCommand("Leave assembly", leaving,
-            leaving.Select(Membership.Of).ToList(), leaving.Select(_ => Membership.None).ToList()));
+        var around = whole.Select(a => a.Parent!.Parent).Concat(leaving.Select(o => o.Assembly!.Parent)).Distinct().ToList();
+        Undo.Execute(AssemblyTools.Leave(leaving, whole));
         RefreshSelection();
-        Status = leaving.Count == 1 ? $"{leaving[0].Name} is on its own again" : $"{leaving.Count} objects are on their own again";
+        string who = Said(whole, leaving);
+        bool one = whole.Count + leaving.Count == 1;
+        Status = around is [{ } now] ? $"{who} {(one ? "is" : "are")} in {now.Name} now"
+            : around is [null] ? $"{who} {(one ? "is on its" : "are on their")} own again"
+            : $"{who} left the assembly";
     }
 
+    /// <summary>
+    /// Every assembly picked by its name taken apart, as one step - from the panel's button, and
+    /// from Ungroup, which does this rather than split meshes while an assembly is picked.
+    /// </summary>
     private void UngroupAssemblies()
     {
         var picked = Scene.Assemblies.Where(a => a.IsSelected).ToList();
         if (picked.Count == 0) return;
 
         int count = picked.Sum(a => Scene.MembersOf(a).Count);
+        int within = Scene.Assemblies.Count(a => a.Parent is { } p && picked.Contains(p));
+        var parent = picked.Count == 1 ? picked[0].Parent : null;
         foreach (var a in picked) a.IsSelected = false;
         Undo.Execute(AssemblyTools.Ungroup(Scene, picked));
         RefreshSelection();
-        Status = picked.Count == 1
+        Status = parent is not null ? $"Ungrouped {picked[0].Name} - what was in it is in {parent.Name} now, where it was"
+            : within > 0 ? $"Ungrouped {(picked.Count == 1 ? picked[0].Name : $"{picked.Count} assemblies")} - the assemblies in it stay as they are"
+            : picked.Count == 1
             ? $"Ungrouped {picked[0].Name} - its {count} objects are on their own again, where they were"
             : $"Ungrouped {picked.Count} assemblies - their {count} objects are on their own again, where they were";
     }

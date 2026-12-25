@@ -35,16 +35,17 @@ public sealed class Scene
     public void NotifyAssembliesChanged() => AssembliesChanged?.Invoke();
 
     /// <summary>
-    /// The assemblies with a part on the plate, in the order their first parts are listed. Worked
+    /// The assemblies with a part on the plate, in the order their first parts are listed and each
+    /// before those that stand in it. Worked
     /// out from the parts each time, because that is where membership is kept - an assembly whose
     /// parts have all been deleted is simply not here, and is back when the delete is undone.
     /// </summary>
     public IReadOnlyList<Assembly> Assemblies =>
-        Objects.Select(o => o.Assembly).OfType<Assembly>().Distinct().ToList();
+        Objects.SelectMany(o => o.Assembly?.Outward.Reverse() ?? []).Distinct().ToList();
 
-    /// <summary>The parts of an assembly that are on the plate, in list order.</summary>
+    /// <summary>The parts of an assembly that are on the plate, those of the assemblies in it among them, in list order.</summary>
     public IReadOnlyList<SceneObject> MembersOf(Assembly assembly) =>
-        Objects.Where(o => o.Assembly == assembly).ToList();
+        Objects.Where(o => o.IsIn(assembly)).ToList();
 
     /// <summary>
     /// Selects every part of an assembly as one pick, and marks the assembly itself selected.
@@ -59,22 +60,25 @@ public sealed class Scene
 
     /// <summary>
     /// Picks an object in the viewport: with the rest of its assembly if it is in one, as one pick,
-    /// or alone otherwise. A part of an assembly is picked by clicking any of them; one on its own
-    /// is picked by its row in the list, or with Alt held.
+    /// or alone otherwise. Of several one in another, the outermost: the ones inside are picked by
+    /// their headings in the list. A part on its own is picked by its row there, or with Alt held.
     /// </summary>
     public void SelectWithMates(SceneObject target)
     {
-        if (target.Assembly is { } assembly) SelectAssembly(assembly);
+        if (target.Assembly?.Top is { } assembly) SelectAssembly(assembly);
         else target.IsSelected = true;
     }
 
     /// <summary>Lets go of an object and, if it is in an assembly, of the rest of it, which goes dark in the list.</summary>
     public void ReleaseWithMates(SceneObject target)
     {
-        if (target.Assembly is { } assembly)
+        if (target.Assembly?.Top is { } assembly)
         {
-            foreach (var o in MembersOf(assembly)) o.IsSelected = false;
-            assembly.IsSelected = false;
+            foreach (var o in MembersOf(assembly))
+            {
+                o.IsSelected = false;
+                foreach (var a in o.Assembly!.Outward) a.IsSelected = false;
+            }
         }
         else
         {
@@ -84,9 +88,9 @@ public sealed class Scene
 
     /// <summary>Whether the selection is exactly one assembly's parts and nothing else.</summary>
     public bool IsOnlyItsAssembly(SceneObject target) =>
-        target.Assembly is { } assembly
-        && Selection.Count == MembersOf(assembly).Count(o => o.IsSelected)
-        && Selection.All(o => o.Assembly == assembly);
+        target.Assembly?.Top is { } assembly
+        && IsWhollySelected(assembly)
+        && Selection.All(o => o.IsIn(assembly));
 
     /// <summary>Whether every part of it that can be selected is, which an assembly needs to stay selected.</summary>
     public bool IsWhollySelected(Assembly assembly)
@@ -105,7 +109,7 @@ public sealed class Scene
     /// </summary>
     public IReadOnlyList<IReadOnlyList<SceneObject>> SelectionInPicks =>
         Objects.Where(o => o.IsSelected)
-            .GroupBy(o => o.Assembly is null ? (object)o : (o.PickedAt, o.Assembly))
+            .GroupBy(o => o.Assembly is null ? (object)o : (o.PickedAt, o.Assembly.Top))
             .OrderBy(g => g.First().PickedAt)
             .Select(g => (IReadOnlyList<SceneObject>)g.ToList())
             .ToList();

@@ -184,8 +184,8 @@ body:not([data-look="advanced"]) :is(#manip, #planebar) .extra { display: none; 
 #objects .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); flex: none; }
 #objects .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #objects .who { width: 8px; height: 8px; border-radius: 2px; flex: none; }
-#objects .part { padding-left: 30px; }
-#objects .head { padding-left: 4px; font-weight: 600; }
+#objects .part { padding-left: calc(12px + var(--in, 1) * 18px); }
+#objects .head { padding-left: calc(4px + var(--in, 0) * 18px); font-weight: 600; }
 #objects .head .fold { opacity: 1; }
 #objects .head small { color: var(--dim); font-weight: 400; }
 #side h2.with { display: flex; align-items: center; justify-content: space-between; }

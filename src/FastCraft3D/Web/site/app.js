@@ -252,7 +252,8 @@ function showSoon() {
  * what. Waiting for it made every click on a heavy scene look as if it had been missed.
  */
 function pick(id, add, alone = false) {
-  const whole = alone ? null : state.objects.find(o => o.id === id)?.assembly ?? null;
+  // The outermost of those it stands in, as a click in the app.
+  const whole = alone ? null : around(state.objects.find(o => o.id === id)?.assembly).at(-1) ?? null;
   if (send('pick', { id, add, alone })) guess(id === null ? [] : whole ? partsOf(whole) : [id], add, whole);
 }
 
@@ -271,7 +272,14 @@ function guess(ids, add, whole) {
 }
 
 /** The parts of an assembly that can be selected. */
-const partsOf = assembly => state.objects.filter(o => o.assembly === assembly && !o.hidden && !o.locked).map(o => o.id);
+const partsOf = assembly => state.objects.filter(o => isIn(o, assembly) && !o.hidden && !o.locked).map(o => o.id);
+/** An assembly, the one it stands in, and so on out, by id. */
+function around(id) {
+  const out = [];
+  for (let a = state.assemblies.find(x => x.id === id); a && !out.includes(a.id); a = state.assemblies.find(x => x.id === a.within)) out.push(a.id);
+  return out;
+}
+const isIn = (o, assembly) => !!o.assembly && around(o.assembly).includes(assembly);
 /** The assembly picked as a whole with nothing beside it, which is then what is named and taken apart. */
 const wholeOne = () => state.whole.length === 1 && state.picks.length === partsOf(state.whole[0]).length
   ? state.assemblies.find(a => a.id === state.whole[0]) : undefined;
@@ -472,14 +480,15 @@ function eyeAndLock(hidden, locked, set) {
 const folds = new Map();
 const isOpen = a => folds.get(a.id) ?? a.open;
 
-function assemblyRow(a) {
-  const parts = state.objects.filter(o => o.assembly === a.id), open = isOpen(a);
+function assemblyRow(a, depth) {
+  const parts = state.objects.filter(o => isIn(o, a.id)), open = isOpen(a);
   const fold = element('button', { type: 'button', className: 'fold', title: open ? 'Hide its parts in the list' : 'List its parts' }, icon(open ? 'FoldOpen' : 'FoldShut'));
   fold.onclick = e => { e.stopPropagation(); folds.set(a.id, !open); showObjects(); };
   const hidden = parts.every(o => o.hidden), locked = parts.every(o => o.locked);
   const row = element('li', { className: `head${hidden || locked ? ' off' : ''}` }, fold, element('span', { className: 'name', textContent: a.name }),
     element('small', { textContent: parts.length }), ...eyeAndLock(hidden, locked, change => send('assembly', { id: a.id, ...change })));
-  row.setAttribute('aria-selected', state.whole.includes(a.id));
+  row.style.setProperty('--in', depth);
+  row.setAttribute('aria-selected', around(a.id).some(id => state.whole.includes(id)));
   row.onclick = e => pickAssembly(a.id, e.ctrlKey || e.metaKey || switches.sticky);
   row.oncontextmenu = e => {
     e.preventDefault();
@@ -514,24 +523,31 @@ function showObjects() {
   $('filter').hidden = !narrowed;
   $('filter').firstElementChild.textContent = [filter.plate === null ? '' : `Plate ${filter.plate}`, filter.filament === null ? '' : `Filament ${filter.filament}`]
     .filter(Boolean).join(', ') + ` - ${state.objects.filter(isListed).length} of ${state.objects.length}`;
-  const others = state.people.filter(p => p.id !== me), headed = new Set();
-  const rows = state.objects.filter(isListed).flatMap(o => {
-    const a = state.assemblies.find(x => x.id === o.assembly);
-    if (!a) return [o];
-    if (headed.has(a.id)) return [];
-    headed.add(a.id);
-    return [a, ...(isOpen(a) ? state.objects.filter(m => m.assembly === a.id && isListed(m)) : [])];
-  });
-  $('objects').replaceChildren(...rows.map(o => {
-    if (!o.mesh) return assemblyRow(o);
+  const others = state.people.filter(p => p.id !== me);
+  // What stands directly in each assembly, and in none, in the order of the first part of it.
+  const inside = new Map([[null, []]]);
+  for (const o of state.objects.filter(isListed)) {
+    let item = o;
+    for (const id of [...around(o.assembly), null]) {
+      const known = inside.has(id) && id !== null;
+      if (!inside.has(id)) inside.set(id, []);
+      inside.get(id).push(item);
+      if (known) break;
+      item = state.assemblies.find(a => a.id === id);
+    }
+  }
+  const lay = (items, depth) => items.flatMap(item => [[item, depth], ...(!item.mesh && isOpen(item) ? lay(inside.get(item.id), depth + 1) : [])]);
+  $('objects').replaceChildren(...lay(inside.get(null), 0).map(([o, depth]) => {
+    if (!o.mesh) return assemblyRow(o, depth);
     const dot = element('span', { className: 'dot' });
     dot.style.background = o.colour;
-    const row = element('li', { className: `${o.hidden || o.locked ? 'off' : ''}${o.assembly ? ' part' : ''}` }, dot, element('span', { className: 'name', textContent: o.name }),
+    const row = element('li', { className: `${o.hidden || o.locked ? 'off' : ''}${depth ? ' part' : ''}` }, dot, element('span', { className: 'name', textContent: o.name }),
       ...others.filter(p => p.picks.includes(o.id)).map(p => {
         const who = element('span', { className: 'who', title: `${p.name} has this selected` });
         who.style.background = p.colour;
         return who;
       }), ...eyeAndLock(o.hidden, o.locked, change => send('object', { id: o.id, ...change })));
+    row.style.setProperty('--in', depth);
     row.setAttribute('aria-selected', state.picks.includes(o.id));
     row.onclick = e => pick(o.id, e.ctrlKey || e.metaKey || switches.sticky, true);
     row.oncontextmenu = e => {

@@ -85,7 +85,7 @@ public partial class MainViewModel
         foreach (var o in Scene.Objects)
         {
             Vector3? tint = showFilamentColours ? filamentChoices[o.Filament - 1].Slot.Colour
-                : o.Assembly is { IsSelected: true, Colour: { } colour } ? colour
+                : o.PickedAssembly is { Colour: { } colour } ? colour
                 : null;
             if (o.Tint != tint) o.Tint = tint;
         }

@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Input;
 using FastCraft3D.Model;
 
 namespace FastCraft3D.View;
@@ -98,19 +99,21 @@ public sealed class SelectionListSync : IDisposable
         var picked = scene.Selection;
         if (picked.Count == 0) return null;
 
-        object? row = picked[0].Assembly is { IsSelected: true } a && picked.All(o => o.Assembly == a) ? a
+        object? row = picked[0].PickedAssembly is { } a && picked.All(o => o.IsIn(a)) ? a
             : picked.Count == 1 ? picked[0]
             : null;
 
-        // A part of a folded assembly has no row of its own; its heading stands for it.
-        if (row is SceneObject { Assembly: { } home } && !list.Items.Contains(row)) row = home;
+        // What stands in a folded assembly has no row of its own; the nearest heading that shows stands for it.
+        var around = row is SceneObject o1 ? o1.Assembly : (row as Assembly)?.Parent;
+        if (row is not null && !list.Items.Contains(row)) row = around?.Outward.FirstOrDefault(list.Items.Contains);
         return row is not null && list.Items.Contains(row) ? row : null;
     }
 
     private static bool Chosen(object item) => item switch
     {
         SceneObject o => o.IsSelected,
-        Assembly a => a.IsSelected,
+        // Lit with the one it stands in, as the parts' rows are.
+        Assembly a => a.Outward.Any(o => o.IsSelected),
         _ => false
     };
 
@@ -121,22 +124,31 @@ public sealed class SelectionListSync : IDisposable
         syncing = true;
         try
         {
-            var letGo = e.RemovedItems.OfType<SceneObject>().ToList();
+            // One row gone dark and nothing lit: let go of with Ctrl, unless one row is left, which is
+            // how a plain click on that one looks too.
+            bool lettingGo = e.RemovedItems.Count == 1 && e.AddedItems.Count == 0
+                && (list.SelectedItems.Count > 1 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
 
             foreach (var a in e.RemovedItems.OfType<Assembly>())
             {
                 a.IsSelected = false;
 
                 // The heading let go of on its own is the whole assembly let go of. Let go of
-                // along with its parts' rows, it is a click on something else, and those rows
-                // say for themselves which of them are staying.
-                if (!letGo.Any(o => o.Assembly == a))
-                    foreach (var o in scene.MembersOf(a)) o.IsSelected = false;
+                // along with other rows, it is a click on something else, and a part whose row is
+                // still lit is staying: it may be the one clicked.
+                foreach (var o in scene.MembersOf(a))
+                    if (lettingGo || !list.SelectedItems.Contains(o)) o.IsSelected = false;
             }
 
-            foreach (var o in letGo) o.IsSelected = false;
+            foreach (var o in e.RemovedItems.OfType<SceneObject>()) o.IsSelected = false;
             foreach (var o in e.AddedItems.OfType<SceneObject>()) o.IsSelected = true;
             foreach (var a in e.AddedItems.OfType<Assembly>()) scene.SelectAssembly(a);
+
+            // A heading lit only with the one round it, clicked by itself, is not news to the list: it
+            // was selected there before. All that is told is that the rest was let go of.
+            if (!lettingGo)
+                foreach (var a in list.SelectedItems.OfType<Assembly>().ToList())
+                    if (!Chosen(a)) scene.SelectAssembly(a);
 
             // Raised inside the guard so the refresh it triggers cannot bounce straight back.
             ChangedFromList?.Invoke();

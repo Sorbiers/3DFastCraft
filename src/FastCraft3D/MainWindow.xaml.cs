@@ -3134,8 +3134,23 @@ public partial class MainWindow : Window
 
         Tagged(menu, "Rename").IsEnabled = one;
         Tagged(menu, "History").Visibility = one ? Visibility.Visible : Visibility.Collapsed;
+        FillPutInto(Tagged(menu, "PutInto"));
         FillAssign(Tagged(menu, "Plate"), viewModel.ObjectPlate, viewModel.PlatesInUse, SceneObject.MostPlates, viewModel.SetPlateCommand, "Plate");
         FillAssign(Tagged(menu, "Filament"), viewModel.ObjectFilament, viewModel.FilamentsInUse, SceneObject.MostFilaments, viewModel.SetFilamentCommand, "Filament");
+    }
+
+    /// <summary>The assemblies the selection can go into, each by where it stands: two chests may both have a Drawer.</summary>
+    private void FillPutInto(MenuItem into)
+    {
+        into.Items.Clear();
+        foreach (var a in viewModel.AssembliesToPutInto)
+            into.Items.Add(new MenuItem
+            {
+                Header = new TextBlock { Text = string.Join(" > ", a.Outward.Reverse().Select(o => o.Name)) },
+                Command = viewModel.PutIntoAssemblyCommand,
+                CommandParameter = a
+            });
+        into.IsEnabled = into.Items.Count > 0;
     }
 
     private static MenuItem Tagged(ContextMenu menu, string tag) => menu.Items.OfType<MenuItem>().First(m => Equals(m.Tag, tag));

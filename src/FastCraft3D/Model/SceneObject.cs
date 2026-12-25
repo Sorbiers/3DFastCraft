@@ -295,6 +295,17 @@ public sealed class SceneObject : INotifyPropertyChanged
 
     public bool InAssembly => assembly is not null;
 
+    /// <summary>Whether it is a part of this one, directly or by way of others in it.</summary>
+    public bool IsIn(Assembly other) => assembly?.IsWithin(other) == true;
+
+    /// <summary>The assembly picked by its name that this is a part of, or null.</summary>
+    public Assembly? PickedAssembly => assembly?.Outward.FirstOrDefault(a => a.IsSelected);
+
+    /// <summary>How far in the list it is set in: how many assemblies it stands in. Kept by whatever builds the list.</summary>
+    public int Depth { get => depth; set => Set(ref depth, value); }
+
+    private int depth;
+
     private Assembly? assembly;
 
     /// <summary>Where Reassemble puts the pivot back to.</summary>

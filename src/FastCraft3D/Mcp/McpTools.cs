@@ -93,7 +93,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           custom, text, sketch, hole, library (a part's id from library()).
         Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
           colour (#RRGGBB), group, ungroup, selectall, deselect, invert, plate (number), filament (number).
-        Shape: simplify, smooth, round, twist, taper, bend, grow, trim, hollow, fillup, repeat, hull,
+        Shape: simplify, smooth, round, twist, taper, bend, grow, trim, hollow, fillup (up to a height, for a cup or a mold; a hole is removed with edithole), repeat, hull,
           repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart,
           printable (opens a panel: height, flat base, detail - for a model from import_model).
         Combine: boolean (Union or Intersect, two or more selected), subtract (opens a panel), split,
@@ -230,7 +230,11 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             if ((string?)o["assembly"] is { } assembly) one["assembly"] = assembly;
             objects.Add(one);
         }
+        // Only those that stand in another: of the rest a part's own line says all there is.
+        var nested = s["assemblies"]?.AsArray().OfType<JsonObject>().ToList() ?? [];
         var answer = Summary(true, changes: false);
+        if (nested.Any(a => a["within"] is not null))
+            answer["assemblies"] = new JsonArray(nested.Select(a => (JsonNode?)a.DeepClone()).ToArray());
         if (late)
         {
             Changes(answer, orNothing: false);

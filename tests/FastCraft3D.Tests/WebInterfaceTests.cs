@@ -722,6 +722,37 @@ public class WebInterfaceTests
     });
 
     [Fact]
+    public Task AnAssemblyInAnotherIsToldOfAndAClickPicksTheOutermost() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        await one.Run("insert", "Cube");
+        await one.Run("insert", "Cylinder");
+        await one.Run("insert", "Cone");
+        string cube = one.Id(0), cylinder = one.Id(1), cone = one.Id(2);
+
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cube}\"");
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cylinder}\",\"add\":true");
+        await one.Run("assemble", seen: s => s.GetProperty("assemblies").GetArrayLength() == 1);
+        string inner = one.State.GetProperty("assemblies")[0].GetProperty("id").GetString()!;
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cone}\"");
+        await one.Run("assemble", seen: s => s.GetProperty("assemblies").GetArrayLength() == 2);
+        await one.Ask($"\"c\":\"pick\",\"id\":null,\"assembly\":\"{inner}\",\"add\":true");
+        await one.Run("assemble", seen: s => s.GetProperty("assemblies").GetArrayLength() == 3);
+
+        var outer = one.State.GetProperty("assemblies").EnumerateArray().Single(a => a.GetProperty("within").ValueKind == JsonValueKind.Null);
+        string whole = outer.GetProperty("id").GetString()!;
+        Assert.Equal(2, one.State.GetProperty("assemblies").EnumerateArray().Count(a => a.GetProperty("within").GetString() == whole));
+
+        await one.Ask($"\"c\":\"pick\",\"id\":\"{cube}\"");
+        Assert.Equal(3, one.Picks.Length);
+        await one.Ask($"\"c\":\"pick\",\"id\":null,\"assembly\":\"{inner}\"");
+        Assert.Equal(new[] { cube, cylinder }.Order(), one.Picks.Order());
+        await one.Run("ungroup", seen: s => s.GetProperty("assemblies").GetArrayLength() == 2);
+        Assert.Equal(whole, one.State.GetProperty("objects").EnumerateArray().Single(o => o.GetProperty("id").GetString() == cube).GetProperty("assembly").GetString());
+    });
+
+    [Fact]
     public Task AnAssemblyIsPickedWholeOrOnePartAtATimeAndPutBackTogether() => WithServer(async host =>
     {
         using var http = Client(host);

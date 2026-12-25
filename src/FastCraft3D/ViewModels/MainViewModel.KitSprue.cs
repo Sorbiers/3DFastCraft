@@ -109,13 +109,13 @@ public sealed partial class MainViewModel
         }
         else if (homes is [{ } only])
         {
-            steps.Add(AssemblyTools.Join(only, [.. parts, body]));
+            steps.Add(AssemblyTools.Join(Scene, only, [.. parts, body]));
             kit = only;
         }
         else
         {
             foreach (var home in homes.OfType<Assembly>())
-                steps.Add(AssemblyTools.Join(home, parts.Where(p => p.Assembly == home).ToList()));
+                steps.Add(AssemblyTools.Join(Scene, home, parts.Where(p => p.Assembly == home).ToList()));
         }
 
         Undo.Execute(new CompoundCommand("Kit sprue", steps));

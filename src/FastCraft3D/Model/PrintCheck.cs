@@ -17,7 +17,7 @@ public sealed record PrintAnswer(PrintConcern Concern, PrintState State, string 
 public sealed record PrintPart(
     SceneObject Object, string Name, Mesh Mesh, Matrix4x4 Transform, Bounds Bounds, MeshHealth Health, Assembly? Assembly, bool IsLocked)
 {
-    public static PrintPart Of(SceneObject o) => new(o, o.Name, o.Mesh, o.Transform, o.WorldBounds, o.Health, o.Assembly, o.IsLocked);
+    public static PrintPart Of(SceneObject o) => new(o, o.Name, o.Mesh, o.Transform, o.WorldBounds, o.Health, o.Assembly?.Top, o.IsLocked);
 }
 
 /// <summary>

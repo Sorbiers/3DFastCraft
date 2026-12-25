@@ -102,7 +102,7 @@ public sealed partial class MainViewModel
             // Moved with its part, as a kit sprue is with its parts: in the part's assembly, or in one of the two.
             if (part.Assembly is { } home)
             {
-                homes.Add(AssemblyTools.Join(home, [body]));
+                homes.Add(AssemblyTools.Join(Scene, home, [body]));
             }
             else
             {

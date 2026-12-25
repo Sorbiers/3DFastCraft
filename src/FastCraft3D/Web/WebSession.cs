@@ -919,7 +919,7 @@ internal sealed class WebSession
         foreach (var o in wanted)
         {
             if (o.IsSelected) continue;
-            if (o.Assembly is { } a && client.Assemblies.Contains(a)) model.Scene.SelectAssembly(a);
+            if (o.Assembly?.Outward.LastOrDefault(client.Assemblies.Contains) is { } a) model.Scene.SelectAssembly(a);
             else o.IsSelected = true;
         }
         model.RefreshSelection();
@@ -962,7 +962,7 @@ internal sealed class WebSession
         // One part of an assembly without the rest of it, as its row in the list picks it.
         bool alone = m.TryGetProperty("alone", out var only) && only.ValueKind == JsonValueKind.True;
         var target = Find(m);
-        var whole = FindAssembly(Text(m, "assembly")) ?? (alone ? null : target?.Assembly);
+        var whole = FindAssembly(Text(m, "assembly")) ?? (alone ? null : target?.Assembly?.Top);
 
         // Somebody else has the scene's selection in use, so only what is kept for this client changes.
         if (Held(client) is not null)
@@ -2019,7 +2019,7 @@ internal sealed class WebSession
             pivot = o.PivotIsOwn ? Numbers(o.WorldCentre) : null,
             box = BoxOf(o)
         }).ToList();
-        var assemblies = model.Scene.Assemblies.Select(a => new { id = NameOf(a), name = a.Name, open = a.IsExpanded }).ToList();
+        var assemblies = model.Scene.Assemblies.Select(a => new { id = NameOf(a), name = a.Name, open = a.IsExpanded, within = a.Parent is { } p ? NameOf(p) : null }).ToList();
         foreach (var client in clients) ForgetBrokenAssemblies(client);
         var spools = model.FilamentChoices.Select(c => new { colour = Palette.ToHex(c.Colour), name = c.Name }).ToList();
 

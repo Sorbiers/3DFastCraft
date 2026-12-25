@@ -91,7 +91,7 @@ public static class SceneSerializer
     {
         var assemblies = scene.Assemblies;
         var objects = scene.Objects.Select(o => ToDto(o, assemblies)).ToList();
-        return (objects, assemblies.Count > 0 ? assemblies.Select(ToDto).ToList() : null);
+        return (objects, ToDtos(assemblies));
     }
 
     /// <summary>
@@ -195,6 +195,10 @@ public static class SceneSerializer
     private static List<SceneObject> Objects(List<ObjectDto>? objects, List<AssemblyDto>? assemblies, Func<string, Mesh>? meshes = null)
     {
         var made = assemblies?.Select(FromDto).ToList() ?? [];
+        for (int i = 0; i < made.Count; i++)
+            // One within itself, by way of others or not, is a broken file and would be gone round for ever.
+            if (assemblies![i].Within is { } around && around >= 0 && around < made.Count && !made[around].IsWithin(made[i]))
+                made[i].Parent = made[around];
         return objects?.Select(o => FromDto(o, made, meshes)).ToList() ?? [];
     }
 
@@ -211,7 +215,7 @@ public static class SceneSerializer
         {
             Version = CurrentVersion,
             Objects = scene.Objects.Select(o => ToDto(o, assemblies, key)).ToList(),
-            Assemblies = assemblies.Count > 0 ? assemblies.Select(ToDto).ToList() : null
+            Assemblies = ToDtos(assemblies)
         };
         Keep(dto, settings);
         return JsonSerializer.SerializeToUtf8Bytes(dto, Options);
@@ -309,12 +313,12 @@ public static class SceneSerializer
         // With the assemblies they carry - a copy of a whole assembly pastes as one. A part copied
         // without the rest of its assembly carries none.
         var parts = objects.ToList();
-        var assemblies = parts.Select(o => o.Assembly).OfType<Assembly>().Distinct().ToList();
+        var assemblies = parts.SelectMany(o => o.Assembly?.Outward.Reverse() ?? []).Distinct().ToList();
         var dto = new SceneDto
         {
             Version = CurrentVersion,
             Objects = parts.Select(o => ToDto(o, assemblies)).ToList(),
-            Assemblies = assemblies.Count > 0 ? assemblies.Select(ToDto).ToList() : null
+            Assemblies = ToDtos(assemblies)
         };
         using var memory = new MemoryStream();
         using (var gzip = new GZipStream(memory, CompressionLevel.Fastest, leaveOpen: true))
@@ -453,9 +457,13 @@ public static class SceneSerializer
         return -1;
     }
 
-    private static AssemblyDto ToDto(Assembly a) => new()
+    private static List<AssemblyDto>? ToDtos(IReadOnlyList<Assembly> assemblies) =>
+        assemblies.Count > 0 ? assemblies.Select(a => ToDto(a, assemblies)).ToList() : null;
+
+    private static AssemblyDto ToDto(Assembly a, IReadOnlyList<Assembly> among) => new()
     {
         Name = a.Name,
+        Within = a.Parent is { } around && IndexOf(among, around) is var at && at >= 0 ? at : null,
         Colour = a.Colour is { } c ? ToArray(c) : null,
         Collapsed = a.IsExpanded ? null : true
     };
@@ -638,6 +646,9 @@ public static class SceneSerializer
 
         /// <summary>Null for one that leaves its parts their own colours while selected.</summary>
         public float[]? Colour { get; set; }
+
+        /// <summary>The assembly it stands in, by position; null for one that stands in none. An app from before 5.0 passes over it, and lists them side by side.</summary>
+        public int? Within { get; set; }
 
         /// <summary>Folded up in the list. Written only when it is.</summary>
         public bool? Collapsed { get; set; }

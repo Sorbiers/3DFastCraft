@@ -581,6 +581,7 @@
 
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <view:ColourToBrushConverter x:Key="ColourToBrush" />
+        <view:RowIndent x:Key="RowIndent" />
         <view:OutlinesToGeometryConverter x:Key="OutlinesToGeometry" />
         <view:TextureNameConverter x:Key="TextureName" />
 
@@ -797,6 +798,7 @@
             <MenuItem Header="Filament" Tag="Filament" />
             <Separator />
             <MenuItem Header="Make assembly" Command="{Binding AssembleCommand}" />
+            <MenuItem Header="Put into assembly" Tag="PutInto" />
             <MenuItem Header="Leave assembly" Command="{Binding LeaveAssemblyCommand}" />
             <Separator />
             <MenuItem Header="Drop to plate" Command="{Binding AlignToPlateCommand}" />
@@ -1689,7 +1691,7 @@
                             <Button Style="{StaticResource SideToolButton}" Content="Assembly" Tag="{StaticResource IconAssembly}"
                                     Visibility="{Binding IsRibbonLayout, Converter={StaticResource BoolToVisibility}}"
                                     Command="{Binding AssembleCommand}" AutomationProperties.Name="Assembly"
-                                    ToolTip="Keep the selected objects together in the objects list. They stay separate objects: click the assembly's name to select them all, and Reassemble puts them back where they are now. With an assembly picked by its name, the other selected objects are added to it. Needs at least one object selected." />
+                                    ToolTip="Keep the selected objects together in the objects list. They stay separate objects: click the assembly's name to select them all, and Reassemble puts them back where they are now. With an assembly picked by its name, the other selected objects are added to it. With several picked, they go into a new one together, each as it is. Needs at least one object selected." />
                             <Button Style="{StaticResource SideToolButton}" Content="Group" Tag="{StaticResource IconGroup}"
                                     Command="{Binding GroupCommand}" AutomationProperties.Name="Group"
                                     ToolTip="Combine the selected objects into one (Ctrl+G). Needs two or more objects selected." />
@@ -1824,11 +1826,11 @@
                              every part. Its dot is the colour the parts show while it is selected,
                              and an empty ring when it leaves them their own. -->
                         <DataTemplate DataType="{x:Type model:Assembly}">
-                            <DockPanel Background="Transparent">
+                            <DockPanel Background="Transparent" Margin="{Binding Depth, Converter={StaticResource RowIndent}}">
                                 <Button DockPanel.Dock="Left" Style="{StaticResource RowIconButton}" Margin="0"
                                         Command="{Binding DataContext.FoldAssemblyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}" AutomationProperties.Name="Fold"
-                                        ToolTip="Show or hide the parts of this assembly">
+                                        ToolTip="Show or hide what is in this assembly">
                                     <Path x:Name="Chevron" Data="M 0,0 L 4,4 L 0,8" Stroke="#FF44494F" StrokeThickness="1.4"
                                           Fill="{x:Null}" Width="6" Height="9" Stretch="Uniform" RenderTransformOrigin="0.5,0.5">
                                         <Path.RenderTransform>
@@ -1891,7 +1893,7 @@
                         </DataTemplate>
 
                         <DataTemplate DataType="{x:Type model:SceneObject}">
-                            <DockPanel x:Name="Row" Background="Transparent">
+                            <DockPanel x:Name="Row" Background="Transparent" Margin="{Binding Depth, Converter={StaticResource RowIndent}}">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}"
                                         Command="{Binding DataContext.ToggleLockedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}" AutomationProperties.Name="Lock"
@@ -1930,10 +1932,6 @@
                                     <Setter TargetName="ColourDot" Property="IsEnabled" Value="False" />
                                     <Setter TargetName="ColourDot" Property="Cursor" Value="Arrow" />
                                     <Setter TargetName="ColourBubble" Property="Opacity" Value="0.45" />
-                                </DataTrigger>
-                                <!-- A part of an assembly, under its heading. -->
-                                <DataTrigger Binding="{Binding InAssembly}" Value="True">
-                                    <Setter TargetName="Row" Property="Margin" Value="18,0,0,0" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -3662,7 +3660,7 @@
                                 <Button Content="Ungroup" Style="{StaticResource PanelButton}"
                                         Command="{Binding DataContext.UngroupAssemblyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         AutomationProperties.AutomationId="UngroupAssembly"
-                                        ToolTip="Remove the assembly. Its parts stay where they are, as objects on their own." />
+                                        ToolTip="Remove the assembly. What is in it stays where it is: parts on their own, and assemblies as they are." />
                             </WrapPanel>
                         </StackPanel>
 
