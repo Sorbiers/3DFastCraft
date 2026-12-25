@@ -41,6 +41,7 @@ public class DialogLookTests
         [typeof(FeedbackDialog)] = () => new FeedbackDialog("Advanced"),
         [typeof(FilamentsDialog)] = () => new FilamentsDialog([new(new Vector3(1, 0, 0), "PLA red"), new(new Vector3(0, 0, 1), "PETG blue")]),
         [typeof(ModeDialog)] = () => new ModeDialog(),
+        [typeof(PlatesDialog)] = () => new PlatesDialog(PlateOverview.Of(PlatesTests.Several(), new(200, 200, 200)), new(200, 200, 200), 2, mm => $"{mm:0.#} mm"),
         [typeof(PrinterProfilesDialog)] = () => new PrinterProfilesDialog(new PrinterProfiles([Printer.Default with { Name = "PLA" }], "PLA")),
         [typeof(ProjectDialog)] = () => new ProjectDialog("House", "3 objects\n120 x 80 x 40 mm", "For the garden", "House.3dfp", true, null),
         [typeof(ProjectFileDialog)] = () => new ProjectFileDialog(),

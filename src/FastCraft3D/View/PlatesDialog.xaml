@@ -1,0 +1,78 @@
+<Window x:Class="FastCraft3D.View.PlatesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Plates" SizeToContent="Height" Width="696" MaxHeight="760"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False" Background="#FFF7F7F8">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Dialogs.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- A plate to click: its picture, and under it what it is. Framed in blue while it is the one shown. -->
+            <Style x:Key="PlateTile" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Width" Value="208" />
+                <Setter Property="Margin" Value="0,0,8,8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Chrome" Background="White" BorderBrush="#FFD8DBE0" BorderThickness="1" CornerRadius="4" Padding="8,6,8,8">
+                                <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsShown}" Value="True">
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ChoiceChosenEdge}" />
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceChosen}" />
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ChoiceHover}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ChoiceChosenEdge}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <DockPanel Margin="18,14,10,14">
+        <TextBlock x:Name="Hint" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#FF33383F" Margin="0,0,8,10" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,8,0">
+            <Button x:Name="AllButton" Content="Show all plates" Click="OnAll" MinWidth="110" Padding="10,6" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="ShowAllPlates" ToolTip="Show the parts of every plate again, side by side" />
+            <Button Content="Close" IsCancel="True" MinWidth="80" Padding="10,6" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="Tiles" AutomationProperties.AutomationId="PlateTiles">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource PlateTile}" Click="OnPlate" AutomationProperties.Name="{Binding Title}"
+                                ToolTip="{Binding Names}">
+                            <StackPanel>
+                                <Image Source="{Binding Picture}" Width="190" Height="172" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#FF2C3037" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="#FF5A5F66" TextWrapping="Wrap" />
+                                <TextBlock x:Name="Warning" Text="Does not fit the printer" FontSize="11.5"
+                                           Foreground="#FFB3261E" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Fits}" Value="True">
+                                <Setter TargetName="Warning" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

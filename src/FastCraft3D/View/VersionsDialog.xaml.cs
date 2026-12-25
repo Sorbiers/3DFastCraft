@@ -55,7 +55,7 @@ public partial class VersionsDialog : Window
     }
 
     /// <summary>The picture kept with a version, or null if it has none or the bytes are not a picture.</summary>
-    private static System.Windows.Media.Imaging.BitmapSource? Decode(byte[]? png)
+    internal static System.Windows.Media.Imaging.BitmapSource? Decode(byte[]? png)
     {
         if (png is not { Length: > 0 }) return null;
 

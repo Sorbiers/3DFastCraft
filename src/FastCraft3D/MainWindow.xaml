@@ -1184,6 +1184,9 @@
                                   IsChecked="{Binding IsPrintCheckOpen, Mode=TwoWay}" MinWidth="78"
                                   AutomationProperties.AutomationId="PrintCheck"
                                   ToolTip="Will it print? Closed, on the plate, inside the printer, and what wants support - all in one place, looked at again after every change" />
+                    <Button Style="{StaticResource ToolButton}" Content="Plates" Tag="{StaticResource IconPlates}"
+                            Command="{Binding PlatesCommand}" MinWidth="60" AutomationProperties.AutomationId="Plates"
+                            ToolTip="A picture of every build plate with its parts on it. Click one to see that plate by itself." />
                     <Button Style="{StaticResource ToolButton}" Content="Printer profile" Tag="{StaticResource IconSettings}"
                             Command="{Binding PrinterProfilesCommand}" MinWidth="90" AutomationProperties.AutomationId="PrinterProfiles"
                             ToolTip="Printer profiles: nozzle, layer and the fits the tools start from, with a test print for them" />
