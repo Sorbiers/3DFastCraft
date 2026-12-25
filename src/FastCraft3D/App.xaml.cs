@@ -84,14 +84,18 @@ public partial class App : Application
             "Remove everything 3DFastCraft keeps on this computer?" + Environment.NewLine + Environment.NewLine +
             "Settings, recent and pinned files, window position, saved recipes, Library pictures, " +
             "recovery copies of unsaved work, and the .3dfp file association." + Environment.NewLine + Environment.NewLine +
-            "Your projects and models are not touched. Delete 3DFastCraft.exe afterwards to finish.";
+            "Your projects and models are not touched. " + (Packaged.IsStoreEdition
+                ? "Uninstall the app in Windows Settings, Apps, afterwards to finish."
+                : "Delete 3DFastCraft.exe afterwards to finish.");
         if (MessageBox.Show(question, "Uninstall 3DFastCraft", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return true;
 
         var failed = Uninstall.Run();
         if (failed.Count == 0)
         {
-            MessageBox.Show("Done. You can delete 3DFastCraft.exe now.", "Uninstall 3DFastCraft",
+            MessageBox.Show(Packaged.IsStoreEdition
+                    ? "Done. You can uninstall 3DFastCraft in Windows Settings, Apps, now."
+                    : "Done. You can delete 3DFastCraft.exe now.", "Uninstall 3DFastCraft",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return true;
         }

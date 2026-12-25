@@ -2,13 +2,14 @@
 #
 #   tools\dev\make-icon.ps1                       writes src\FastCraft3D\Assets\app.ico
 #   tools\dev\make-icon.ps1 -Preview <folder>     and a PNG of each size there, to look at
+#   tools\dev\make-icon.ps1 -Store <folder>       the pictures of the Store's package there, and no app.ico
 #
 # Drawn here rather than scaled from one picture: below 48 px the five layer lines of the full
 # logo run together into a grey smudge, so each size gets as many as it can show - two at 16 and
 # 24, three at 32, four at 48, five from 64 up. The small sizes are stored as plain bitmaps, which
 # everything that reads icons takes, and 256 as PNG. Needs an STA PowerShell, which Windows
 # PowerShell is by default.
-param([string]$Ico = "", [string]$Preview = "")
+param([string]$Ico = "", [string]$Preview = "", [string]$Store = "")
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -30,9 +31,9 @@ function Face($dc, $brush, $pts) {
 # Typed, or a negative coordinate arrives as text and multiplying repeats it.
 function P([double]$x, [double]$y) { New-Object System.Windows.Point ($script:cx + $x * $script:s), ($script:cy + $y * $script:s) }
 
-function Render([int]$size) {
+function Render([int]$size, [double]$filled = 0.94) {
     # The logo's own units, as in logo.svg: the cube 80 wide and 92 tall about the middle.
-    $script:s = $size * 0.94 / 92.0
+    $script:s = $size * $filled / 92.0
     $script:cx = $size / 2.0
     $script:cy = $size / 2.0
 
@@ -82,6 +83,25 @@ function Dib($bitmap, [int]$size) {
     $w.Write((New-Object byte[] ($maskStride * $size)))
     $w.Flush()
     return ,$ms.ToArray()
+}
+
+# Windows picks by the name: scale for a tile at a screen's scaling, targetsize for an icon of that many
+# pixels. "unplated" is the icon by itself on the taskbar and in Start, dark and light; without it Windows
+# stands a small one on a coloured square.
+if ($Store) {
+    foreach ($scale in 100, 125, 150, 200, 400) {
+        foreach ($tile in @(44, 0.94, 'Square44x44Logo'), @(150, 0.5, 'Square150x150Logo'), @(50, 0.94, 'StoreLogo')) {
+            $bitmap = Render ([int][Math]::Round($tile[0] * $scale / 100, [MidpointRounding]::AwayFromZero)) $tile[1]
+            [System.IO.File]::WriteAllBytes((Join-Path $Store "$($tile[2]).scale-$scale.png"), (Png $bitmap))
+        }
+    }
+    foreach ($size in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+        $data = Png (Render $size)
+        foreach ($form in '', '_altform-unplated', '_altform-lightunplated') {
+            [System.IO.File]::WriteAllBytes((Join-Path $Store "Square44x44Logo.targetsize-$size$form.png"), $data)
+        }
+    }
+    exit 0
 }
 
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256

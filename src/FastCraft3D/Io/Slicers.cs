@@ -143,9 +143,14 @@ public static class SlicerCopies
     /// <summary>How long one is kept that nobody has saved over.</summary>
     private static readonly TimeSpan Kept = TimeSpan.FromDays(7);
 
-    /// <summary>Among what the app keeps for itself, so that Uninstall takes these away too.</summary>
-    public static string DefaultFolder { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft", "slicer");
+    /// <summary>
+    /// Among what the app keeps for itself, so that Uninstall takes these away too. In the Store edition
+    /// not under AppData as such, where the slicer might not see them: <see cref="Packaged.SharedFolder"/>.
+    /// </summary>
+    public static string DefaultFolder { get; } = FolderFor(Packaged.SharedFolder);
+
+    internal static string FolderFor(string? shared) => Path.Combine(
+        shared ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft"), "slicer");
 
     /// <summary>Has a file of this name written in a new folder, and says where it is.</summary>
     public static string Write(string folder, string name, DateTime utc, Action<string> write)

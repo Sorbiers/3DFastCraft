@@ -40,6 +40,9 @@ internal sealed class WebProjects(string folder, Action<string>? discard = null)
 
     private static readonly Lazy<string> defaultFolder = new(() =>
     {
+        // A package's own folder goes with every update, whether or not it can be written in.
+        if (Packaged.IsStoreEdition) return InDocuments;
+
         string beside = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory, "web");
         try
         {
@@ -51,9 +54,12 @@ internal sealed class WebProjects(string folder, Action<string>? discard = null)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "3DFastCraft web projects");
+            return InDocuments;
         }
     });
+
+    private static string InDocuments =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "3DFastCraft web projects");
 
     /// <summary>The name as it will be kept, or null when it cannot be a file's. One name, with no folders.</summary>
     public static string? Clean(string? name)

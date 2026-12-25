@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app as the Microsoft Store takes it. tools/dev/store.ps1 fills in what stands in braces, the first
+     three from tools/store/identity.psd1. The Store wants a version's fourth number to be 0. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap5 rescap">
+
+  <Identity Name="{Name}" Publisher="{Publisher}" Version="{Version}.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>3DFastCraft</DisplayName>
+    <PublisherDisplayName>{PublisherDisplayName}</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+  </Properties>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <!-- The oldest is the csproj's SupportedOSPlatformVersion: Windows 10, 1809. -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <!-- An ordinary desktop program, not one shut in a box: it opens and saves files anywhere, starts the
+       slicer, and with the web switch serves a browser. -->
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+
+  <Applications>
+    <Application Id="App" Executable="3DFastCraft.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="3DFastCraft"
+        Description="Easy 3D modeling for 3D printing"
+        BackgroundColor="transparent"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png" />
+
+      <Extensions>
+        <!-- What ShellRegistration writes to the registry for the exe, but for the picture Explorer draws on
+             a .3dfp: that is Windows' own handler for a 3MF, and a package may name only one of its own. The
+             file has the app's icon instead. -->
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="3dfp">
+            <uap:DisplayName>3DFastCraft project file</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.3dfp</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+
+        <!-- The package's own folder is closed to other programs. By this name an AI client starts the app
+             with its mcp switch, and a person with the web one, without knowing where it is. -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="3DFastCraft.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="3DFastCraft.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

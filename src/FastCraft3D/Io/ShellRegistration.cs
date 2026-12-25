@@ -31,6 +31,10 @@ public static class ShellRegistration
 
     public static void RegisterProjectFile()
     {
+        // The Store edition says it in its manifest (tools/store), and what a package writes to the
+        // registry is shown to nobody else.
+        if (Packaged.IsStoreEdition) return;
+
         try
         {
             if (Environment.ProcessPath is not { } exe) return;
