@@ -293,7 +293,10 @@ public abstract class Generator
 
         try
         {
-            return BuildFrom(sane, printer, token);
+            // Here for all of them: a roof's tiles and a hinge's leaves came out of the boolean closed, with
+            // triangles of no area among the rest, which is untidy in a file and trips what reads it.
+            var made = BuildFrom(sane, printer, token);
+            return made with { Parts = made.Parts.Select(p => p with { Mesh = FlatTriangles.Removed(p.Mesh, token) }).ToList() };
         }
         catch (Refusal refusal)
         {

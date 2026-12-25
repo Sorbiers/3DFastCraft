@@ -46,6 +46,22 @@ public static class PlaneSplit
                                                  CancellationToken token = default) =>
         Split(mesh, NormalFor(axis), offset, keep, token);
 
+    /// <summary>Whether there is some of the mesh on either side: a plane lying along its face takes nothing off.</summary>
+    public static bool Crosses(Mesh mesh, Vector3 normal, float offset)
+    {
+        const float slack = 1e-3f;
+        normal = Vector3.Normalize(normal);
+        bool above = false, below = false;
+        foreach (var p in mesh.Positions)
+        {
+            float at = Vector3.Dot(normal, p) - offset;
+            above |= at > slack;
+            below |= at < -slack;
+            if (above && below) return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// Splits at <paramref name="offset"/> millimetres along <paramref name="normal"/>.
     /// A half is null when the plane misses the solid entirely.

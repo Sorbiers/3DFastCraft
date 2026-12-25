@@ -466,7 +466,7 @@ public sealed partial class MainViewModel
             foreach (var o in produced) Membership.AtHome(assembly, o).ApplyTo(o);
         }
 
-        Undo.Execute(new ReplaceObjectsCommand($"Edit {generator.Title.ToLowerInvariant()}", members, produced));
+        Undo.Execute(new ReplaceObjectsCommand($"Edit {generator.Title.ToLowerInvariant()}", members, produced, carryFilament: false));
         RefreshSelection();
         Status = produced.Count == 1 ? $"Made {produced[0].Name} again with the new settings" : $"Made the {produced.Count} parts of the set again";
     }

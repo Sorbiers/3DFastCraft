@@ -38,6 +38,8 @@ public sealed partial class MainViewModel
             {
                 Colour = order.Colour ?? NextAutomaticColour(),
                 Origin = order.Kind,
+                // As Insert has it: without this, Round refused a cube for having come in a list.
+                IsPristine = true,
                 Scale = scale,
                 Rotation = order.Rotation ?? Vector3.Zero,
             };

@@ -240,6 +240,82 @@ public sealed class SphereSurface(
             centre.Z + out_ * MathF.Sin(latitude));
     }
 
+    /// <summary>
+    /// Round dots spread evenly over the whole ball, as on a golf ball, in the layout the surface takes.
+    ///
+    /// Drawn in with the rest of the patterns they went oval on the way up and left both ends bare. Rows
+    /// and columns cannot be kept on a ball, and dots do not need them: along a spiral from one pole to
+    /// the other, each a golden angle round from the last, they come out near enough as far apart
+    /// everywhere, with none on the pole itself, which the layout has no place for.
+    /// </summary>
+    /// <param name="pitchMm">From the middle of one to the middle of the next.</param>
+    /// <param name="lineMm">What is left between them.</param>
+    public List<TextShape> Dotted(float pitchMm, float lineMm)
+    {
+        // The nearest two of N on a ball of radius one are 3.09 over the root of N apart, and most are
+        // farther. Taking 3.4 for it puts the nearest at nine tenths of the pitch.
+        int count = Math.Clamp((int)MathF.Round(MathF.Pow(3.4f * radius / pitchMm, 2)), 4, SurfaceTexture.MostPads);
+        float dot = MathF.Min(pitchMm - lineMm, 0.9f * pitchMm - 0.2f) / 2f / radius;
+        if (dot <= 0) return [];
+
+        float golden = MathF.PI * (3f - MathF.Sqrt(5f));
+        var made = new List<TextShape>(count);
+        for (int i = 0; i < count; i++)
+        {
+            float z = 1f - (2f * i + 1f) / count;
+            float latitude = MathF.Asin(z);
+            float round = MathF.IEEERemainder(i * golden, MathF.Tau);
+
+            // Toward a pole the layout is stretched so far that a straight side would come out bent.
+            int corners = MathF.Abs(latitude) > 1f ? 32 : 20;
+            var loop = new List<Vector2>(corners);
+            for (int k = 0; k < corners; k++)
+            {
+                float a = MathF.Tau * k / corners;
+                float up = MathF.Asin(Math.Clamp(z * MathF.Cos(dot) + MathF.Cos(latitude) * MathF.Sin(dot) * MathF.Sin(a), -1f, 1f));
+                float across = MathF.Atan2(MathF.Sin(dot) * MathF.Cos(a) * MathF.Cos(latitude), MathF.Cos(dot) - z * MathF.Sin(up));
+                loop.Add(new Vector2((round + across) * radius * MathF.Cos(up), (up - startLatitude) * radius));
+            }
+            made.Add(new TextShape(loop, []));
+        }
+        return made;
+    }
+
+    /// <summary>
+    /// A pattern laid out as wide as the ball is round its middle, drawn in toward the poles as the
+    /// segments of an orange are, so that it goes round once at every height and meets itself.
+    ///
+    /// A word keeps its width as it climbs, which is right for a word. A pattern that did wound round the
+    /// top more than once and crossed itself: the boolean could not take it, and the way that is left
+    /// when it cannot was still at it minutes later. Leaving out what did not fit was tried first, and
+    /// left a bare strip down the back.
+    /// </summary>
+    public List<TextShape> OnMeridians(IReadOnlyList<TextShape> pattern)
+    {
+        float Latitude(Vector2 p) => startLatitude + p.Y / radius;
+        // In steps up the ball, or the long side of a rib would run straight where the ball narrows.
+        float step = radius * 0.1f;
+        List<Vector2> Drawn(IReadOnlyList<Vector2> loop)
+        {
+            var made = new List<Vector2>();
+            for (int i = 0; i < loop.Count; i++)
+            {
+                Vector2 from = loop[i], to = loop[(i + 1) % loop.Count];
+                int parts = Math.Max(1, (int)MathF.Ceiling(MathF.Abs(to.Y - from.Y) / step));
+                for (int k = 0; k < parts; k++)
+                {
+                    var p = Vector2.Lerp(from, to, k / (float)parts);
+                    made.Add(new Vector2(p.X * MathF.Cos(Latitude(p)), p.Y));
+                }
+            }
+            return made;
+        }
+
+        return [.. pattern
+            .Where(s => s.Outline.All(p => MathF.Abs(Latitude(p)) < MathF.PI / 2 - 0.1f))
+            .Select(s => new TextShape(Drawn(s.Outline), s.Holes.Select(h => (IReadOnlyList<Vector2>)Drawn(h)).ToList()))];
+    }
+
     public float Sag(Vector2 from, Vector2 to) => SurfaceSag.Of(this, from, to);
 
     public float ClearanceMm => SurfaceSag.ClearanceFor(radius);

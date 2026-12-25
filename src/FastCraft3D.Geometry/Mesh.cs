@@ -233,12 +233,26 @@ public readonly record struct MeshHealth(
     public bool IsWatertight => BoundaryEdges == 0 && NonManifoldEdges == 0 && InconsistentEdges == 0;
     public bool IsInsideOut => SignedVolume < 0;
 
+    /// <summary>
+    /// Whether there is any material in it. A mesh of no triangles has no open edge, and neither has a
+    /// sheet with a front and a back and nothing between: both were "Watertight - ready to print".
+    /// </summary>
+    public bool HasMaterial => TriangleCount > 0 && Math.Abs(SignedVolume) > LeastVolume;
+
+    /// <summary>In cubic millimetres: a speck 0.05 mm across, less than any printer lays.</summary>
+    private const double LeastVolume = 1e-4;
+
+    /// <summary>Closed, facing out, and with something in it: what a slicer can print.</summary>
+    public bool IsPrintable => IsWatertight && !IsInsideOut && HasMaterial;
+
     /// <summary>Volume in cm3, the unit slicers report.</summary>
     public double VolumeCm3 => Math.Abs(SignedVolume) / 1000.0;
 
     public string Describe()
     {
-        if (IsWatertight && !IsInsideOut) return "Watertight - ready to print";
+        if (IsPrintable) return "Watertight - ready to print";
+        if (TriangleCount == 0) return "empty - there is nothing in it";
+        if (IsWatertight && !HasMaterial) return "flat - it has no thickness, so there is nothing to print";
         var problems = new List<string>();
         if (BoundaryEdges > 0) problems.Add($"{BoundaryEdges} open edge(s)");
         if (NonManifoldEdges > 0) problems.Add($"{NonManifoldEdges} non-manifold edge(s)");

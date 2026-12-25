@@ -110,20 +110,33 @@ public static class StlReader
     public static Mesh Read(Stream stream, long length)
     {
         // "solid" is not a reliable ASCII marker - plenty of binary exporters write it into
-        // the 80-byte header. The size arithmetic is definitive: a binary file is exactly
-        // 84 bytes of preamble plus 50 bytes per triangle.
-        bool binary = false;
+        // the 80-byte header. The count that follows it is: read as a number, any four letters of
+        // text come to over a hundred million triangles, more than the file could hold.
+        //
+        // Room for the count rather than exactly that room. A file with a few bytes after its last
+        // triangle was taken for text, no line of it was a vertex, and it came in as an object with
+        // nothing in it - as did one whose download had stopped half way.
+        uint declared = 0;
         if (length >= 84)
         {
             var preamble = new byte[84];
             ReadExactly(stream, preamble, 84);
-            uint declared = BitConverter.ToUInt32(preamble, 80);
-            binary = 84L + 50L * declared == length;
+            declared = BitConverter.ToUInt32(preamble, 80);
             stream.Seek(0, SeekOrigin.Begin);
+            if (declared > 0 && 84L + 50L * declared <= length) return ReadBinary(stream);
         }
 
-        return binary ? ReadBinary(stream) : ReadAscii(stream);
+        var text = ReadAscii(stream);
+        if (text.TriangleCount > 0) return text;
+
+        throw new InvalidDataException(declared is > 0 and < MostBelievable
+            ? $"This STL file is cut short: it should have {declared:N0} triangles, and there is room in it for {Math.Max(0, (length - 84) / 50):N0}. "
+              + "Download or export it again."
+            : "There are no triangles in this STL file.");
     }
+
+    /// <summary>More than this and the four bytes were letters, not a count.</summary>
+    private const uint MostBelievable = 0x09090909;
 
     private static Mesh ReadBinary(Stream stream)
     {

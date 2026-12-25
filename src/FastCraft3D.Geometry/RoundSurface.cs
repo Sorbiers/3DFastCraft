@@ -75,6 +75,30 @@ public sealed partial class RoundSurface
     private static readonly ConditionalWeakTable<Mesh, Topology> Known = new();
 
     /// <summary>
+    /// Whether the whole of it is a ball, near enough: as wide as it is deep and tall, with all but a
+    /// little of its surface as far from the middle. Of the faces and not the corners, since a cube's
+    /// corners are all as far from its middle as each other too.
+    /// </summary>
+    public static bool IsBall(Mesh mesh)
+    {
+        var bounds = mesh.ComputeBounds();
+        if (bounds.IsEmpty) return false;
+        var size = bounds.Size;
+        float radius = (size.X + size.Y + size.Z) / 6f;
+        if (radius <= 0f || MathF.Max(size.X, MathF.Max(size.Y, size.Z)) - MathF.Min(size.X, MathF.Min(size.Y, size.Z)) > radius * 0.06f) return false;
+
+        double all = 0, round = 0;
+        for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
+        {
+            Vector3 a = mesh.Positions[mesh.Indices[t]], b = mesh.Positions[mesh.Indices[t + 1]], c = mesh.Positions[mesh.Indices[t + 2]];
+            double area = Vector3.Cross(b - a, c - a).Length();
+            all += area;
+            if (Vector3.Distance((a + b + c) / 3f, bounds.Center) / radius is > 0.92f and < 1.03f) round += area;
+        }
+        return round > all * 0.9;
+    }
+
+    /// <summary>
     /// The round surface containing <paramref name="point"/>, or null when it is on a flat face,
     /// or on something that does not go round one line. Both arguments are in the mesh's space.
     /// </summary>

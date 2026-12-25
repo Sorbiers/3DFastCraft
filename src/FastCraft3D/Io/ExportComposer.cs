@@ -35,13 +35,16 @@ public static class ExportComposer
     /// </summary>
     public static List<(int Plate, string Path, List<SceneObject> Objects)> ByPlate(IEnumerable<SceneObject> objects, string chosen)
     {
-        string folder = Path.GetDirectoryName(chosen) ?? "";
-        string stem = Regex.Replace(Path.GetFileNameWithoutExtension(chosen), @"\s*-\s*plate \d+$", "", RegexOptions.IgnoreCase);
-        string extension = Path.GetExtension(chosen);
-
         return objects.GroupBy(o => o.Plate).OrderBy(g => g.Key)
-            .Select(g => (g.Key, Path.Combine(folder, $"{stem} - plate {g.Key}{extension}"), g.ToList()))
+            .Select(g => (g.Key, PlateFile(chosen, g.Key), g.ToList()))
             .ToList();
+    }
+
+    /// <summary>The name one plate's file gets beside the one chosen.</summary>
+    public static string PlateFile(string chosen, int plate)
+    {
+        string stem = Regex.Replace(Path.GetFileNameWithoutExtension(chosen), @"\s*-\s*plate \d+$", "", RegexOptions.IgnoreCase);
+        return Path.Combine(Path.GetDirectoryName(chosen) ?? "", $"{stem} - plate {plate}{Path.GetExtension(chosen)}");
     }
 
     /// <summary>

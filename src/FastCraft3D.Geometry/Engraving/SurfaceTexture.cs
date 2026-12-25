@@ -335,18 +335,22 @@ public static class SurfaceTexture
     /// The pitch is then nudged so a whole number of cells goes round, or there is a seam down one
     /// side where a wide cell meets a narrow one.
     /// </param>
-    public static List<TextShape> Over(float acrossMm, float upMm, TextureOptions options, bool seamless)
+    /// <param name="pastTheEnds">
+    /// Whether a cell may hang over the ends, to lie between those at the other: a ball's pattern does,
+    /// where a cell left out was a bare strip from top to bottom. A barrel's stops short by one.
+    /// </param>
+    public static List<TextShape> Over(float acrossMm, float upMm, TextureOptions options, bool seamless, bool pastTheEnds = false)
     {
         var o = options.Sane();
         if (!o.IsOn || o.IsProfiled || acrossMm <= 0.01f || upMm <= 0.01f) return [];
 
         return o.Kind switch
         {
-            TextureKind.Knurl => Knurl(acrossMm, upMm, o, seamless),
+            TextureKind.Knurl => Knurl(acrossMm, upMm, o, seamless, pastTheEnds),
             TextureKind.Ribs => Ribs(acrossMm, upMm, o, seamless),
-            TextureKind.Hex => Hex(acrossMm, upMm, o, seamless),
-            TextureKind.Dots => Dots(acrossMm, upMm, o, seamless),
-            TextureKind.Tread => Tread(acrossMm, upMm, o, seamless),
+            TextureKind.Hex => Hex(acrossMm, upMm, o, seamless, pastTheEnds),
+            TextureKind.Dots => Dots(acrossMm, upMm, o, seamless, pastTheEnds),
+            TextureKind.Tread => Tread(acrossMm, upMm, o, seamless, pastTheEnds),
 
             // The bonds differ in two numbers and nothing else: whether alternate courses shift
             // by half a piece, and how much heavier the joint under a course is than the joints
@@ -383,7 +387,7 @@ public static class SurfaceTexture
     }
 
     /// <summary>The diamonds two crossed families of grooves leave standing.</summary>
-    private static List<TextShape> Knurl(float acrossMm, float upMm, TextureOptions o, bool seamless)
+    private static List<TextShape> Knurl(float acrossMm, float upMm, TextureOptions o, bool seamless, bool pastTheEnds)
     {
         var (_, pitch) = Fit(acrossMm, o.PitchMm, seamless, wantEven: false);
 
@@ -396,7 +400,7 @@ public static class SurfaceTexture
         float halfTall = (tall - o.LineMm) / 2f;
         if (halfWide <= 0 || halfTall <= 0) return [];
 
-        return Lay(pitch, tall, halfWide, halfTall, o.LineMm, acrossMm, upMm, stagger: false,
+        return Lay(pitch, tall, halfWide, halfTall, o.LineMm, acrossMm, upMm, stagger: false, pastTheEnds,
             (cx, cy, _, _) =>
             [
                 new Vector2(cx - halfWide, cy),
@@ -453,7 +457,7 @@ public static class SurfaceTexture
     /// so at a fine groove the cells ran into their own neighbours and the whole field was refused.
     /// It held together at a coarse groove, which is what the tests used.
     /// </summary>
-    private static List<TextShape> Hex(float acrossMm, float upMm, TextureOptions o, bool seamless)
+    private static List<TextShape> Hex(float acrossMm, float upMm, TextureOptions o, bool seamless, bool pastTheEnds)
     {
         // Columns sit closer together than the cells are wide, since they interlock: a hexagon is
         // two flats across for every root-three it stands tall.
@@ -466,7 +470,7 @@ public static class SurfaceTexture
 
         float halfTall = radius * MathF.Sqrt(3f) / 2f;
 
-        return Lay(wide, flat, radius, halfTall, o.LineMm, acrossMm, upMm, stagger: true,
+        return Lay(wide, flat, radius, halfTall, o.LineMm, acrossMm, upMm, stagger: true, pastTheEnds,
             (cx, cy, _, _) =>
             [
                 new Vector2(cx - radius, cy),
@@ -483,7 +487,7 @@ public static class SurfaceTexture
     /// the arrangement that puts every pip the same distance from all six of its neighbours, so one
     /// groove width holds everywhere.
     /// </summary>
-    private static List<TextShape> Dots(float acrossMm, float upMm, TextureOptions o, bool seamless)
+    private static List<TextShape> Dots(float acrossMm, float upMm, TextureOptions o, bool seamless, bool pastTheEnds)
     {
         var (_, wide) = Fit(acrossMm, o.PitchMm * MathF.Sqrt(3f) / 2f, seamless, wantEven: true);
 
@@ -491,7 +495,7 @@ public static class SurfaceTexture
         float radius = (apart - o.LineMm) / 2f;
         if (radius <= 0) return [];
 
-        return Lay(wide, apart, radius, radius, o.LineMm, acrossMm, upMm, stagger: true,
+        return Lay(wide, apart, radius, radius, o.LineMm, acrossMm, upMm, stagger: true, pastTheEnds,
             (cx, cy, _, _) =>
             {
                 var loop = new List<Vector2>(DotCorners);
@@ -508,7 +512,7 @@ public static class SurfaceTexture
     /// Checker plate: a short leaning bar to a cell, each one leaning against its neighbours. It
     /// is the one texture nobody mistakes for roughening.
     /// </summary>
-    private static List<TextShape> Tread(float acrossMm, float upMm, TextureOptions o, bool seamless)
+    private static List<TextShape> Tread(float acrossMm, float upMm, TextureOptions o, bool seamless, bool pastTheEnds)
     {
         var (_, pitch) = Fit(acrossMm, o.PitchMm, seamless, wantEven: true);
 
@@ -518,7 +522,7 @@ public static class SurfaceTexture
         float rise = MathF.Max(tall / 2f - half - o.LineMm / 2f, 0f);
         if (reach <= 0) return [];
 
-        return Lay(pitch, tall, reach, rise + half, o.LineMm, acrossMm, upMm, stagger: false,
+        return Lay(pitch, tall, reach, rise + half, o.LineMm, acrossMm, upMm, stagger: false, pastTheEnds,
             (cx, cy, column, row) =>
             {
                 // Every other bar leans the other way, which is what makes a plate read as checker
@@ -697,7 +701,7 @@ public static class SurfaceTexture
     /// </summary>
     private static List<TextShape> Lay(
         float pitch, float step, float halfWide, float halfTall, float lineMm,
-        float acrossMm, float upMm, bool stagger,
+        float acrossMm, float upMm, bool stagger, bool pastTheEnds,
         Func<float, float, int, int, List<Vector2>> cell)
     {
         var made = new List<TextShape>();
@@ -708,9 +712,13 @@ public static class SurfaceTexture
 
         int columns = 1 + (int)MathF.Floor((acrossMm - 2f * insetX) / pitch + 1e-4f);
         int rows = 1 + (int)MathF.Floor((upMm - 2f * insetY) / step + 1e-4f);
+        float slackX = (acrossMm - 2f * insetX - (columns - 1) * pitch) / 2f;
+
+        // Round a ball there is no edge to hang over: what runs past one end lies between the cells of
+        // the other, since a staggered field is given an even number of columns.
+        if (pastTheEnds) (columns, slackX) = (Math.Max(1, (int)MathF.Round(acrossMm / pitch)), pitch / 2f - insetX);
         if (columns <= 0 || rows <= 0) return made;
 
-        float slackX = (acrossMm - 2f * insetX - (columns - 1) * pitch) / 2f;
         float slackY = (upMm - 2f * insetY - (rows - 1) * step) / 2f;
 
         for (int column = 0; column < columns && made.Count < MostPads; column++)
@@ -723,7 +731,7 @@ public static class SurfaceTexture
                 float cy = -upMm / 2f + insetY + slackY + row * step + lift;
 
                 var loop = cell(cx, cy, column, row);
-                if (Fits(loop, acrossMm, upMm)) made.Add(new TextShape(loop, []));
+                if (Fits(loop, pastTheEnds ? 2f * acrossMm : acrossMm, upMm)) made.Add(new TextShape(loop, []));
             }
         }
 

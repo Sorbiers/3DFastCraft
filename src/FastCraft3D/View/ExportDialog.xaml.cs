@@ -99,7 +99,7 @@ public partial class ExportDialog : Window
         // block - read as thousands of edges shared by four faces, and the warning said the plate
         // was broken while Repair said, rightly, that nothing was.
         var healths = subjects.Select(o => (o.Name, o.Health)).ToList();
-        var broken = healths.Where(h => !h.Health.IsWatertight || h.Health.IsInsideOut).ToList();
+        var broken = healths.Where(h => !h.Health.IsPrintable).ToList();
 
         string parts = subjects.Count == 1 ? "1 object" : $"{subjects.Count} objects";
         SummaryText.Text =

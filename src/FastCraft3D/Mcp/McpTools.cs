@@ -198,7 +198,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     [McpServerTool(Name = "get_scene", ReadOnly = true), Description(
         "Every object with its id, name, size and box in millimetres, where it is and how it is turned, " +
-        "its color, and whether it is selected, hidden or locked. Also what can be undone.")]
+        "its color, and whether it is selected, hidden or locked. Its filament and build plate are given when they are " +
+        "not the first. Also what can be undone.")]
     public Task<JsonNode?> GetScene() => Do(async () =>
     {
         // What a call that gave up waiting went on to do is told here, where it says to look.
@@ -225,6 +226,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
                 ["triangles"] = (int)o["tris"]!,
                 ["selected"] = picks.Contains((string?)o["id"]),
             };
+            if ((int)o["filament"]! > 1) one["filament"] = (int)o["filament"]!;
+            if ((int)o["plate"]! > 1) one["plate"] = (int)o["plate"]!;
             if ((bool)o["hidden"]!) one["hidden"] = true;
             if ((bool)o["locked"]!) one["locked"] = true;
             if ((string?)o["assembly"] is { } assembly) one["assembly"] = assembly;
@@ -649,11 +652,12 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     [McpServerTool(Name = "save_file"), Description(
         "Writes the parts to a file: .stl, .3mf or .obj by the path's ending. A path that is not whole goes " +
-        "among the projects. Everything shown, or only the selection.")]
-    public Task<JsonNode?> SaveFile(string path, bool selected_only = false) => Do(async () =>
+        "among the projects. Everything shown, or only the selection. With one_file_per_plate, a file for each " +
+        "build plate in use, its parts in the middle of the printer: after splitfit, say.")]
+    public Task<JsonNode?> SaveFile(string path, bool selected_only = false, bool one_file_per_plate = false) => Do(async () =>
     {
         await Ensure();
-        return await Write(path, selected_only);
+        return await Write(path, selected_only, one_file_per_plate);
     });
 
     [McpServerTool(Name = "import_model"), Description(
@@ -1110,16 +1114,42 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     private bool Settled(int number) => state is { } s && (int)s["done"]! >= number && s["busy"] is null;
 
-    private async Task<JsonObject> Write(string path, bool selectedOnly)
+    private async Task<JsonObject> Write(string path, bool selectedOnly, bool byPlate = false)
     {
         string kind = Path.GetExtension(path).ToLowerInvariant();
         if (kind is not (".stl" or ".3mf" or ".obj")) throw new McpException("The path has to end in .stl, .3mf or .obj.");
-        var bytes = await session!.Export(kind, selectedOnly ? client!.Id : null)
-                    ?? throw new McpException("There is nothing to save.");
+        string? who = selectedOnly ? client!.Id : null;
+        var (plates, notes) = await session!.AboutExport(who);
         string target = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        await File.WriteAllBytesAsync(target, bytes);
-        return new JsonObject { ["written"] = target, ["bytes"] = bytes.Length };
+        JsonObject answer;
+
+        if (byPlate && plates.Count > 1)
+        {
+            var files = new JsonArray();
+            foreach (int plate in plates)
+            {
+                string one = FastCraft3D.Io.ExportComposer.PlateFile(target, plate);
+                files.Add(new JsonObject { ["plate"] = plate, ["written"] = one, ["bytes"] = await Put(one, plate) });
+            }
+            answer = new JsonObject { ["files"] = files };
+        }
+        else
+        {
+            answer = new JsonObject { ["written"] = target, ["bytes"] = await Put(target, null) };
+            if (plates.Count > 1)
+                notes.Add($"The parts are on plates {string.Join(", ", plates)}, and this file has them side by side as on the screen: "
+                          + "a printer takes one plate at a time. one_file_per_plate writes a file for each.");
+        }
+        if (notes.Count > 0) answer["notes"] = new JsonArray(notes.Select(n => (JsonNode?)n).ToArray());
+        return answer;
+
+        async Task<int> Put(string file, int? plate)
+        {
+            var bytes = await session!.Export(kind, who, plate) ?? throw new McpException("There is nothing to save.");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllBytesAsync(file, bytes);
+            return bytes.Length;
+        }
     }
 
     private static void KnownPart(string part)

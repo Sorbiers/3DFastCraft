@@ -259,9 +259,13 @@ public sealed class ReplaceObjectsCommand(
     IReadOnlyList<SceneObject> removed,
     IReadOnlyList<SceneObject> added,
     IReadOnlyList<(SceneObject From, SceneObject To)>? successors = null,
-    bool carryAssemblies = true) : IUndoableCommand
+    bool carryAssemblies = true,
+    bool carryFilament = true) : IUndoableCommand
 {
     private readonly List<int> removedIndices = new();
+
+    /// <summary>Once, before anything is shown: what a part is printed in is its own from the start, and undo has nothing of it to put back.</summary>
+    private readonly bool filamentCarried = carryFilament && carryAssemblies && CarryFilament(removed, added, successors);
 
     public string Label { get; } = label;
 
@@ -298,6 +302,35 @@ public sealed class ReplaceObjectsCommand(
             scene.Objects.Add(o);
             o.IsSelected = true;
         }
+    }
+
+    /// <summary>
+    /// What is made of a part is printed in the same filament, on the same plate.
+    ///
+    /// Here rather than in each tool. Color was copied by every one of them and the filament by a
+    /// third: Simplify, Repair, Hollow, Merge and a dozen more put a part back on the first spool, and
+    /// nothing on the screen said so. A part a tool has given a filament or a plate keeps it.
+    /// </summary>
+    private static bool CarryFilament(IReadOnlyList<SceneObject> removed, IReadOnlyList<SceneObject> added,
+        IReadOnlyList<(SceneObject From, SceneObject To)>? successors)
+    {
+        var fresh = added.Where(o => !removed.Contains(o)).ToList();
+        if (removed.Count == 0 || fresh.Count == 0) return false;
+
+        // Where the parts it is made of differ, one part takes the first's, as it takes its color.
+        T Shared<T>(Func<SceneObject, T> of, T otherwise) where T : struct =>
+            fresh.Count == 1 || removed.All(r => of(r).Equals(of(removed[0]))) ? of(removed[0]) : otherwise;
+        int filament = Shared(o => o.Filament, 1), plate = Shared(o => o.Plate, 1);
+        bool placed = fresh.Any(o => o.Plate > 1);
+
+        foreach (var o in fresh)
+        {
+            var named = removed.Where(r => r.Name == o.Name).Take(2).ToList();
+            var from = successors?.Where(s => s.To == o).Select(s => s.From).FirstOrDefault() ?? (named.Count == 1 ? named[0] : null);
+            if (o.Filament == 1) o.Filament = from?.Filament ?? filament;
+            if (!placed) o.Plate = from?.Plate ?? plate;
+        }
+        return true;
     }
 
     /// <summary>

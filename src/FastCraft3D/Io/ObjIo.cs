@@ -37,28 +37,32 @@ public static class ObjWriter
             for (int i = 0; i < objects.Count; i++)
             {
                 var (name, mesh, _, _) = objects[i];
-                var (positions, normals, indices) = ShadingNormals.Build(mesh);
+                var (_, normals, indices) = ShadingNormals.Build(mesh);
 
                 writer.WriteLine($"o {Sanitise(name)}");
                 if (writeMaterials) writer.WriteLine($"usemtl material_{i}");
 
-                foreach (var p in positions)
+                // The mesh's own corners, not the shading's, which has one for each normal and in an
+                // order of its own. Read back, corners close enough to be one were then joined in that
+                // order, not the order they had been checked in, and a sound roof came back with
+                // thirty faces the wrong way round.
+                foreach (var p in mesh.Positions)
                     writer.WriteLine(string.Format(ci, "v {0:G9} {1:G9} {2:G9}", p.X, p.Y, p.Z));
                 foreach (var n in normals)
                     writer.WriteLine(string.Format(ci, "vn {0:G9} {1:G9} {2:G9}", n.X, n.Y, n.Z));
 
                 for (int t = 0; t + 2 < indices.Length; t += 3)
                 {
-                    int a = indices[t] + positionOffset;
-                    int b = indices[t + 1] + positionOffset;
-                    int c = indices[t + 2] + positionOffset;
+                    int a = mesh.Indices[t] + positionOffset;
+                    int b = mesh.Indices[t + 1] + positionOffset;
+                    int c = mesh.Indices[t + 2] + positionOffset;
                     int na = indices[t] + normalOffset;
                     int nb = indices[t + 1] + normalOffset;
                     int nc = indices[t + 2] + normalOffset;
                     writer.WriteLine($"f {a}//{na} {b}//{nb} {c}//{nc}");
                 }
 
-                positionOffset += positions.Length;
+                positionOffset += mesh.Positions.Count;
                 normalOffset += normals.Length;
             }
         }
@@ -161,16 +165,13 @@ public static class ObjReader
             var groupPositions = new List<Vector3>();
             var groupIndices = new List<int>(indices.Count);
 
-            foreach (int index in indices)
+            // In the file's order, so that a file of ours gives back the mesh it was written from.
+            foreach (int index in indices.Distinct().Order())
             {
-                if (!remap.TryGetValue(index, out int local))
-                {
-                    local = groupPositions.Count;
-                    remap[index] = local;
-                    groupPositions.Add(positions[index]);
-                }
-                groupIndices.Add(local);
+                remap[index] = groupPositions.Count;
+                groupPositions.Add(positions[index]);
             }
+            foreach (int index in indices) groupIndices.Add(remap[index]);
 
             result.Add((name, new Mesh(groupPositions, groupIndices).Welded()));
         }

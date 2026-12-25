@@ -1515,7 +1515,7 @@ internal sealed class WebSession
     /// <summary>What a slicer would want to know of one object: whether it is closed, how much plastic, how big.</summary>
     /// <summary>Of these objects, the ones that are not closed, by id and name: what an import brought in broken.</summary>
     public Task<List<(Guid Id, string Name)>> NotClosed(IReadOnlyCollection<Guid> ids) => On(() =>
-        model.Scene.Objects.Where(o => ids.Contains(o.Id) && !o.ToWorldMesh().CheckHealth().IsWatertight)
+        model.Scene.Objects.Where(o => ids.Contains(o.Id) && !o.ToWorldMesh().CheckHealth().IsPrintable)
             .Select(o => (o.Id, o.Name)).ToList());
 
     public Task<object?> Check(Guid id) => On<object?>(() =>
@@ -1531,7 +1531,7 @@ internal sealed class WebSession
         {
             id = o.Id,
             name = o.Name,
-            watertight = health.IsWatertight && !health.IsInsideOut,
+            watertight = health.IsPrintable,
             verdict = health.Describe() + Placed(box),
             volumeCm3 = Math.Round(health.VolumeCm3, 3),
             areaMm2 = Math.Round(world.ComputeSurfaceArea(), 1),
@@ -1905,19 +1905,40 @@ internal sealed class WebSession
         return shown.Select(o => (o.ToWorldMesh(), o.Colour)).ToList();
     });
 
+    /// <summary>What a file of these parts would hold, for whoever writes one to say: a slicer is told none of it.</summary>
+    /// <param name="who">Whose selection it would be, or null for everything shown.</param>
+    public Task<(List<int> Plates, List<string> Notes)> AboutExport(string? who = null) => On(() =>
+    {
+        var picks = who is null ? null : clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
+        var parts = picks is null ? model.Scene.Shown.ToList() : model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
+        var notes = new List<string>();
+
+        static string Some(IReadOnlyList<SceneObject> of) => string.Join(", ", of.Take(5).Select(o => o.Name)) + (of.Count > 5 ? $" and {of.Count - 5} more" : "");
+        var unsound = parts.Where(o => !o.Health.IsPrintable).ToList();
+        if (unsound.Count > 0) notes.Add($"Not ready to print: {Some(unsound)} - check says what is wrong.");
+        var sunk = parts.Where(o => o.WorldBounds.Min.Z < -0.01f).ToList();
+        if (sunk.Count > 0) notes.Add($"Below the plate, where a slicer cuts it off: {Some(sunk)}, by {-sunk.Min(o => o.WorldBounds.Min.Z):0.##} mm at most. settle stands parts on the plate.");
+        int hidden = picks is null ? model.Scene.Objects.Count(o => o.IsHidden) : 0;
+        if (hidden > 0) notes.Add($"{hidden} hidden part(s) are not in the file.");
+        return (parts.Select(o => o.Plate).Distinct().Order().ToList(), notes);
+    });
+
     /// <param name="who">Whose selection to write and nothing else, or null for everything shown.</param>
-    public async Task<byte[]?> Export(string extension, string? who = null)
+    /// <param name="plate">One plate's parts only, moved to the middle of the printer when they stand beside it.</param>
+    public async Task<byte[]?> Export(string extension, string? who = null, int? plate = null)
     {
         // Baked on the scene's thread, written off it: a big plate takes a while to write.
         var (stl, parts) = await On<(Mesh?, List<ObjObject>?)>(() =>
         {
             var picks = who is null ? null : clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
             var shown = picks is null ? model.Scene.Shown : model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
+            if (plate is { } one) shown = shown.Where(o => o.Plate == one).ToList();
             if (shown.Count == 0) return (null, null);
+            var by = plate is null ? default : ExportComposer.OntoPlate(shown.ToList(), model.PlateWidth, model.PlateDepth);
             return extension switch
             {
-                ".stl" => (ExportComposer.MergeForStl(shown), null),
-                ".3mf" or ".obj" => (null, ExportComposer.ComposeForObj(shown)),
+                ".stl" => (ExportComposer.MergeForStl(shown, by: by), null),
+                ".3mf" or ".obj" => (null, ExportComposer.ComposeForObj(shown, by: by)),
                 _ => (null, null)
             };
         });

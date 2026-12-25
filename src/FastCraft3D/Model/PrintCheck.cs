@@ -63,7 +63,7 @@ public sealed class PrintCheck
 
     private static PrintAnswer Closed(IReadOnlyList<PrintPart> parts)
     {
-        var broken = parts.Where(p => !p.Health.IsWatertight || p.Health.IsInsideOut).ToList();
+        var broken = parts.Where(p => !p.Health.IsPrintable).ToList();
         return broken.Count switch
         {
             0 => new(PrintConcern.Closed, PrintState.Good, parts.Count == 1 ? "It is a closed solid." : "Every part is a closed solid.", []),

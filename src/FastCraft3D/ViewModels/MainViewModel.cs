@@ -3030,11 +3030,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set { Set(ref embossBevel, Math.Clamp(value, 0f, 10f)); RefreshEmboss(); }
     }
 
+    /// <summary>Whether the wrap was chosen by the shape clicked and not by hand.</summary>
+    private bool wrapChosenHere;
+
     public TextProjection EmbossProjection
     {
         get => embossProjection;
         set
         {
+            // Picked by hand it stays; what a click on something round chose, a click on something else may change.
+            wrapChosenHere = false;
             if (embossProjection == value) return;
 
             Set(ref embossProjection, value);
@@ -3350,10 +3355,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 float radius = outward.Length();
                 if (radius < 0.05f) return new PlanarSurface(face);
 
+                // A pattern is over the whole ball, and starts at its middle wherever it was clicked.
                 return new SphereSurface(
                     embossBounds.Center, radius,
                     MathF.Atan2(outward.Y, outward.X),
-                    MathF.Asin(Math.Clamp(outward.Z / radius, -1f, 1f)));
+                    embossTexture.IsOn ? 0f : MathF.Asin(Math.Clamp(outward.Z / radius, -1f, 1f)));
             }
 
             default:
@@ -4115,12 +4121,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         // A texture laid Planar on the side of something round lands on one narrow facet and comes
         // to nothing. Wrapped round is what was meant; said, not done quietly - see EmbossTexture.
+        //
+        // A ball is round there too, but not to go round upright: wrapped so, the rows were as wide as the
+        // ball is where it was clicked, and near its top that drew every dot out sideways lower down.
         string? wrapped = null;
-        if (UsesTexture && embossProjection == TextProjection.Planar
-            && RoundSurface.Find(world, worldPoint, worldNormal) is { IsHole: false, IsRound: true })
+        if (UsesTexture && !isMasonryMode && (embossProjection == TextProjection.Planar || wrapChosenHere))
         {
-            EmbossProjection = TextProjection.Cylindrical;
-            wrapped = "That face is round - the texture is wrapped round it (Wrap: Cylindrical). ";
+            bool ball = !embossTexture.IsProfiled && RoundSurface.IsBall(world);
+            if (ball && embossProjection != TextProjection.Spherical)
+            {
+                EmbossProjection = TextProjection.Spherical;
+                wrapped = "That is a ball - the texture is wrapped over all of it (Wrap: Spherical). ";
+            }
+            else if (!ball && embossProjection != TextProjection.Cylindrical
+                     && RoundSurface.Find(world, worldPoint, worldNormal) is { IsHole: false, IsRound: true })
+            {
+                EmbossProjection = TextProjection.Cylindrical;
+                wrapped = "That face is round - the texture is wrapped round it (Wrap: Cylindrical). ";
+            }
+            else if (!ball && embossProjection == TextProjection.Spherical) EmbossProjection = TextProjection.Planar;
+            wrapChosenHere |= wrapped is not null;
         }
 
         embossMesh = world;
@@ -4292,7 +4312,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             up = MathF.Max(up - margin, 0.01f);
         }
 
-        return SurfaceTexture.Over(across, up, embossTexture, seamless);
+        bool round = embossProjection == TextProjection.Spherical;
+        if (round && embossTexture.Kind == TextureKind.Dots && EmbossSurface() is SphereSurface golf)
+        {
+            var dots = embossTexture.Sane();
+            return golf.Dotted(dots.PitchMm, dots.LineMm);
+        }
+        var pattern = SurfaceTexture.Over(across, up, embossTexture, seamless, pastTheEnds: round);
+
+        return EmbossSurface() is SphereSurface ball ? ball.OnMeridians(pattern) : pattern;
     }
 
     /// <summary>The area a flat texture covers, when its corners have been dragged; null is the whole face.</summary>
@@ -4940,6 +4968,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 ? (run.Length, run.High - run.Low)
                 : (face.Max.X - face.Min.X, face.Max.Y - face.Min.Y);
 
+        // The way round a ball is round its middle. Taken where it was clicked, as a barrel's is, a click
+        // near the top laid a pattern that went a third of the way.
+        if (embossProjection == TextProjection.Spherical && Vector3.Distance(embossPick, embossBounds.Center) is > 0.05f and var ball)
+            return (2f * MathF.PI * ball, 2f * ball);
+
         var (axis, low, high) = Wrapping();
         float radius = (new Vector2(embossPick.X, embossPick.Y) - axis).Length();
 
@@ -5020,7 +5053,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// because the advice that fits a flat face - a bigger size, a shallower cut - is not what
     /// is going wrong round a barrel.
     /// </summary>
-    private string WayRound() => embossProjection == TextProjection.Planar
+    private string WayRound() => embossTexture.IsOn
+        ? "Another pitch, or a little less depth, will usually get through."
+        : embossProjection == TextProjection.Planar
         ? "A flatter face, a larger size or a shallower depth will usually get through."
         : "Wrapping is hardest on letters with an enclosed middle - O, B, A, D. Lettering "
           + "without them usually goes on; so does Rebuild on the Tools tab afterwards, which "
@@ -5120,9 +5155,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             if (!result.CheckHealth().IsWatertight)
             {
-                Status = $"Lettering that face came out unprintable - {result.CheckHealth().Describe()}. Nothing was changed.";
+                Status = $"{(embossTexture.IsOn ? "The texture" : "Lettering that face")} came out unprintable - {result.CheckHealth().Describe()}. Nothing was changed.";
                 Prompt.Show(
-                    "The lettering could not be applied cleanly, so the object has been left as "
+                    (embossTexture.IsOn ? "The texture" : "The lettering") + " could not be applied cleanly, so the object has been left as "
                     + "it was." + Environment.NewLine + Environment.NewLine + WayRound(),
                     "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -9722,8 +9757,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         // unwelded the two copies of it never meet, every edge still counts twice, and a group
         // that is not a solid at all reports itself ready to print. Everything built on it
         // afterwards inherits the damage, and by then the cause is three operations back.
+        bool mixed = selection.Any(o => o.Filament != selection[0].Filament || o.Colour != selection[0].Colour);
         Status = combined.Welded().CheckHealth().IsWatertight
-            ? $"Grouped {selection.Count} objects"
+            ? $"Grouped {selection.Count} objects" + (mixed ? " - in one color and filament from here on. Assembly keeps each part its own" : "")
             : $"Grouped {selection.Count} objects - they touch each other, so the group is not a "
               + "solid. Use Merge rather than Group if you meant to fuse them.";
     }
@@ -9763,7 +9799,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     Position = o.Position,
                     Rotation = o.Rotation,
                     Scale = o.Scale,
-                    Colour = o.Colour
+                    Colour = o.Colour,
+                    Filament = o.Filament,
+                    Plate = o.Plate
                 }.Centred());
             }
         }
@@ -9855,7 +9893,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 return MeshHealer.Heal(accumulator, token: token).Mesh;
             });
 
-            if (result.TriangleCount == 0)
+            // Two blocks that only touch have a face in common and nothing more. That came back as a
+            // sheet with a front and a back, closed on paper, in place of both blocks.
+            if (!result.CheckHealth().HasMaterial)
             {
                 Status = $"{op} removed everything - nothing left to keep";
                 Prompt.Show(
@@ -9951,7 +9991,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         for (int i = 0; i < targets.Count; i++)
         {
-            if (results[i].TriangleCount == 0)
+            if (!results[i].CheckHealth().HasMaterial)
             {
                 // All of it was inside the cutter. Dropped rather than left as an empty object,
                 // and named in the status line so it is not a part that quietly went missing.
@@ -10972,6 +11012,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     produced.Add(new SceneObject($"{source.Name} pin {p + 1}", pins[p])
                     {
                         Colour = source.Colour,
+                        Filament = source.Filament,
+                        Plate = source.Plate,
                         Origin = PrimitiveKind.Cylinder,
                         IsPristine = true,
                         Rotation = new Vector3(0f, 90f, 0f),
@@ -10982,7 +11024,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     });
                 }
 
-                if (front is null && back is null)
+                // All of it on one side: the plane missed it, or lies along its face. Taken for a cut,
+                // it came back as "Cube Bottom" - another object, whole, and no longer a cube to Round.
+                if (!PlaneSplit.Crosses(meshes[i], normal, offset))
                 {
                     missed++;
                     continue;
@@ -10990,9 +11034,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
                 consumed.Add(source);
                 if (front is not null)
-                    produced.Add(new SceneObject(Scene.UniqueName($"{source.Name} {KeepFrontLabel}"), front) { Colour = source.Colour }.Centred());
+                    produced.Add(new SceneObject(Scene.UniqueName($"{source.Name} {KeepFrontLabel}"), front) { Colour = source.Colour, Filament = source.Filament, Plate = source.Plate }.Centred());
                 if (back is not null)
-                    produced.Add(new SceneObject(Scene.UniqueName($"{source.Name} {KeepBackLabel}"), back) { Colour = source.Colour }.Centred());
+                    produced.Add(new SceneObject(Scene.UniqueName($"{source.Name} {KeepBackLabel}"), back) { Colour = source.Colour, Filament = source.Filament, Plate = source.Plate }.Centred());
             }
 
             if (consumed.Count == 0)
@@ -11723,10 +11767,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 {
                     // Colours are kept when the file has them: a part painted in 3D Builder or a
                     // slicer comes in the colour it was, and only an uncoloured one takes the next.
-                    foreach (var (name, mesh, colour) in ThreeMf.Read(path))
+                    // The filament too: exporting what had just been imported put every part back on the first.
+                    foreach (var (name, mesh, colour, filament) in ThreeMf.Read(path))
                         imported.Add(new SceneObject(naming(name), mesh)
                         {
-                            Colour = colour ?? NextAutomaticColour()
+                            Colour = colour ?? NextAutomaticColour(),
+                            Filament = filament
                         }.Centred());
                 }
                 else if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
@@ -11766,6 +11812,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 }
             }
 
+            imported.RemoveAll(o => o.Mesh.TriangleCount == 0);
             if (imported.Count == 0)
             {
                 Status = "Nothing to import - the file contained no triangles";
@@ -12187,7 +12234,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private static void WarnIfNotPrintable(Mesh mesh)
     {
         var health = mesh.CheckHealth();
-        if (health.IsWatertight && !health.IsInsideOut) return;
+        if (health.IsPrintable) return;
 
         Prompt.Show(
             $"The exported mesh may not print cleanly:\n\n{health.Describe()}\n\n" +

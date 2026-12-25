@@ -227,6 +227,10 @@ public static class TextCutter
     private static readonly (float Clear, float Slide)[] Nudges =
         [(1f, 0f), (1.7f, 0.011f), (0.53f, -0.017f), (3.1f, 0.029f)];
 
+    /// <summary>The same for the robust boolean, which needs only to miss what it grazed.</summary>
+    private static readonly (float Clear, float Slide)[] Again =
+        [(1.13f, 0.007f), (1.7f, 0.011f), (0.83f, -0.017f), (1.41f, 0.023f), (2.3f, -0.031f)];
+
     /// <summary>
     /// A coarser weld, tried only when the ordinary result is not printable.
     ///
@@ -290,6 +294,12 @@ public static class TextCutter
     }
 
     /// <summary>
+    /// Past this the old boolean and its retries take minutes and seldom come out: better to say at
+    /// once that it does not work than to keep somebody waiting for the same answer.
+    /// </summary>
+    private const int MostByHand = 12_000;
+
+    /// <summary>
     /// The boolean and its retries, handing back both what came out and the solid that did it.
     /// </summary>
     private static Lettered? Worked(
@@ -309,6 +319,21 @@ public static class TextCutter
 
         if (robust is { TriangleCount: > 0 } && robust.CheckHealth().IsWatertight)
             return new Lettered(robust, first.Welded());
+
+        // One edge of a corner grazing one of the solid's, out of thousands, is all it takes: of three
+        // hundred patterns put on balls at any old angle, five came back with a single bad edge. Moved by
+        // less than a printer can show it misses, and asking again costs a tenth of a second.
+        foreach (var (factor, slide) in Again)
+        {
+            token.ThrowIfCancellationRequested();
+            if (robust is null) break;
+            var moved = Solid(new SurfacePlacement(new Vector2(slide, slide * 0.6f), 0).Apply(shapes), surface, raised, depthMm, bevelMm, surface.ClearanceMm * factor);
+            if (raised) moved = KeptOn(moved, surface, depthMm, token);
+            var again = raised ? ManifoldCsg.Union(world, moved, token) : ManifoldCsg.Subtract(world, moved, token);
+            if (again is { TriangleCount: > 0 } && again.CheckHealth().IsWatertight) return new Lettered(again, moved.Welded());
+        }
+
+        if (first.TriangleCount > MostByHand) return robust is { TriangleCount: > 0 } torn ? new Lettered(torn, first.Welded()) : null;
 
         Lettered? best = null;
 

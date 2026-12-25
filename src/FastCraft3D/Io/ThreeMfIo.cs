@@ -70,8 +70,8 @@ public static class ThreeMf
 
     // --- reading ---------------------------------------------------------------------------------
 
-    /// <summary>One part per item on the build plate, in millimetres, named and coloured if the file says.</summary>
-    public static List<(string Name, Mesh Mesh, Vector3? Colour)> Read(string path)
+    /// <summary>One part per item on the build plate, in millimetres, named, coloured and given its filament if the file says; the first filament otherwise.</summary>
+    public static List<(string Name, Mesh Mesh, Vector3? Colour, int Filament)> Read(string path)
     {
         using var zip = ZipFile.OpenRead(path);
 
@@ -93,7 +93,8 @@ public static class ThreeMf
         }
 
         var main = Load(root);
-        var parts = new List<(string, Mesh, Vector3?)>();
+        var parts = new List<(string, Mesh, Vector3?, int)>();
+        var filaments = Filaments(zip);
 
         // What is on the plate is the build list. A file with no build list is unusual, but every
         // object with a mesh is then the most useful reading of it.
@@ -120,10 +121,54 @@ public static class ThreeMf
                 mesh = MeshTransform.Transformed(mesh, Matrix4x4.CreateScale(toMillimetres));
 
             string name = string.IsNullOrWhiteSpace(obj.Name) ? $"Object {++unnamed}" : obj.Name!;
-            parts.Add((name, mesh, colour));
+            parts.Add((name, mesh, colour, Filament(obj)));
         }
 
         return parts;
+
+        // The object's own word first, then the slicers', then the first of the parts it is made of.
+        int Filament(ModelObject of)
+        {
+            if (of.Filament > 0) return of.Filament;
+            if (filaments.TryGetValue(of.Id, out int told)) return told;
+            foreach (var component in of.Components)
+                if (component.Path is null && main.Objects.TryGetValue(component.ObjectId, out var child) && child.Components.Count == 0
+                    && (child.Filament > 0 ? child.Filament : filaments.GetValueOrDefault(child.Id)) is > 0 and var first) return first;
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Which filament each object is printed in, as the slicers write it: PrusaSlicer in one file, Bambu
+    /// Studio and OrcaSlicer in another, both by the object's number in the model and both as an
+    /// "extruder". Nought there is "whatever the printer has", which is the first here.
+    /// </summary>
+    private static Dictionary<string, int> Filaments(ZipArchive zip)
+    {
+        var found = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string file in new[] { SlicerConfigPath, BambuConfigPath })
+        {
+            if (zip.GetEntry(file) is not { } entry) continue;
+            try
+            {
+                using var stream = entry.Open();
+                using var reader = XmlReader.Create(stream, new XmlReaderSettings { IgnoreComments = true, DtdProcessing = DtdProcessing.Prohibit });
+                string? id = null;
+                while (reader.Read())
+                {
+                    if (reader.NodeType != XmlNodeType.Element) continue;
+                    // A volume is a stretch of the object it is in, with no number of its own in the model.
+                    if (reader.LocalName is "object" or "part") id = reader.GetAttribute("id");
+                    else if (reader.LocalName == "volume") id = null;
+                    else if (reader.LocalName == "metadata" && id is not null && reader.GetAttribute("key") == "extruder"
+                             && int.TryParse(reader.GetAttribute("value"), out int filament) && filament > 0)
+                        found.TryAdd(id, filament);
+                }
+            }
+            // The model is what the file is for: a slicer's notes that cannot be read cost it nothing.
+            catch (XmlException) { }
+        }
+        return found;
     }
 
     /// <summary>
@@ -186,6 +231,8 @@ public static class ThreeMf
         public string? Name { get; set; }
         public string? MaterialId { get; set; }
         public int MaterialIndex { get; set; }
+        /// <summary>Nought where the object does not say.</summary>
+        public int Filament { get; set; }
         public Mesh? Mesh { get; set; }
         public List<BuildItem> Components { get; } = [];
     }
@@ -261,6 +308,10 @@ public static class ThreeMf
                         };
                         part.Objects[current.Id] = current;
                         if (reader.IsEmptyElement) current = null;
+                        break;
+
+                    case "metadata" when current is not null && !reader.IsEmptyElement && reader.GetAttribute("name") == "extruder":
+                        if (reader.Read() && reader.NodeType == XmlNodeType.Text && int.TryParse(reader.Value, out int filament)) current.Filament = filament;
                         break;
 
                     case "mesh" when current is not null:

@@ -162,7 +162,7 @@ public partial class MainViewModel
             }
 
             if (Scene.Objects.FirstOrDefault(o => o.Id == id) is { } now)
-                Undo.Execute(new ReplaceObjectsCommand($"Restore {name} from step {number}", [now], [restored], [(now, restored)]));
+                Undo.Execute(new ReplaceObjectsCommand($"Restore {name} from step {number}", [now], [restored], [(now, restored)], carryFilament: false));
             else
                 Undo.Execute(Added($"Bring back {name} from step {number}", [restored]));
 
