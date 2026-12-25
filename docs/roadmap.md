@@ -60,7 +60,8 @@ new features in phase 2.
 
 The guide is last because its pictures show everything above it.
 
-- [ ] **Dark theme**
+- [x] **Dark theme**: light, dark, or as Windows has its apps
+- [x] **Nested assemblies**: an assembly can stand in another
 - [ ] **Every tool's panel revised**: friendlier, with a preview wherever there is none
 - [ ] **The tools guide on the site** revised, the pages Codex added first
 
@@ -102,10 +103,24 @@ Start with one category, to settle what a guide looks like before making 44 of t
       certificate costs 150 to 300 dollars a year. Neither ends the warning at once: it goes as
       downloads add up, and stays gone for later versions signed by the same name.
       [Microsoft's table](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options).
-- [ ] **Microsoft Store**, as an MSIX package. Registering is free, with proof of identity, and
-      Microsoft signs the package itself, so an app from the Store gives no warning at all and needs no
-      certificate. An .exe or .msi would have to be signed first. To be worked out: what the package
-      changes for a portable app - where settings go, and how an AI client starts `--mcp`.
+- [ ] **Microsoft Store**, after 5.0.0, and for free. It is for trust and to be found: Microsoft signs what
+      it gives out. Looked up on 25 December 2026 in
+      [Microsoft's FAQ](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store)
+      and [its policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies).
+  - [ ] **The account.** Registering is free. An individual's is for what is not one's business, and cannot
+        be turned into a company's later. A free app needs no tax form and no payout details.
+  - [ ] **An MSIX package.** Microsoft signs, hosts and updates it, so it needs no certificate, and copies
+        from the Store should give no warning. An .exe or .msi would have to be signed and hosted by us.
+  - [ ] **What the package changes for a portable app**: where settings, keys and recovery copies are kept,
+        how an AI client starts `--mcp`, `--web` and the firewall, `--uninstall`, the file types.
+  - [ ] **What the policies ask**: a privacy policy, which the site has; saying in the listing that AI chat
+        makes its answers live, and a way to report a bad one, for which there is Feedback.
+  - [ ] **The listing**: pictures and a description.
+  - [ ] **Two editions to release**: the Store's beside the one on GitHub, from one build, with the same features.
+- **Covering the costs** by sponsors, asked for on the site. No ads, no subscription, and nothing locked
+  that is free today.
+- **A paid edition in the Store**, the same app and the free one kept: only if there are a few thousand
+  users one day.
 
 The test models and guides of phase 4 are the material for the videos.
 
@@ -117,7 +132,7 @@ The test models and guides of phase 4 are the material for the videos.
 
 For 5.0.0:
 
-- [ ] **Printer presets**: pick the printer, and the plate gets its size and height. With phase 3
+- [x] **Printer presets**: pick the printer, and the plate gets its size and height
 - [x] **More threads**: inch sizes (UNC), trapezoidal, left-hand, and a 45 degree profile that prints
       without supports
 
