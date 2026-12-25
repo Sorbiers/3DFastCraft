@@ -38,6 +38,9 @@ namespace FastCraft3D.Io;
 /// <param name="ChatAddress">Where LM Studio answers for the AI chat; none for its usual address on this computer.</param>
 /// <param name="ChatModel">The model chosen in the AI chat, by LM Studio's key; none for whichever is loaded.</param>
 /// <param name="HideSizeLabels">No sizes on the part while resizing. That way round as a file from before it reads false, and they are to show.</param>
+/// <param name="ChatProvider">Who answers in the AI chat, by name; none for LM Studio. Their keys are not here: see AiKeys.</param>
+/// <param name="ChatOther">The address of a service of the person's own finding.</param>
+/// <param name="ChatModels">The model chosen at each service but LM Studio.</param>
 public readonly record struct RememberedSettings(
     float PlateWidth, float PlateDepth, float PlateHeight, string Unit,
     bool ShowAxes = true, bool ShowZAxis = false, bool ShowGridLabels = false, bool FoldProperties = false,
@@ -45,7 +48,8 @@ public readonly record struct RememberedSettings(
     bool SingleSelection = false, float SidePanelWidth = 0f, string[]? CustomButtons = null,
     LightSettings? Light = null, LightPreset[]? LightPresets = null, bool LockFreeMove = false,
     bool? ProjectFileDefault = null, string? Mode = null, string? Slicer = null,
-    string? ChatAddress = null, string? ChatModel = null, bool HideSizeLabels = false);
+    string? ChatAddress = null, string? ChatModel = null, bool HideSizeLabels = false,
+    string? ChatProvider = null, string? ChatOther = null, Dictionary<string, string>? ChatModels = null);
 
 /// <summary>A light kept under a name, to be picked from the Light section.</summary>
 public sealed record LightPreset(string Name, LightSettings Light)

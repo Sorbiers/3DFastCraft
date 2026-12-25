@@ -55,7 +55,7 @@ public static class OpensInSight
     private static void Show(FrameworkElement section)
     {
         DependencyObject? at = section;
-        while (at is not null and not ScrollViewer) at = VisualTreeHelper.GetParent(at);
+        while (at is not null and not ScrollViewer) at = Tree.Above(at);
         if (at is not ScrollViewer scroller || !section.IsVisible) return;
 
         double top = section.TranslatePoint(new Point(), scroller).Y, bottom = top + section.ActualHeight;

@@ -222,7 +222,25 @@
             <TabItem Header="AI" Tag="{StaticResource IconAiLink}">
                 <StackPanel>
                     <TextBlock Text="AI" Style="{StaticResource PageTitle}" />
-                    <view:SettingRow Title="LM Studio address" Hint="For AI chat on the File tab. Leave it as it is when LM Studio runs on this computer; empty puts the usual one back.">
+                    <view:SettingRow x:Name="ProviderRow" Title="AI chat">
+                        <ComboBox ItemsSource="{Binding AiProviders}" SelectedItem="{Binding SelectedAiProvider, Mode=TwoWay}" DisplayMemberPath="Name"
+                                  SelectionChanged="OnProvider" AutomationProperties.AutomationId="SettingsAiProvider" />
+                    </view:SettingRow>
+                    <view:SettingRow x:Name="OtherRow" Title="Address" Hint="Any service that takes OpenAI's format: OpenRouter, Ollama and many more. As the service gives it, usually ending in /v1.">
+                        <TextBox x:Name="ChatOtherBox" Style="{StaticResource FieldBox}" Width="250" VerticalAlignment="Center"
+                                 Text="{Binding ChatOtherAddress, UpdateSourceTrigger=LostFocus}" LostFocus="OnOtherLeft" AutomationProperties.AutomationId="SettingsChatOther" />
+                    </view:SettingRow>
+                    <view:SettingRow x:Name="KeyRow" Title="Key">
+                        <StackPanel Width="250">
+                            <DockPanel>
+                                <Button x:Name="KeyButton" DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="70" Click="OnKey" AutomationProperties.AutomationId="SettingsAiKeyKeep" />
+                                <PasswordBox x:Name="KeyBox" Padding="5,5" BorderBrush="{StaticResource FieldEdge}" VerticalContentAlignment="Center" PasswordChanged="OnKeyTyped"
+                                             AutomationProperties.Name="Key" AutomationProperties.AutomationId="SettingsAiKey" />
+                            </DockPanel>
+                            <TextBlock x:Name="KeyLinkText" Margin="0,6,0,0"><Hyperlink x:Name="KeyLink" RequestNavigate="OnGetKey">Get a key</Hyperlink></TextBlock>
+                        </StackPanel>
+                    </view:SettingRow>
+                    <view:SettingRow x:Name="LmStudioRow" Title="LM Studio address" Hint="Leave it as it is when LM Studio runs on this computer; empty puts the usual one back.">
                         <TextBox x:Name="ChatAddressBox" Style="{StaticResource FieldBox}" Width="190" VerticalAlignment="Center"
                                  Text="{Binding ChatAddress, UpdateSourceTrigger=LostFocus}" AutomationProperties.AutomationId="SettingsChatAddress" />
                     </view:SettingRow>

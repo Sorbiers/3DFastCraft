@@ -135,7 +135,7 @@ public static class ToolSearch
         ["File/Export session"] = ("every step, steps as files", null),
         ["File/RecordButtonLabel"] = ("screenshots, pictures of each step, capture", "Record screenshots"),
         ["File/Web link"] = ("browser, share, phone, tablet, together", null),
-        ["File/AI chat"] = ("ask, talk, lm studio, local model, assistant, help me, chatgpt, llm, artificial intelligence", null),
+        ["File/AI chat"] = ("ask, talk, lm studio, local model, assistant, help me, chatgpt, openai, gemini, claude, ollama, openrouter, llm, artificial intelligence", null),
         ["File/AI link"] = ("mcp, claude, chatgpt, assistant, artificial intelligence", null),
         ["Print/Printer profile"] = ("printer settings, filament, nozzle, layer height, tolerance, clearance", null),
         ["File/About"] = ("version, license, update, source", null),

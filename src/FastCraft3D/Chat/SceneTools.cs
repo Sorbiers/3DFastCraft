@@ -3,6 +3,7 @@ using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using FastCraft3D.Mcp;
 using FastCraft3D.Web;
 using ModelContextProtocol;
@@ -20,7 +21,7 @@ internal sealed record ToolAnswer(string Text, bool Failed, IReadOnlyList<(strin
 /// and server, joined by a pipe within the app: a model is told and answered exactly as one connected
 /// by AI link is, and nothing has to be shared on a port for it.
 /// </summary>
-internal sealed class SceneTools : IAsyncDisposable
+internal sealed partial class SceneTools : IAsyncDisposable
 {
     /// <summary>
     /// Kept from the chat. Files are the person's: they are at the window, with Save and Export in it,
@@ -104,13 +105,69 @@ internal sealed class SceneTools : IAsyncDisposable
         static ToolAnswer Refused(string why) => new(why, true, []);
     }
 
+    /// <summary>Whether what is being written looks like a call and not like words: not to be shown before it is known which.</summary>
+    internal static bool MayBeCall(string text) =>
+        text.TrimStart() is var t && (t.StartsWith('{') || t.StartsWith("[{", StringComparison.Ordinal) || t.StartsWith("```", StringComparison.Ordinal) || t.StartsWith("<tool", StringComparison.Ordinal));
+
+    [GeneratedRegex(@"<tool_call>\s*(?<call>.*?)\s*(?:</tool_call>|$)|```(?:json|tool_call)?\s*(?<call>[\[{].*?)\s*(?:```|$)", RegexOptions.Singleline)]
+    private static partial Regex Enclosed();
+
+    /// <summary>
+    /// The calls a model wrote out as text instead of making them, which small ones do: the words round
+    /// them, and the calls. Null when there are none in it. What is wrong with them is for the tool to
+    /// say, as it does to any call.
+    /// </summary>
+    internal static (string Words, IReadOnlyList<AiCall> Calls)? Written(string text, IReadOnlyCollection<string> tools)
+    {
+        var parts = Enclosed().Matches(text).Select(m => m.Groups["call"].Value).ToList();
+        string words = parts.Count > 0 ? Enclosed().Replace(text, "").Trim() : "";
+        if (parts.Count == 0) parts.Add(text);
+
+        var calls = new List<AiCall>();
+        foreach (string part in parts)
+        {
+            JsonNode? read;
+            try { read = JsonNode.Parse(part, documentOptions: Lenient); }
+            catch (JsonException) { return null; }
+            foreach (var one in read is JsonArray list ? list.ToList() : [read])
+            {
+                if (one is not JsonObject o || Call(o, tools) is not { } call) return null;
+                calls.Add(call);
+            }
+        }
+        return calls.Count > 0 ? (words, calls) : null;
+    }
+
+    private static AiCall? Call(JsonObject written, IReadOnlyCollection<string> tools)
+    {
+        // {"function": {"name": ..., "arguments": ...}}, as the format itself has it.
+        if (written["function"] is JsonObject inner) written = inner;
+        string? by = new[] { "tool", "name", "tool_name", "function" }.FirstOrDefault(k => written[k] is JsonValue v && v.GetValueKind() == JsonValueKind.String && tools.Contains(((string)v!).Trim()));
+        if (by is null) return null;
+
+        var arguments = new[] { "arguments", "parameters", "args", "input" }.Select(k => written[k]).OfType<JsonNode>().FirstOrDefault();
+        var given = arguments as JsonObject ?? (arguments is JsonValue text && text.GetValueKind() == JsonValueKind.String ? Parsed((string)text!) : null);
+        if (given is null)
+        {
+            // Beside the name, with nothing round them.
+            given = [];
+            foreach (var (name, value) in written) if (name != by) given[name.Trim()] = value?.DeepClone();
+        }
+        return new AiCall($"call_{Guid.NewGuid():N}", ((string)written[by]!).Trim(), given.ToJsonString());
+    }
+
+    /// <summary>What the tools are called.</summary>
+    public IReadOnlyCollection<string> Names => known.Keys;
+
+    private static readonly JsonDocumentOptions Lenient = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
     /// <summary>What a model wrote as arguments; null when it cannot be read. A comma too many is the usual slip.</summary>
     internal static JsonObject? Parsed(string arguments)
     {
         if (arguments.Trim().Length == 0) return [];
         try
         {
-            return JsonNode.Parse(arguments, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject;
+            return JsonNode.Parse(arguments, documentOptions: Lenient) as JsonObject;
         }
         catch (JsonException) { return null; }
     }

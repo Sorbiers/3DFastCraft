@@ -1,6 +1,11 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Navigation;
+using FastCraft3D.Chat;
 using FastCraft3D.Io;
 using FastCraft3D.ViewModels;
 
@@ -34,6 +39,76 @@ public partial class SettingsDialog : Window
         ListProfiles();
         ListSlicers();
         SayAiLink();
+        ShowAi();
+    }
+
+    /// <summary>Where the AI page stands among the others.</summary>
+    internal const int AiPage = 4;
+
+    private void OnProvider(object sender, SelectionChangedEventArgs e) => ShowAi();
+
+    /// <summary>Only what the chosen one wants: LM Studio an address, a company a key, another service both.</summary>
+    private void ShowAi()
+    {
+        var provider = model.ChatProvider;
+        Show(LmStudioRow, provider == AiProvider.LmStudio);
+        Show(OtherRow, provider == AiProvider.Other);
+        Show(KeyRow, provider != AiProvider.LmStudio);
+
+        ProviderRow.Hint = provider switch
+        {
+            AiProvider.LmStudio => "Who answers in AI chat, on the File tab. LM Studio is free, and nothing leaves this computer.",
+            AiProvider.Other => "Who answers in AI chat, on the File tab. What you say and what the model looks at in the scene go to the address below.",
+            _ => "Who answers in AI chat, on the File tab. What you say and what the model looks at in the scene go to this company, which bills you for it.",
+        };
+
+        KeyBox.Clear();
+        SayKey();
+        string? page = provider switch
+        {
+            AiProvider.OpenAi => "https://platform.openai.com/api-keys",
+            AiProvider.Gemini => "https://aistudio.google.com/apikey",
+            AiProvider.Claude => "https://platform.claude.com/settings/keys",
+            _ => null,
+        };
+        KeyLink.NavigateUri = page is null ? null : new Uri(page);
+        Show(KeyLinkText, page is not null);
+
+        static void Show(UIElement what, bool shown) => what.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The key is never shown again, only that there is one.</summary>
+    private void SayKey()
+    {
+        bool typed = KeyBox.Password.Trim().Length > 0;
+        KeyRow.Hint = (model.HasChatKey ? "There is one. " : model.ChatProvider == AiProvider.Other ? "Only if the service wants one. " : "Made on the company's own site; a ChatGPT or Claude subscription is not one. ")
+                      + "Kept encrypted, for you on this computer only.";
+        KeyButton.Content = typed || !model.HasChatKey ? "Save" : "Forget";
+        KeyButton.IsEnabled = typed || model.HasChatKey;
+    }
+
+    private void OnKeyTyped(object sender, RoutedEventArgs e) => SayKey();
+
+    private void OnKey(object sender, RoutedEventArgs e)
+    {
+        try { model.KeepChatKey(KeyBox.Password.Trim() is { Length: > 0 } key ? key : null); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            KeyRow.Hint = $"The key could not be kept: {ex.Message}";
+            return;
+        }
+        KeyBox.Clear();
+        SayKey();
+    }
+
+    /// <summary>Another address has another key, or none.</summary>
+    private void OnOtherLeft(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(SayKey);
+
+    private void OnGetKey(object sender, RequestNavigateEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Win32Exception) { }
+        e.Handled = true;
     }
 
     /// <summary>Whether the test print of the profile was asked for. It opens in the main window, so this one has closed for it.</summary>
@@ -100,7 +175,7 @@ public partial class SettingsDialog : Window
     /// <summary>A size or an address typed and not yet left would be lost: Esc closes the window with the box still in hand.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
-        foreach (var box in new[] { PlateWidthBox, PlateDepthBox, PlateHeightBox, ChatAddressBox })
+        foreach (var box in new[] { PlateWidthBox, PlateDepthBox, PlateHeightBox, ChatAddressBox, ChatOtherBox })
             if (box.IsKeyboardFocused) box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         base.OnClosing(e);
     }

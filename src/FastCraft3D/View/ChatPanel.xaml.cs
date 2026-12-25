@@ -9,24 +9,31 @@ using FastCraft3D.Web;
 
 namespace FastCraft3D.View;
 
-/// <summary>The AI chat beside the side panel: a talk with a model in LM Studio that can work in the scene.</summary>
+/// <summary>The AI chat beside the side panel: a talk with a model that can work in the scene.</summary>
 public partial class ChatPanel : UserControl, IAsyncDisposable
 {
     private readonly MainViewModel model;
     private readonly ChatSession chat;
-    private bool filling, listing, atEnd = true;
+    private readonly Action openSettings;
+    private readonly SaidBefore before = new();
+    private bool filling, atEnd = true;
+    private int listing;
 
-    public ChatPanel(MainViewModel model)
+    /// <param name="openSettings">Shows the Settings window at its AI page.</param>
+    public ChatPanel(MainViewModel model, Action openSettings)
     {
         this.model = model;
+        this.openSettings = openSettings;
         InitializeComponent();
+        DataContext = model;
 
-        chat = new ChatSession(() => new LmStudio(model.ChatAddress),
+        chat = new ChatSession(model.ConnectAi,
             () => SceneTools.Open(WebProjects.DefaultFolder, WindowMcp.Scene(model))) { ToolIsOpen = () => model.IsToolInHand };
         Talk.ItemsSource = chat.Lines;
         chat.PropertyChanged += OnChat;
         chat.Lines.CollectionChanged += (_, _) => ShowState();
         model.PropertyChanged += OnModelChanged;
+        using (var server = model.ConnectAi()) answers = server.Place;
         ShowState();
     }
 
@@ -42,24 +49,30 @@ public partial class ChatPanel : UserControl, IAsyncDisposable
     /// <summary>The models there are, the one in use picked. What stands in the way of it is said above the talk.</summary>
     internal async Task List()
     {
-        if (listing) return;
-        listing = true;
+        // One company's list may still be on its way when another is picked.
+        int asked = ++listing;
+        IReadOnlyList<AiModel> models = [];
+        string? wrong = null;
+        using var server = model.ConnectAi();
         try
         {
-            var models = await chat.Models();
-            filling = true;
-            ModelList.ItemsSource = models;
-            ModelList.SelectedItem = ChatSession.Pick(models, model.ChatModel);
-            Say(models.Count == 0 ? "LM Studio has no language model yet. Download one there first."
-                : ModelList.SelectedItem is null ? "No model is loaded in LM Studio. Choose one in the list, and it is loaded with your first question." : null);
+            models = await server.Models();
+            if (models.Count == 0) wrong = server.NoModels;
         }
-        catch (LmStudioException ex) { Say(ex.Message); }
-        finally
-        {
-            filling = false;
-            listing = false;
-        }
+        catch (AiException ex) { wrong = ex.Message; }
+        if (asked != listing) return;
+
+        filling = true;
+        ModelList.ItemsSource = models;
+        ModelList.SelectedItem = ChatSession.Pick(models, model.ChatModel);
+        filling = false;
+        Say(wrong ?? (ModelList.SelectedItem is null ? server.NoneChosen : null));
     }
+
+    /// <summary>Where the talk so far has gone.</summary>
+    private string answers;
+
+    private void OnSettings(object sender, RoutedEventArgs e) => openSettings();
 
     private void Say(string? trouble)
     {
@@ -69,15 +82,22 @@ public partial class ChatPanel : UserControl, IAsyncDisposable
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Another address is another LM Studio, with models of its own.
-        if (e.PropertyName != nameof(MainViewModel.ChatAddress)) return;
+        // Another company, address or key: other models, and nothing said before is for them.
+        if (e.PropertyName != nameof(MainViewModel.HasChatKey)) return;
+        using (var server = model.ConnectAi())
+            if (server.Place != answers)
+            {
+                answers = server.Place;
+                chat.Forget($"{server.Name} answers from here on, and has not been told what was said before.");
+            }
+        ModelList.ItemsSource = null;
         ShowState();
         if (model.IsChatOpen) _ = List();
     }
 
     private void OnModel(object sender, SelectionChangedEventArgs e)
     {
-        if (filling || ModelList.SelectedItem is not LmModel picked) return;
+        if (filling || ModelList.SelectedItem is not AiModel picked) return;
         model.ChatModel = picked.Key;
         Say(null);
     }
@@ -94,16 +114,18 @@ public partial class ChatPanel : UserControl, IAsyncDisposable
         SendButton.Content = answering ? "Stop" : "Send";
         SendButton.IsEnabled = answering || Box.Text.Trim().Length > 0;
         NewButton.IsEnabled = !answering && chat.Lines.Count > 0;
-        ModelList.IsEnabled = !answering;
+        ModelList.IsEnabled = ProviderList.IsEnabled = !answering;
         DoingText.Text = chat.Doing ?? "";
         DoingText.Visibility = chat.Doing is null ? Visibility.Collapsed : Visibility.Visible;
         Welcome.Visibility = chat.Lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        using var studio = new LmStudio(model.ChatAddress);
+        using var server = model.ConnectAi();
         WelcomeText.Text = "Ask about the model on the plate, or say what to change. You see each step, and one Ctrl+Z takes back everything one answer changed."
             + Environment.NewLine + Environment.NewLine
-            + (studio.IsHere ? "It talks to LM Studio on this computer, so nothing you say or make leaves it."
-                             : $"It talks to LM Studio at {studio.Address}, so what you say and how the scene stands is sent there.");
+            + (server.IsHere ? $"{server.Name} runs on this computer, so nothing you say or make leaves it."
+                : server is LmStudio lm ? $"LM Studio runs at {lm.Address}, so what you say and how the scene stands is sent there."
+                : $"What you say is sent to {server.Name}, with what the model needs to see of your scene: names, sizes and places, and pictures of it."
+                  + (server.IsPaid ? " Every answer uses tokens, billed to your key." : ""));
     }
 
     private void OnBoxChanged(object sender, TextChangedEventArgs e)
@@ -123,9 +145,25 @@ public partial class ChatPanel : UserControl, IAsyncDisposable
             return;
         }
 
+        // From an empty box, or from one of them: in words being typed the arrows go between the lines.
+        if (e.Key is Key.Up or Key.Down && Keyboard.Modifiers is ModifierKeys.None && (Box.Text.Length == 0 || before.IsAt(Box.Text)))
+        {
+            GoBack(e.Key is Key.Up);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key is not Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) return;
         e.Handled = true;
         if (!chat.IsAnswering) await Send();
+    }
+
+    /// <summary>Puts what was sent before in the box, one further back or one on.</summary>
+    internal void GoBack(bool earlier)
+    {
+        if ((earlier ? before.Earlier(Box.Text) : before.Later()) is not { } text) return;
+        Box.Text = text;
+        Box.CaretIndex = text.Length;
     }
 
     private async void OnSend(object sender, RoutedEventArgs e)
@@ -134,16 +172,17 @@ public partial class ChatPanel : UserControl, IAsyncDisposable
         else await Send();
     }
 
-    private async Task Send()
+    internal async Task Send()
     {
         string text = Box.Text;
         if (text.Trim().Length == 0) return;
+        before.Add(text.Trim());
         Box.Clear();
         atEnd = true;
         bool wasTrouble = Trouble.Visibility == Visibility.Visible;
         await chat.Send(text, model.ChatModel);
         // One loaded for it says so in the list now; and what stood in the way may be gone.
-        if (wasTrouble || ModelList.SelectedItem is not LmModel { IsLoaded: true }) await List();
+        if (wasTrouble || ModelList.SelectedItem is not (AiModel { IsLoaded: true } or AiModel { Hosted: true })) await List();
     }
 
     private void OnExample(object sender, RoutedEventArgs e)

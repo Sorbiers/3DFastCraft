@@ -6033,13 +6033,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         chatAddress = settings.ChatAddress;
         chatModel = settings.ChatModel;
         ShowSizeLabels = !settings.HideSizeLabels;
+        chatProvider = Enum.TryParse<Chat.AiProvider>(settings.ChatProvider, out var provider) && Enum.IsDefined(provider) ? provider : Chat.AiProvider.LmStudio;
+        chatOther = settings.ChatOther;
+        chatModels = settings.ChatModels is { } models ? new(models) : [];
     }
 
     public RememberedSettings Remembered =>
         new(plateWidth, plateDepth, plateHeight, unit.Label, showAxes, showZAxis, showGridLabels, !showProperties,
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
-            uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels);
+            uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
+            chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null);
 
     private bool showSizeLabels = true;
 

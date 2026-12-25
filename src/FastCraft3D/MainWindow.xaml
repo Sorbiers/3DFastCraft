@@ -1266,7 +1266,7 @@
                     <ToggleButton Style="{StaticResource ToolToggle}" Content="AI chat" Tag="{StaticResource IconAiChat}"
                                   IsChecked="{Binding IsChatOpen, Mode=TwoWay}" MinWidth="64"
                                   AutomationProperties.Name="AI chat" AutomationProperties.AutomationId="AiChat"
-                                  ToolTip="Talk to a model in LM Studio on this computer about the scene: ask how it stands, or say what to change" />
+                                  ToolTip="Talk to an AI model about the scene: ask how it stands, or say what to change. Free with LM Studio on this computer, or with a key to OpenAI, Gemini, Claude and others." />
                     <Button Style="{StaticResource ToolButton}" Content="AI link" Tag="{StaticResource IconAiLink}"
                             Click="OnAiLink" MinWidth="64" AutomationProperties.AutomationId="AiLink"
                             ToolTip="Let an AI model work in this window's scene over MCP: you see each step as it is taken. The address to give its client, and the way to stop." />

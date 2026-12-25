@@ -203,6 +203,59 @@ public class ChatTests(ITestOutputHelper output)
         Assert.Equal("Here I am.", chat.Lines[^1].Text);
     });
 
+    /// <summary>
+    /// As a small model answered "remove the hole": its step written out as text. It was shown as the
+    /// answer, and nothing was done. Made, the tool says what is wrong with it and the model goes on.
+    /// </summary>
+    [Fact]
+    public Task AStepWrittenAsTextIsTakenAndNotShown() => WithChat(async (chat, studio, model) =>
+    {
+        studio.Says("""{"tool": "use_tool", "settings": {"command": "edithole", "argument": ""}, " faces": "[{\"id\": \"ofc21\", \"face\": \"wall\"}]"}""");
+        studio.Says("I will add it.\n```json\n{\"name\": \"run\", \"arguments\": {\"command\": \"insert\", \"argument\": \"Cube\"}}\n```");
+        studio.Says("A cube.");
+        await chat.Send("Remove the hole, and add a cube", null);
+
+        Assert.Equal(["I will add it.", "A cube."], chat.Lines.Where(l => l.Kind == ChatKind.Model).Select(l => l.Text));
+        var steps = chat.Lines.Where(l => l.Kind == ChatKind.Step).ToList();
+        Assert.Equal([true, false], steps.Select(s => s.Failed));
+        Assert.Contains("It needs command", steps[0].Detail);
+        Assert.Single(model.Scene.Objects);
+        // Told of it as of any call, so that it learns how they are made.
+        Assert.Equal("use_tool", (string?)studio.Asked[1]["messages"]!.AsArray()[^2]!["tool_calls"]![0]!["function"]!["name"]);
+        Assert.Equal("tool", (string?)studio.Asked[1]["messages"]!.AsArray()[^1]!["role"]);
+    });
+
+    [Fact]
+    public void WhatWasSentIsGoneBackThroughAndTheDraftIsNotLost()
+    {
+        var before = new SaidBefore();
+        Assert.Null(before.Earlier("draft"));
+        foreach (string text in new[] { "one", "two", "two" }) before.Add(text);
+        Assert.Equal("two", before.Earlier("draft"));
+        Assert.True(before.IsAt("two"));
+        Assert.False(before.IsAt("two, changed"));
+        Assert.Equal("one", before.Earlier("two"));
+        Assert.Null(before.Earlier("one"));
+        Assert.Equal("two", before.Later());
+        Assert.Equal("draft", before.Later());
+        Assert.Null(before.Later());
+    }
+
+    [Fact]
+    public void OnlyACallOfAToolThereIsIsTakenForOne()
+    {
+        string[] tools = ["run", "get_scene"];
+        string? Names(string text) => SceneTools.Written(text, tools) is var (_, calls) ? string.Join(",", calls.Select(c => c.Name)) : null;
+
+        Assert.Equal("run", Names("""{"name":"run","arguments":"{\"command\":\"undo\"}"}"""));
+        Assert.Equal("run,get_scene", Names("""[{"tool":"run","args":{"command":"undo"}},{"function":{"name":"get_scene","arguments":{}}}]"""));
+        Assert.Equal("get_scene", Names("<tool_call>\n{\"name\": \"get_scene\", \"arguments\": {}}\n</tool_call>"));
+        Assert.Null(Names("""{"name":"Bracket","size":[1,2,3]}"""));
+        Assert.Null(Names("It is a box, 20 mm wide."));
+        Assert.Null(Names("```\nW x D x H\n```"));
+        Assert.Null(Names("""{"name":"run","""));
+    }
+
     /// <summary>What was thought first is not the answer, whichever way it is sent.</summary>
     [Fact]
     public Task WhatAModelSaysToItselfIsNotShown() => WithChat(async (chat, studio, model) =>
@@ -274,14 +327,14 @@ public class ChatTests(ITestOutputHelper output)
     [Fact]
     public Task ThePanelListsTheModelsAndShowsTheTalk() => WithStudio(async (studio, model) =>
     {
-        var panel = new ChatPanel(model);
+        var panel = new ChatPanel(model, () => { });
         var window = new Window { Content = panel, Width = 346, Height = 700, Left = -6000, Top = -6000, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Background = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFB)) };
         window.Show();
         try
         {
             await panel.List();
             var list = (ComboBox)panel.FindName("ModelList");
-            Assert.Equal("Test model - loaded", ((LmModel)list.SelectedItem).Label);
+            Assert.Equal("Test model - loaded", ((AiModel)list.SelectedItem).Label);
             Assert.Equal(2, list.Items.Count);
             // Loaded is not chosen: another loaded tomorrow is taken then.
             Assert.Null(model.ChatModel);
@@ -294,6 +347,24 @@ public class ChatTests(ITestOutputHelper output)
             Assert.Equal(panel.Chat.Lines.Count, talk.Items.Count);
             Assert.Equal(Visibility.Collapsed, ((FrameworkElement)panel.FindName("Welcome")).Visibility);
             await Picture(panel, "chat-talk");
+
+            // Sent from the box, and brought back to it.
+            var box = (TextBox)panel.FindName("Box");
+            foreach (string said in new[] { "Make it red", "Make it blue" })
+            {
+                studio.Says("Done.");
+                box.Text = said;
+                await panel.Send();
+                Assert.Equal("", box.Text);
+            }
+            panel.GoBack(earlier: true);
+            Assert.Equal("Make it blue", box.Text);
+            panel.GoBack(earlier: true);
+            panel.GoBack(earlier: true); // no further than the first
+            Assert.Equal("Make it red", box.Text);
+            panel.GoBack(earlier: false);
+            panel.GoBack(earlier: false);
+            Assert.Equal("", box.Text);
 
             model.ChatAddress = "http://127.0.0.1:9";
             await panel.List();
@@ -315,6 +386,12 @@ public class ChatTests(ITestOutputHelper output)
         string text = string.Concat(block.Inlines.Select(i => i is LineBreak ? "\n" : new TextRange(i.ContentStart, i.ContentEnd).Text));
         Assert.Equal("Sizes\n\u2022 Wide: 20\n2 * 3 * 4\na**b**", text);
         Assert.Equal(2, block.Inlines.OfType<Bold>().Count());
+
+        // A click on a word of it is a click on that piece of text, which is no visual: it took the app down.
+        var box = new TextBox { Tag = "transform" };
+        var piece = block.Inlines.OfType<Bold>().First().Inlines.First();
+        Assert.Null(MainWindow.FindTextBox(piece));
+        Assert.Same(box, MainWindow.FindTextBox(box));
         return Task.CompletedTask;
     });
 

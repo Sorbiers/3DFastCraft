@@ -65,18 +65,26 @@
             <TextBlock Text="AI chat" FontSize="14" FontWeight="SemiBold" Foreground="#FF23272C" VerticalAlignment="Center" />
         </DockPanel>
 
+        <ComboBox x:Name="ProviderList" DockPanel.Dock="Top" Margin="0,0,0,4" DisplayMemberPath="Name"
+                  ItemsSource="{Binding AiProviders}" SelectedItem="{Binding SelectedAiProvider, Mode=TwoWay}"
+                  AutomationProperties.Name="Who answers" AutomationProperties.AutomationId="ChatProvider"
+                  ToolTip="Who answers. LM Studio is free and runs on this computer; the others are companies you pay, with a key of yours." />
         <ComboBox x:Name="ModelList" DockPanel.Dock="Top" Margin="0,0,0,8" DisplayMemberPath="Label" MaxDropDownHeight="360"
                   SelectionChanged="OnModel" DropDownOpened="OnModelsOpened"
                   AutomationProperties.Name="Model" AutomationProperties.AutomationId="ChatModel"
-                  ToolTip="The model in LM Studio that answers. One that is not loaded is loaded with your first question." />
+                  ToolTip="The model that answers. In LM Studio, one that is not loaded is loaded with your first question." />
 
         <!-- The way back in when LM Studio was not running. -->
         <Border x:Name="Trouble" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFFFF4E0" BorderBrush="#FFE8CD93" BorderThickness="1"
                 CornerRadius="4" Padding="10,8" Margin="0,0,0,8">
             <StackPanel>
                 <TextBlock x:Name="TroubleText" TextWrapping="Wrap" Foreground="#FF5C4708" />
-                <Button Style="{StaticResource Plain}" Content="Try again" Padding="6,3" Margin="-6,4,0,0" HorizontalAlignment="Left" Click="OnTryAgain"
-                        AutomationProperties.AutomationId="ChatTryAgain" />
+                <StackPanel Orientation="Horizontal" Margin="-6,4,0,0">
+                    <Button Style="{StaticResource Plain}" Content="Try again" Padding="6,3" Click="OnTryAgain"
+                            AutomationProperties.AutomationId="ChatTryAgain" />
+                    <Button Style="{StaticResource Plain}" Content="Settings..." Padding="6,3" Click="OnSettings"
+                            AutomationProperties.AutomationId="ChatSettings" />
+                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -87,7 +95,7 @@
                 <TextBox x:Name="Box" Style="{StaticResource FieldBox}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="30" MaxHeight="130"
                          VerticalScrollBarVisibility="Auto" Background="White" PreviewKeyDown="OnBoxKey" TextChanged="OnBoxChanged"
                          AutomationProperties.Name="Message" AutomationProperties.AutomationId="ChatBox"
-                         ToolTip="Enter sends, Shift+Enter starts a new line" />
+                         ToolTip="Enter sends, Shift+Enter starts a new line, Up brings back what you sent before" />
                 <TextBlock x:Name="BoxHint" Text="Ask, or say what to change" Foreground="#FF8A9098" Margin="9,0" VerticalAlignment="Center" IsHitTestVisible="False" />
             </Grid>
         </DockPanel>
@@ -111,9 +119,15 @@
                 <ItemsControl x:Name="Talk" Focusable="False" Margin="0,0,6,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border x:Name="Bubble" Padding="0,2" Margin="0,0,0,6" CornerRadius="6" HorizontalAlignment="Stretch">
+                            <Border x:Name="Bubble" Background="Transparent" Padding="0,2" Margin="0,0,0,6" CornerRadius="6" HorizontalAlignment="Stretch">
                                 <DockPanel>
                                     <TextBlock x:Name="Mark" DockPanel.Dock="Left" Visibility="Collapsed" Width="16" Foreground="#FF3E8E4E" Text="&#x2713;" />
+                                    <!-- Its room is kept while it is out of sight, or the words would wrap anew under the pointer. -->
+                                    <Button x:Name="CopyButton" DockPanel.Dock="Right" Style="{StaticResource Plain}" Click="OnCopy" Visibility="Collapsed" Opacity="0"
+                                            Padding="4" Margin="4,-2,-2,-2" VerticalAlignment="Top" Focusable="False"
+                                            AutomationProperties.Name="Copy" ToolTip="Copy">
+                                        <Path Data="M3,3 L3,0.7 L10.3,0.7 L10.3,8 L8,8 M0.7,3 L8,3 L8,10.3 L0.7,10.3 Z" Stroke="#FF44494F" StrokeThickness="1.1" StrokeLineJoin="Round" />
+                                    </Button>
                                     <TextBlock x:Name="Words" view:ChatText.Of="{Binding Text}" TextWrapping="Wrap" Foreground="#FF23272C" LineHeight="17">
                                         <TextBlock.ContextMenu>
                                             <ContextMenu><MenuItem Header="Copy" Click="OnCopy" /></ContextMenu>
@@ -127,6 +141,10 @@
                                     <Setter TargetName="Bubble" Property="Padding" Value="10,7" />
                                     <Setter TargetName="Bubble" Property="Margin" Value="32,8,0,10" />
                                     <Setter TargetName="Bubble" Property="HorizontalAlignment" Value="Right" />
+                                    <Setter TargetName="CopyButton" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Model">
+                                    <Setter TargetName="CopyButton" Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="Step">
                                     <Setter TargetName="Bubble" Property="Margin" Value="0,0,0,1" />
@@ -142,7 +160,11 @@
                                     <Setter TargetName="Bubble" Property="Background" Value="#FFFFF4E0" />
                                     <Setter TargetName="Bubble" Property="Padding" Value="10,7" />
                                     <Setter TargetName="Words" Property="Foreground" Value="#FF5C4708" />
+                                    <Setter TargetName="CopyButton" Property="Visibility" Value="Visible" />
                                 </DataTrigger>
+                                <Trigger SourceName="Bubble" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="CopyButton" Property="Opacity" Value="1" />
+                                </Trigger>
                                 <DataTrigger Binding="{Binding Running}" Value="True">
                                     <Setter TargetName="Mark" Property="Text" Value="&#x2026;" />
                                 </DataTrigger>

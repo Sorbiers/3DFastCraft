@@ -824,7 +824,7 @@ public partial class MainWindow : Window
     private static bool FocusWantsArrows()
     {
         for (var at = Keyboard.FocusedElement as DependencyObject; at is not null;
-             at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+             at = Tree.Above(at))
         {
             if (at is TextBoxBase or ListBox or ComboBox or Slider) return true;
             if (at is Window) break;
@@ -2376,9 +2376,9 @@ public partial class MainWindow : Window
     /// The numeric field a click landed in. A click lands on whatever part of the box's template
     /// is under the pointer, not on the box, so the tree has to be walked back up.
     /// </summary>
-    private static TextBox? FindTextBox(DependencyObject from)
+    internal static TextBox? FindTextBox(DependencyObject from)
     {
-        for (var at = from; at is not null; at = VisualTreeHelper.GetParent(at))
+        for (DependencyObject? at = from; at is not null; at = Tree.Above(at))
             if (at is TextBox { Tag: "transform" } box)
                 return box;
 
@@ -3471,9 +3471,12 @@ public partial class MainWindow : Window
 
     private void OnSettings(object sender, RoutedEventArgs e) => ShowSettings();
 
-    private void ShowSettings()
+    private void ShowSettings() => ShowSettings(0);
+
+    private void ShowSettings(int page)
     {
         var dialog = new SettingsDialog(viewModel, () => aiLink is not null, ShowAiLink) { Owner = this };
+        dialog.Pages.SelectedIndex = page;
         dialog.ShowDialog();
         if (dialog.PrintTest) viewModel.TestPrinterProfile();
     }
@@ -3510,7 +3513,7 @@ public partial class MainWindow : Window
         if (!viewModel.IsChatOpen) return;
         if (chat is null)
         {
-            ChatSide.Child = chat = new ChatPanel(viewModel);
+            ChatSide.Child = chat = new ChatPanel(viewModel, () => ShowSettings(SettingsDialog.AiPage));
             Closed += (_, _) => _ = chat.DisposeAsync().AsTask();
         }
         // Once it is laid out: a box not yet shown does not take the keyboard.
