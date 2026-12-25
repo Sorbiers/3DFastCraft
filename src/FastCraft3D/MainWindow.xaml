@@ -3433,6 +3433,10 @@
                     <view:ColumnFlow>
                         <TextBlock Text="Grid" FontWeight="SemiBold" Margin="0,0,0,6" />
 
+                        <TextBlock Text="Printer" Style="{StaticResource FieldLabel}" HorizontalAlignment="Left" />
+                        <ComboBox MaxDropDownHeight="340" Margin="0,2,0,8" ItemsSource="{Binding PrinterModels}" SelectedItem="{Binding PrinterModelName}"
+                                  AutomationProperties.Name="Printer" AutomationProperties.AutomationId="PrinterModel"
+                                  ToolTip="Sets the printable area to your printer's size. If yours is not in the list, type the size below." />
                         <TextBlock Text="Printable area" Style="{StaticResource FieldLabel}" HorizontalAlignment="Left"
                                    ToolTip="The build volume in millimeters. A guide, not a limit: Fit and Distribute use it, and nothing else is held to it." />
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,6">

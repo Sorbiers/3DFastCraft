@@ -245,6 +245,7 @@ internal sealed class WebSession
             model.PlateWidth = remembered.PlateWidth;
             model.PlateDepth = remembered.PlateDepth;
             model.PlateHeight = remembered.PlateHeight;
+            model.RememberPrinterModel(remembered.PrinterModel);
         }
         if (project is null)
         {
@@ -603,7 +604,8 @@ internal sealed class WebSession
             window = OfWindow,
             library = Library.Select(g => new { id = g.Id, title = g.Title, category = g.Category, about = g.Summary }),
             swatches = Palette.Swatches.Select(s => new { name = s.Name, colour = Palette.ToHex(s.Colour) }),
-            version = MainViewModel.Version
+            version = MainViewModel.Version,
+            printers = model.PrinterModels
         });
         Changed();
         return true;
@@ -1855,6 +1857,11 @@ internal sealed class WebSession
             case "preset":
                 if (model.LightPresets.FirstOrDefault(p => p.Name == value) is { } preset) model.SelectedLightPreset = preset;
                 return;
+            case "printer":
+                if (!model.PrinterModels.Contains(value)) return;
+                model.PrinterModelName = value;
+                Unsaved();
+                return;
             case "reset": model.ResetLightCommand.Execute(null); return;
             case "follows": model.LightFollowsView = value == "true"; return;
             case "scale":
@@ -2084,6 +2091,7 @@ internal sealed class WebSession
                 scene = new
                 {
                     height = model.PlateHeight,
+                    printer = model.PrinterModelName,
                     presets = model.LightPresets.Select(p => p.Name),
                     preset = model.SelectedLightPreset?.Name,
                     scale = model.ModelScale,

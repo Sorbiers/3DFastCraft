@@ -702,6 +702,11 @@ public class WebInterfaceTests
             s => s.GetProperty("scene").GetProperty("preset").GetString() == preset);
         await one.Ask("\"c\":\"scene\",\"key\":\"width\",\"value\":\"nonsense\"");
         Assert.Equal(250, one.State.GetProperty("plate")[0].GetSingle());
+
+        await one.Ask("\"c\":\"scene\",\"key\":\"printer\",\"value\":\"Prusa XL\"",
+            s => s.GetProperty("scene").GetProperty("printer").GetString() == "Prusa XL" && s.GetProperty("plate")[0].GetSingle() == 360);
+        await one.Ask("\"c\":\"scene\",\"key\":\"printer\",\"value\":\"no such\"");
+        Assert.Equal("Prusa XL", one.State.GetProperty("scene").GetProperty("printer").GetString());
     });
 
     [Fact]

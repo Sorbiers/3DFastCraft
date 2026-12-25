@@ -158,7 +158,7 @@ public static class ToolSearch
         ["View/Profile"] = ("cross-section, section view, cutaway, see inside, look inside, cut view, picture of the section", null),
         ["View/Overhangs"] = ("supports, steep, support needed, red faces", null),
         ["View/Filament color"] = ("ams, multicolor, multicolour, colours of filament", null),
-        ["View/Scene"] = ("plate size, bed size, printer size, grid, light, shadows, background", "Plate, grid and light"),
+        ["View/Scene"] = ("plate size, bed size, printer size, printer model, which printer, grid, light, shadows, background", "Plate, grid and light"),
     };
 
     /// <summary>Buttons that only open a list beside themselves, which has nowhere to open from here. What is in them is found by itself.</summary>

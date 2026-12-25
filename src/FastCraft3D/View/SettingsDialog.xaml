@@ -189,6 +189,10 @@
             <TabItem Header="Printing" Tag="{StaticResource IconPrinter}">
                 <StackPanel>
                     <TextBlock Text="Printing" Style="{StaticResource PageTitle}" />
+                    <view:SettingRow Title="Printer" Hint="Sets the printable area to its size. If yours is not in the list, type the size below.">
+                        <ComboBox Width="222" MaxDropDownHeight="340" ItemsSource="{Binding PrinterModels}" SelectedItem="{Binding PrinterModelName}"
+                                  AutomationProperties.Name="Printer" AutomationProperties.AutomationId="SettingsPrinter" />
+                    </view:SettingRow>
                     <view:SettingRow Title="Printable area" Hint="Width, depth and height your printer can print. Kept with the open project too.">
                         <StackPanel Orientation="Horizontal">
                             <TextBox x:Name="PlateWidthBox" Style="{StaticResource Box}" AutomationProperties.Name="Width" AutomationProperties.AutomationId="SettingsPlateWidth"

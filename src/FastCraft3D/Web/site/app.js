@@ -194,6 +194,7 @@ function hear(message) {
     showSwatches(message.swatches);
     showLinks(message.links);
     library.parts = message.library ?? [];
+    sceneParts.get('printer').replaceChildren(...(message.printers ?? []).map(n => element('option', { value: n, textContent: n })));
     $('about-version').textContent = message.version ? `Version ${message.version}` : '';
     const name = localStorage.getItem('name');
     if (name) send('name', { name });
@@ -1053,6 +1054,11 @@ function sceneLook(name, label, tip) {
   return Object.assign(switchOf(input, label), { title: tip ?? '' });
 }
 $('scene').append(element('h2', { textContent: 'Scene' }),
+  (() => {
+    const select = element('select', { onchange: () => sceneSet('printer', select.value), title: 'Sets the printable area to your printer’s size. If yours is not in the list, type the size below.' });
+    sceneParts.set('printer', select);
+    return element('label', {}, element('span', { textContent: 'Printer' }), select);
+  })(),
   element('h3', { textContent: 'Printable area' }),
   element('div', { className: 'line' }, sceneNumber('width', 'W', ''), sceneNumber('depth', 'D', ''), sceneNumber('height', 'H')),
   element('h3', { textContent: 'Plate' }),
@@ -1098,6 +1104,7 @@ function showScene() {
     preset.replaceChildren(element('option', { value: '', textContent: 'Custom', hidden: true }), ...state.scene.presets.map(n => element('option', { value: n, textContent: n })));
   }
   preset.value = state.scene.preset ?? '';
+  sceneParts.get('printer').value = state.scene.printer;
   sceneParts.get('follows').checked = !state.light.fixedInScene;
   for (const name of ['axes', 'distances', 'shadows', 'reflections']) sceneParts.get(`look-${name}`).checked = !!view.look[name];
 }

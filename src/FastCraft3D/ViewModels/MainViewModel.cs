@@ -5818,6 +5818,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         field = wanted;
         Raise(property);
+        Raise(nameof(PrinterModelName));
         ViewChanged?.Invoke();
         SettingChanged();
     }
@@ -6036,6 +6037,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         chatProvider = Enum.TryParse<Chat.AiProvider>(settings.ChatProvider, out var provider) && Enum.IsDefined(provider) ? provider : Chat.AiProvider.LmStudio;
         chatOther = settings.ChatOther;
         chatModels = settings.ChatModels is { } models ? new(models) : [];
+        RememberPrinterModel(settings.PrinterModel);
     }
 
     public RememberedSettings Remembered =>
@@ -6043,7 +6045,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
             uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
-            chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null);
+            chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel);
 
     private bool showSizeLabels = true;
 
