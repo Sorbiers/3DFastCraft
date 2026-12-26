@@ -64,6 +64,11 @@ The guide is last because its pictures show everything above it.
 - [x] **Nested assemblies**: an assembly can stand in another
 - [ ] **Every tool's panel revised**: friendlier, with a preview wherever there is none
 - [ ] **The tools guide on the site** revised, the pages Codex added first
+- [ ] **To think about: what a tool asks for, where it is seen.** "Click a face to put the plane on it" stands
+      small and grey in the bottom right corner, far from the button just pressed and from the part to be
+      clicked, so the button seems to do nothing. It could be said over the view, where failures are said
+      already, or in the panel under the button, and by the pointer. Only what waits for the person: the
+      rest of what the line says is well where it is.
 
 ## 4. Then: the Library, part by part
 
@@ -98,6 +103,12 @@ Start with one category, to settle what a guide looks like before making 44 of t
 
 - [ ] Demo videos
 - [ ] Promo shorts
+- [ ] **A launch post**, once the Store has the app, so that it installs without a warning. One thing made,
+      not a list of features: an old toy asked of ChatGPT, printed, and hammering in the hand, with the short
+      video, the files as a gift, and the app named last. For the 3D printing groups on Reddit and Facebook,
+      each by its own rules on showing one's own work. The example is
+      [Sculta](https://github.com/wrong-nebula/sculta), which one post with one plain sentence made known in
+      December 2026.
 - [ ] **Sign the app**, so that Windows no longer warns about an unknown publisher when it is first run.
       Microsoft's own service, Artifact Signing, takes individuals in the USA and Canada only. An OV
       certificate costs 150 to 300 dollars a year. Neither ends the warning at once: it goes as
@@ -169,6 +180,16 @@ Not decided, and not to be started without deciding.
   written down once, saved with the project, and measured again after every change, with a mark on the
   one that no longer holds. A person and a model working through MCP would trust the same list. From
   [3DCraft](https://github.com/johancoppens/3dcraft), which has them; the measuring is here already.
+  Sculta goes a step further: a change that breaks such a rule is taken back, and the model is told by how
+  much it missed. For steps sent together over MCP that would fit what is here, since they go back
+  already when one fails.
+- **A shorter MCP description.** Sculta gives a model 4 tools in under 4 kB; here there are 24, and all of it
+  is read again with every step. A box with a lid and a word on it, in three requests, read 115,000 tokens.
+  First measure where they go, then join or shorten what costs most, and see that small local models still
+  find their way.
+- **STEP files**, out and perhaps in, for those who go on in a CAD program. The parts here are triangles, so
+  a cylinder would go out as flat strips unless its true shape is kept from the start. To be looked at
+  before it is promised.
 - **Notes pinned to the model.** "2 mm thicker here" left on a face; asked to, a model working through
   MCP goes through them, changes what they ask and answers on each. Also from 3DCraft. A note in a file
   can come from anybody, so it may ask for a change to the model and for nothing else.
