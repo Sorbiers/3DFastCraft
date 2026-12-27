@@ -82,6 +82,12 @@ public sealed class SceneRenderer : IDisposable
     private readonly HashSet<SceneObject> overhangsStale = new();
     private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private bool overhangsQueued;
+
+    /// <summary>What each part's faces were found lying on, to look at them again when that moves away.</summary>
+    private readonly Dictionary<SceneObject, List<SceneObject>> restsOn = new();
+
+    /// <summary>The parts something may lie on, looked up fast. Kept while they stay as they are: what is dragged is mostly the other one.</summary>
+    private readonly Dictionary<SceneObject, (Mesh Mesh, Matrix4x4 Transform, SolidLookup Solid)> under = new();
     private bool showOverhangs;
     private float overhangAngle = Overhangs.DefaultAngle;
     private float overhangBridge = Bridges.DefaultSpan;
@@ -918,7 +924,11 @@ public sealed class SceneRenderer : IDisposable
         overhangColour = colour;
 
         foreach (var o in visuals.Keys) MarkOverhangs(o);
-        if (!on) foreach (var o in overhangs.Keys.ToList()) RemoveOverhangs(o);
+        if (on) return;
+
+        foreach (var o in overhangs.Keys.ToList()) RemoveOverhangs(o);
+        restsOn.Clear();
+        under.Clear();
     }
 
     private void MarkOverhangs(SceneObject o)
@@ -935,15 +945,26 @@ public sealed class SceneRenderer : IDisposable
         Invalidate();
 
         overhangsQueued = false;
-        var stale = overhangsStale.ToList();
+        var changed = overhangsStale.ToHashSet();
         overhangsStale.Clear();
+        var boxes = showOverhangs ? visuals.Keys.Where(o => !o.IsHidden).ToDictionary(o => o, o => o.WorldBounds) : [];
+
+        // And what lay on one of them, or does now.
+        var stale = changed.ToHashSet();
+        foreach (var (o, on) in restsOn) if (on.Any(changed.Contains)) stale.Add(o);
+        foreach (var o in changed)
+            if (boxes.TryGetValue(o, out var box)) stale.UnionWith(boxes.Where(p => p.Key != o && Overhangs.MayRest(p.Value, box)).Select(p => p.Key));
 
         foreach (var o in stale)
         {
             RemoveOverhangs(o);
+            restsOn.Remove(o);
             if (!showOverhangs || !visuals.TryGetValue(o, out var visual)) continue;
 
-            var found = Overhangs.Sorted(o.ToWorldMesh(), overhangAngle, overhangBridge, line: overhangLine);
+            var world = o.ToWorldMesh();
+            var on = !boxes.TryGetValue(o, out var own) ? [] : boxes.Where(p => p.Key != o && Overhangs.MayRest(own, p.Value) && p.Key.Health.IsWatertight).Select(p => p.Key).ToList();
+            if (on.Count > 0) restsOn[o] = on;
+            var found = Overhangs.Sorted(world, overhangAngle, overhangBridge, line: overhangLine, resting: Overhangs.Resting(world, on.Select(Under).ToList(), overhangAngle));
             var shown = new List<MeshGeometryModel3D>();
             if (found.Faces.TriangleCount > 0) shown.Add(Marked(found.Faces, overhangColour, visual.Visibility));
             if (found.Bridged.TriangleCount > 0 && overhangLine <= 0) shown.Add(Marked(found.Bridged, BridgeColour, visual.Visibility));
@@ -951,6 +972,14 @@ public sealed class SceneRenderer : IDisposable
 
             overhangs[o] = shown;
             foreach (var one in shown) root.Children.Add(one);
+        }
+
+        SolidLookup Under(SceneObject o)
+        {
+            if (under.TryGetValue(o, out var known) && ReferenceEquals(known.Mesh, o.Mesh) && known.Transform == o.Transform) return known.Solid;
+            var solid = new SolidLookup(o.ToWorldMesh());
+            under[o] = (o.Mesh, o.Transform, solid);
+            return solid;
         }
 
         static MeshGeometryModel3D Marked(Mesh faces, Vector3 colour, System.Windows.Visibility visibility)
@@ -1437,6 +1466,8 @@ public sealed class SceneRenderer : IDisposable
     private void Detach(SceneObject o)
     {
         RemoveOverhangs(o);
+        under.Remove(o);
+        if (showOverhangs) MarkOverhangs(o); // for what lay on it
         Release(o);
         o.PropertyChanged -= OnObjectChanged;
         RemoveOutline(o);
@@ -1489,7 +1520,7 @@ public sealed class SceneRenderer : IDisposable
                 break;
         }
 
-        if (showOverhangs && e.PropertyName is nameof(SceneObject.Mesh) or nameof(SceneObject.Transform))
+        if (showOverhangs && e.PropertyName is nameof(SceneObject.Mesh) or nameof(SceneObject.Transform) or nameof(SceneObject.IsHidden))
             MarkOverhangs(o);
 
         if (!splitParts.ContainsKey(o)) return;

@@ -154,10 +154,10 @@ public sealed class PrintCheck
         int small = 0;
         var leaning = new List<(PrintPart Part, double Area)>();
         List<float> crossed = [], tooLong = [];
+        var sorted = Overhangs.Sorted(parts.Select((p, i) => (worlds[i].Value, p.Health.IsWatertight)).ToList(), angle, bridge, line, token);
         for (int i = 0; i < parts.Count; i++)
         {
-            token.ThrowIfCancellationRequested();
-            var found = Overhangs.Sorted(worlds[i].Value, angle, bridge, token: token, line: line);
+            var found = sorted[i];
             small += found.Small;
             if (found.Area >= LeastOverhang) leaning.Add((parts[i], found.Area));
             crossed.AddRange(found.Short);

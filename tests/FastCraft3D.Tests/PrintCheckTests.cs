@@ -149,6 +149,35 @@ public class PrintCheckTests
         Assert.Equal(PrintState.Look, check.State);
     }
 
+    /// <summary>Two letters' worth of blocks raised from a plaque as a part of their own, sunk a hair into it as Emboss leaves them.</summary>
+    private static (SceneObject Plaque, SceneObject Letters) Raised(float lift = -0.02f)
+    {
+        var letters = FastCraft3D.Generators.Shapes.Union([
+            FastCraft3D.Generators.Shapes.Box(-15, -4, 5 + lift, -5, 4, 6), FastCraft3D.Generators.Shapes.Box(5, -4, 5 + lift, 15, 4, 6)]);
+        return (Box("Plaque", 0, 0, 0, 40, 20, 5), new SceneObject("Letters", letters));
+    }
+
+    [Fact]
+    public void WhatLiesOnAnotherPartWantsNoSupport()
+    {
+        var (plaque, letters) = Raised();
+        Assert.Equal(PrintState.Good, Of(Check(plaque, letters), PrintConcern.Overhangs).State);
+
+        // By themselves in the air they do, and half a millimeter over it, and past its edge.
+        Assert.Equal([letters], Of(Check(letters), PrintConcern.Overhangs).Parts);
+        var (under, above) = Raised(0.5f);
+        Assert.Equal([above], Of(Check(under, above), PrintConcern.Overhangs).Parts);
+        letters.Position = letters.Position with { X = letters.Position.X + 12 };
+        Assert.Equal([letters], Of(Check(plaque, letters), PrintConcern.Overhangs).Parts);
+    }
+
+    [Fact]
+    public void ALidOnItsRimStillHangsOverTheBox()
+    {
+        var box = new SceneObject("Box", FastCraft3D.Generators.Shapes.Subtract(FastCraft3D.Generators.Shapes.Box(-30, -30, 0, 30, 30, 20), FastCraft3D.Generators.Shapes.Box(-28, -28, 2, 28, 28, 21)));
+        Assert.Equal(["Lid"], Of(Check(box, Box("Lid", 0, 0, 20, 60, 60, 2)), PrintConcern.Overhangs).Parts.Select(p => p.Name));
+    }
+
     [Fact]
     public void AShortBridgeIsGoodAndSaidAndALongOneIsWorthALook()
     {

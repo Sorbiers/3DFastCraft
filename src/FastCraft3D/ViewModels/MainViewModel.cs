@@ -5833,13 +5833,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         await Task.Delay(250);
         if (run != overhangRun || !showOverhangs) return;
 
-        var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
+        var worlds = Scene.Shown.Select(o => (World: o.ToWorldMesh(), Closed: o.Health.IsWatertight)).ToList();
         float angle = overhangAngle, bridge = overhangBridge, line = OverhangLine;
         List<Leaning> found;
         double asItStands;
         try
         {
-            (found, asItStands) = await Task.Run(() => (SortOverhangs(worlds, angle, bridge, line), worlds.Sum(w => Overhangs.Area(w, angle))));
+            (found, asItStands) = await Task.Run(() => (Overhangs.Sorted(worlds, angle, bridge, line), worlds.Sum(w => Overhangs.Area(w.World, angle))));
         }
         catch
         {
@@ -5852,13 +5852,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         SayOverhangs(found, asItStands, overStatus: Status == overhangsSaid);
     }
 
-    private static List<Leaning> SortOverhangs(IEnumerable<Mesh> worlds, float angle, float bridge, float line) =>
-        worlds.Select(w => Overhangs.Sorted(w, angle, bridge, line: line)).ToList();
-
     private void DescribeOverhangs()
     {
-        var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
-        SayOverhangs(SortOverhangs(worlds, overhangAngle, overhangBridge, OverhangLine), worlds.Sum(w => Overhangs.Area(w, overhangAngle)), overStatus: true);
+        var worlds = Scene.Shown.Select(o => (World: o.ToWorldMesh(), Closed: o.Health.IsWatertight)).ToList();
+        SayOverhangs(Overhangs.Sorted(worlds, overhangAngle, overhangBridge, OverhangLine), worlds.Sum(w => Overhangs.Area(w.World, overhangAngle)), overStatus: true);
     }
 
     private void SayOverhangs(List<Leaning> found, double asItStands, bool overStatus)
@@ -11850,6 +11847,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             var imported = new List<SceneObject>();
             var naming = Namer();
+            var foreign = new List<SceneObject>();
 
             foreach (string path in paths)
             {
@@ -11875,12 +11873,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     // Colours are kept when the file has them: a part painted in 3D Builder or a
                     // slicer comes in the colour it was, and only an uncoloured one takes the next.
                     // The filament too: exporting what had just been imported put every part back on the first.
-                    foreach (var (name, mesh, colour, filament) in ThreeMf.Read(path))
+                    foreach (var (name, mesh, colour, filament) in ThreeMf.Read(path, out bool ours))
+                    {
                         imported.Add(new SceneObject(naming(name), mesh)
                         {
                             Colour = colour ?? NextAutomaticColour(),
                             Filament = filament
                         }.Centred());
+                        if (!ours) foreign.Add(imported[^1]);
+                    }
                 }
                 else if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
                 {
@@ -11927,6 +11928,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
 
             string what = imported.Count == 1 ? "object" : "objects";
+            string placed = FromTheCorner(foreign) ? " - moved to the middle of the plate" : "";
 
             Undo.Execute(Added("Import", imported));
             RefreshSelection();
@@ -11936,13 +11938,32 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Status = triangles > 200_000
                 ? $"Imported {imported.Count} {what}, {triangles:N0} triangles - boolean operations on a mesh this dense will be slow"
                 : $"Imported {imported.Count} {what}, {triangles:N0} triangles";
-            Status += terrainNote;
+            Status += placed + terrainNote;
             terrainNote = "";
         }
         catch (Exception ex)
         {
             Prompt.Show(ex.Message, "Could not import", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>
+    /// Puts parts from another program's 3MF in the middle of the plate, all by the same amount, when they
+    /// are placed by the corner of a bed. The format has it so, and slicers keep to it, while the middle is
+    /// nought here: a model from the middle of a 256 mm bed hung over the edge of the plate. What was drawn
+    /// round nought, or lies near it, was placed so by whoever made it and stays.
+    /// </summary>
+    private bool FromTheCorner(IReadOnlyList<SceneObject> parts)
+    {
+        var box = parts.Select(o => o.WorldBounds).Aggregate(Bounds.Empty, (a, b) => a.Union(b));
+        if (box.IsEmpty || box.Min.X < -0.01f || box.Min.Y < -0.01f) return false;
+
+        bool over = box.Max.X > PlateWidth / 2 || box.Max.Y > PlateDepth / 2;
+        bool farOff = box.Center.X > PlateWidth / 4 && box.Center.Y > PlateDepth / 4;
+        if (!over && !farOff) return false;
+
+        foreach (var o in parts) o.Position -= new Vector3(box.Center.X, box.Center.Y, 0);
+        return true;
     }
 
     /// <summary>The last drawing import's settings, so a second drawing to match starts at the same size.</summary>
