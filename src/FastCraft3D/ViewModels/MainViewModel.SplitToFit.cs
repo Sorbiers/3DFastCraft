@@ -139,8 +139,9 @@ public sealed partial class MainViewModel
         RefreshSelection();
         ZoomExtentsRequested?.Invoke();
 
-        int plates = parts.Max(o => o.Plate);
-        Status = $"Split {source.Name} into {pieces.Count} pieces on {(plates == 1 ? "one plate" : $"{plates} plates")}"
+        // Counted and not the highest number: on a plate of its own, plate 3, it said three.
+        int plates = parts.Select(o => o.Plate).Distinct().Count();
+        Status = $"Split {source.Name} into {pieces.Count} pieces on {(plates > 1 ? $"{plates} plates" : parts[0].Plate > 1 ? $"plate {parts[0].Plate}" : "one plate")}"
             + (!options.Pins ? "" : made.Bare == 0 ? $", with {made.Pins} pins"
                 : made.Pins == 0 ? " - no pin fits: the part is too thin at the cuts" : $", with {made.Pins} pins; {made.Bare} of {made.Seams} seams had no room for one")
             + (plates > 1 ? ". Export offers One file per plate" : "");

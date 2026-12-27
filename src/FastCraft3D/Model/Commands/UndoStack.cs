@@ -48,7 +48,16 @@ public sealed class UndoStack
     public const long Budget = 1L << 30;
 
     private readonly List<IUndoableCommand> done = new();
-    private readonly Stack<IUndoableCommand> undone = new();
+
+    /// <summary>
+    /// Each with what was selected when it was undone, for Redo to bring back too. A command selects what
+    /// it adds, while the tool that ran it may have gone on to select something else - the parts in a
+    /// sprue's frame and not the frame alone - and an export of the selection after a redo was another file.
+    /// </summary>
+    private readonly Stack<Undone> undone = new();
+
+    private sealed record Undone(IUndoableCommand Step, IReadOnlyList<SceneObject> Picked, IReadOnlyList<Assembly> Assemblies);
+
     private readonly Scene scene;
     private long held;
 
@@ -81,7 +90,7 @@ public sealed class UndoStack
     public bool CanUndo => done.Count > 0;
     public bool CanRedo => undone.Count > 0;
     public string? NextUndoLabel => done.Count > 0 ? done[^1].Label : null;
-    public string? NextRedoLabel => undone.Count > 0 ? undone.Peek().Label : null;
+    public string? NextRedoLabel => undone.Count > 0 ? undone.Peek().Step.Label : null;
 
     /// <summary>
     /// How much geometry the next undo or redo will put back or take away - a guide to how long it
@@ -89,7 +98,7 @@ public sealed class UndoStack
     /// </summary>
     public long NextUndoBytes => done.Count > 0 ? done[^1].Bytes : 0;
 
-    public long NextRedoBytes => undone.Count > 0 ? undone.Peek().Bytes : 0;
+    public long NextRedoBytes => undone.Count > 0 ? undone.Peek().Step.Bytes : 0;
 
     /// <summary>How much the history is holding, for anything that wants to show it.</summary>
     public long Held => held;
@@ -108,7 +117,7 @@ public sealed class UndoStack
         done.Add(command);
         held += command.Bytes;
 
-        foreach (var dropped in undone) held -= dropped.Bytes;
+        foreach (var dropped in undone) held -= dropped.Step.Bytes;
         undone.Clear();
 
         Fit();
@@ -124,8 +133,9 @@ public sealed class UndoStack
         var command = done[^1];
         done.RemoveAt(done.Count - 1);
 
+        var was = new Undone(command, scene.SelectionInPickOrder, [.. scene.Assemblies.Where(a => a.IsSelected)]);
         command.Revert(scene);
-        undone.Push(command);
+        undone.Push(was);
         Changed?.Invoke();
         Stepped?.Invoke("Undo " + command.Label);
     }
@@ -134,9 +144,14 @@ public sealed class UndoStack
     {
         if (undone.Count == 0) return;
 
-        var command = undone.Pop();
+        var (command, picked, assemblies) = undone.Pop();
         command.Apply(scene);
         done.Add(command);
+
+        scene.ClearSelection();
+        foreach (var o in picked)
+            if (scene.Objects.Contains(o)) o.IsSelected = true;
+        foreach (var a in scene.Assemblies) a.IsSelected = assemblies.Contains(a);
         Changed?.Invoke();
         Stepped?.Invoke("Redo " + command.Label);
     }
@@ -159,6 +174,34 @@ public sealed class UndoStack
         done.Add(new CompoundCommand(label, own));
         Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>Where the history stands, to come back to with <see cref="BackTo"/>.</summary>
+    public sealed class Place
+    {
+        internal int Done { get; init; }
+        internal IUndoableCommand? Last { get; init; }
+        internal IReadOnlyList<object> Undone { get; init; } = [];
+    }
+
+    public Place Here() => new() { Done = done.Count, Last = done.LastOrDefault(), Undone = [.. undone] };
+
+    /// <summary>
+    /// Once what was done since has been undone: forgets it, and puts back what there was to redo before.
+    /// A batch that failed left its first step to be redone, in place of the person's own.
+    /// </summary>
+    public void BackTo(Place place)
+    {
+        if (done.Count != place.Done || !ReferenceEquals(done.LastOrDefault(), place.Last)) return;
+
+        foreach (var step in undone) held -= step.Step.Bytes;
+        undone.Clear();
+        foreach (var step in place.Undone.Cast<Undone>().Reverse())
+        {
+            undone.Push(step);
+            held += step.Step.Bytes;
+        }
+        Changed?.Invoke();
     }
 
     public void Clear()
@@ -462,6 +505,18 @@ public sealed class PivotCommand(
         target.CentredOn(-shift);
         target.PivotIsOwn = wasOwn;
     }
+}
+
+/// <summary>A new name for a part. A step like any other: without it, Undo after a rename took the part away.</summary>
+public sealed class RenameCommand(SceneObject target, string after) : IUndoableCommand
+{
+    private readonly string before = target.Name;
+
+    public string Label => "Rename";
+
+    public void Apply(Scene scene) => target.Name = after;
+
+    public void Revert(Scene scene) => target.Name = before;
 }
 
 /// <summary>

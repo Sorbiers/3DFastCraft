@@ -43,6 +43,23 @@ public static class VoxelRebuild
 
     public const int MinimumResolution = 24;
 
+    /// <summary>
+    /// Whether a rebuild came out worse than what went in: not closed, and with more wrong with it than
+    /// there was, or with a good part of it gone. Open edges by themselves are not it - a wreck of a scan
+    /// with two left of its thousands is a rebuild that worked.
+    /// </summary>
+    public static bool Spoils(Mesh before, Mesh after)
+    {
+        var made = after.CheckHealth();
+        if (made.IsWatertight) return false;
+
+        static int Wrong(MeshHealth h) => h.BoundaryEdges + h.NonManifoldEdges + h.InconsistentEdges;
+        if (Wrong(made) >= Wrong(before.CheckHealth())) return true;
+
+        Vector3 was = before.ComputeBounds().Size, now = after.ComputeBounds().Size;
+        return now.X < was.X * 0.9f || now.Y < was.Y * 0.9f || now.Z < was.Z * 0.9f;
+    }
+
     /// <param name="Inside">One flag per grid point, true where the model is.</param>
     /// <param name="Origin">Where grid point (0,0,0) sits.</param>
     /// <param name="Voxel">The spacing, in millimetres.</param>

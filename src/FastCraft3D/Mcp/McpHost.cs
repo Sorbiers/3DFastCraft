@@ -43,16 +43,24 @@ internal static class McpHost
     private static string? Value(IReadOnlyList<string> args, string name) =>
         args.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..] is { Length: > 0 } v ? v : null;
 
+    /// <summary>
+    /// MCP clients start a server with only a handful of the environment's variables - the Python
+    /// SDK's list has SYSTEMROOT but not WINDIR - and WPF finds the system's fonts by WINDIR: without
+    /// it the first use of a FrameworkElement died in a type initializer with "Invalid URI".
+    ///
+    /// Called by the app before anything of WPF's is touched. Done in <see cref="Start"/> it came too
+    /// late once the title bars were dressed for the dark theme, and the client waited for ever.
+    /// </summary>
+    public static void FindWindows()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINDIR")))
+            Environment.SetEnvironmentVariable("WINDIR", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+    }
+
     public static void Start(Application app, IReadOnlyList<string> args)
     {
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        // MCP clients start a server with only a handful of the environment's variables - the
-        // Python SDK's list has SYSTEMROOT but not WINDIR - and WPF finds the system's fonts by
-        // WINDIR: without it the first drawing with text died in FontFamily's type initializer
-        // with "Invalid URI".
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINDIR")))
-            Environment.SetEnvironmentVariable("WINDIR", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
         string folder = Value(args, "--mcp-folder") is { } given ? Path.GetFullPath(given) : WebProjects.DefaultFolder;
 
         Func<Task> serve = () => Serve(folder);

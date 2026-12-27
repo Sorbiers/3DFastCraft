@@ -61,7 +61,7 @@ public sealed class GizmoController
     private Rect screenBox;
     private bool screenBoxValid;
     private Point lastLayoutCentre;
-    private Point lastLayoutMin, lastLayoutMax;
+    private Point lastLayoutMin, lastLayoutMax, lastLayoutAlongX, lastLayoutAlongY;
 
     /// <summary>Which arrows were left out of the last layout, one bit each. See <see cref="SitsOnPivot"/>.</summary>
     private int lastHidden;
@@ -264,6 +264,10 @@ public sealed class GizmoController
     /// Two corners as well as the centre. The centre alone missed a zoom straight at the part: it
     /// stays put on screen while everything round it draws in, and the arrows were left standing
     /// where the part had been large.
+    ///
+    /// And two more, along X and along Y from the lowest, so that no other view has all of them in the
+    /// same places. From the top and from the front, the opposite corners of a cube and its middle
+    /// land on the same three points, and the green arrow of the one stood on in the other.
     /// </summary>
     public bool IsStale()
     {
@@ -282,11 +286,17 @@ public sealed class GizmoController
         if (Moved(centre, lastLayoutCentre)) return true;
 
         return !projector.TryProject(bounds.Min, out Point min) || Moved(min, lastLayoutMin)
-            || !projector.TryProject(bounds.Max, out Point max) || Moved(max, lastLayoutMax);
+            || !projector.TryProject(bounds.Max, out Point max) || Moved(max, lastLayoutMax)
+            || !projector.TryProject(AlongX(bounds), out Point x) || Moved(x, lastLayoutAlongX)
+            || !projector.TryProject(AlongY(bounds), out Point y) || Moved(y, lastLayoutAlongY);
 
         static bool Moved(Point now, Point then) =>
             Math.Abs(now.X - then.X) > 0.5 || Math.Abs(now.Y - then.Y) > 0.5;
     }
+
+    private static Vector3 AlongX(Bounds box) => new(box.Max.X, box.Min.Y, box.Min.Z);
+
+    private static Vector3 AlongY(Bounds box) => new(box.Min.X, box.Max.Y, box.Min.Z);
 
     /// <summary>Per-frame update: moves the existing handles instead of recreating them.</summary>
     public void Reposition()
@@ -327,6 +337,8 @@ public sealed class GizmoController
         TryProject(centre, out lastLayoutCentre);
         TryProject(bounds.Min, out lastLayoutMin);
         TryProject(bounds.Max, out lastLayoutMax);
+        TryProject(AlongX(bounds), out lastLayoutAlongX);
+        TryProject(AlongY(bounds), out lastLayoutAlongY);
 
         foreach (var handle in handles)
         {

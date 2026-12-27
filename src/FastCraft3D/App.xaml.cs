@@ -43,6 +43,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         DispatcherUnhandledException += OnUnhandled;
+        FastCraft3D.Mcp.McpHost.FindWindows();
 
         // Before anything is read or written: the window would otherwise put back the settings,
         // the recent list and the file association on its way up and down.

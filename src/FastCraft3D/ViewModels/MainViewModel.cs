@@ -245,6 +245,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         WireAssemblies();
         WireListFilter();
         WirePrintCheck();
+        WireOverhangs();
         WireProfile();
         WireSketchBackdrop();
         Scene.Objects.CollectionChanged += (_, _) => RefreshSelection();
@@ -653,10 +654,28 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             if (selected is not null) selected.PropertyChanged += OnSelectedTransformed;
 
             Raise(nameof(Selected));
+            Raise(nameof(ObjectName));
             Raise(nameof(HasSelection));
             Raise(nameof(SelectionSummary));
             RaiseReal();
         }
+    }
+
+    /// <summary>The selected object's name, through here so that a rename can be undone and an empty box leaves it as it was.</summary>
+    public string ObjectName
+    {
+        get => Selected?.Name ?? "";
+        set
+        {
+            if (Selected is { } o) Rename(o, value);
+            Raise(nameof(ObjectName));
+        }
+    }
+
+    internal void Rename(SceneObject o, string? name)
+    {
+        name = name?.Trim();
+        if (!string.IsNullOrEmpty(name) && name != o.Name) Undo.Execute(new RenameCommand(o, name));
     }
 
     /// <summary>
@@ -668,6 +687,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void OnSelectedTransformed(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(SceneObject.Name)) Raise(nameof(ObjectName));
         if (e.PropertyName is nameof(SceneObject.Transform) or nameof(SceneObject.Mesh))
             RaiseTransformFields();
     }
@@ -1286,6 +1306,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private bool deferred;
 
     /// <summary>
+    /// A slow undo, redo or the like has been asked for and is still to be done. For whoever has to
+    /// know when it is over: the command itself returns before it has begun.
+    /// </summary>
+    public bool IsDeferred => deferred;
+
+    /// <summary>
     /// This scene's own thread rather than the app's: one worked on from a browser has another. None
     /// without an app, so a test has its work done on the spot.
     /// </summary>
@@ -1813,9 +1839,19 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                   + $"{unit.From(size.Z):0.####} {unit.Label}";
 
             return $"{o.Name} - {measured} - {health.TriangleCount:N0} triangles - " +
-                   $"{o.VolumeCm3:0.##} cm3 - {health.Describe()}";
+                   $"{o.VolumeCm3:0.##} cm3 - {(health.IsPrintable ? Standing(o.WorldBounds.Min.Z) : health.Describe())}";
         }
     }
+
+    /// <summary>
+    /// Of a sound part, whether it is ready to print where it stands. It said so of one 3.5 mm up in
+    /// the air, with Print check open beside it saying that nothing held the part up. Only where it
+    /// is: a roof belongs up there, on its walls.
+    /// </summary>
+    private string Standing(float bottom) =>
+        bottom > 0.01f ? $"Watertight, {unit.From(bottom):0.####} {unit.Label} above the plate"
+        : bottom < -0.01f ? $"Watertight, {unit.From(-bottom):0.####} {unit.Label} of it below the plate"
+        : "Watertight - ready to print";
 
     // --- Selection options -------------------------------------------------------------
 
@@ -5768,10 +5804,65 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public bool HasBetterFaceNote => betterFaceNote.Length > 0;
 
+    private string overhangsSaid = "";
+
+    /// <summary>
+    /// The marks follow the parts by themselves, and what is said of them has to as well: it was worked
+    /// out only when the view or one of its settings was switched, so a part turned over went on being
+    /// told of the face it had just been put on.
+    /// </summary>
+    private void WireOverhangs()
+    {
+        Undo.Changed += OverhangsAgain;
+        Scene.Objects.CollectionChanged += (_, _) => OverhangsAgain();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AnyHidden) or nameof(Printer) or nameof(Unit)) OverhangsAgain();
+        };
+    }
+
+    /// <summary>
+    /// A moment later, as one command raises several changes. The status line is left alone unless it
+    /// still holds the old figure: what the command itself had to say matters more there.
+    /// </summary>
+    private async void OverhangsAgain()
+    {
+        if (!showOverhangs) return;
+
+        int run = ++overhangRun;
+        await Task.Delay(250);
+        if (run != overhangRun || !showOverhangs) return;
+
+        var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
+        float angle = overhangAngle, bridge = overhangBridge, line = OverhangLine;
+        List<Leaning> found;
+        double asItStands;
+        try
+        {
+            (found, asItStands) = await Task.Run(() => (SortOverhangs(worlds, angle, bridge, line), worlds.Sum(w => Overhangs.Area(w, angle))));
+        }
+        catch
+        {
+            // Said of the part as it was, it would be wrong; better nothing.
+            if (run == overhangRun) BetterFaceNote = "";
+            return;
+        }
+
+        if (run != overhangRun || !showOverhangs) return;
+        SayOverhangs(found, asItStands, overStatus: Status == overhangsSaid);
+    }
+
+    private static List<Leaning> SortOverhangs(IEnumerable<Mesh> worlds, float angle, float bridge, float line) =>
+        worlds.Select(w => Overhangs.Sorted(w, angle, bridge, line: line)).ToList();
+
     private void DescribeOverhangs()
     {
         var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
-        var found = worlds.Select(w => Overhangs.Sorted(w, overhangAngle, overhangBridge, line: OverhangLine)).ToList();
+        SayOverhangs(SortOverhangs(worlds, overhangAngle, overhangBridge, OverhangLine), worlds.Sum(w => Overhangs.Area(w, overhangAngle)), overStatus: true);
+    }
+
+    private void SayOverhangs(List<Leaning> found, double asItStands, bool overStatus)
+    {
         int small = found.Sum(f => f.Small);
         double area = found.Sum(f => f.Area);
         var crossed = found.SelectMany(f => f.Short).ToList();
@@ -5779,12 +5870,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         if (crossed.Count > 0) left.Add($"{crossed.Count} bridge{(crossed.Count == 1 ? "" : "s")} up to {unit.From(crossed.Max()):0.##} {unit.Label}");
         if (small > 0) left.Add($"{small} small overhang{(small == 1 ? "" : "s")}");
         string bridges = left.Count == 0 ? "" : $" - {string.Join(" and ", left)} left out";
-        Status = (area < 1.0
+        overhangsSaid = (area < 1.0
             ? (left.Count > 0 ? "Nothing needs support" : $"No overhangs steeper than {overhangAngle:0} degrees - nothing needs support")
             : $"{area / 100.0:0.#} cm² steeper than {overhangAngle:0} degrees from upright will need support") + bridges;
 
+        if (overStatus) Status = overhangsSaid;
+
         // Weighed against other faces with its bridges in, as those are weighed with theirs.
-        SayWhatTurningWouldSave(area < 1.0 ? 0 : worlds.Sum(w => Overhangs.Area(w, overhangAngle)));
+        SayWhatTurningWouldSave(area < 1.0 ? 0 : asItStands);
     }
 
     /// <summary>
@@ -10336,10 +10429,21 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 () => meshes.Select(m => VoxelRebuild.Rebuild(m, resolution, token, Progress)).ToList());
 
             var produced = new List<SceneObject>();
+            var replaced = new List<SceneObject>();
+            string spoiled = "";
             for (int i = 0; i < targets.Count; i++)
             {
                 if (rebuilt[i].Mesh.TriangleCount == 0) continue;
 
+                // With a face missing there is no telling inside from outside, and a box came out as a sliver
+                // of one wall with more open edges than it went in with. Worse than it was, it is left alone.
+                if (VoxelRebuild.Spoils(meshes[i], rebuilt[i].Mesh))
+                {
+                    spoiled = spoiled.Length == 0 ? targets[i].Name : spoiled + ", " + targets[i].Name;
+                    continue;
+                }
+
+                replaced.Add(targets[i]);
                 produced.Add(new SceneObject(targets[i].Name, rebuilt[i].Mesh)
                 {
                     Colour = targets[i].Colour
@@ -10348,16 +10452,19 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             if (produced.Count == 0)
             {
-                Status = "The rebuild produced nothing - try a finer setting";
+                Status = spoiled.Length > 0
+                    ? $"Rebuilding would leave {spoiled} worse than before, so nothing was changed. Close the holes with Repair first, then rebuild."
+                    : "The rebuild produced nothing - try a finer setting";
                 return;
             }
 
-            Undo.Execute(new ReplaceObjectsCommand("Rebuild", targets, produced));
+            Undo.Execute(new ReplaceObjectsCommand("Rebuild", replaced, produced));
             RefreshSelection();
 
             int mended = produced.Count(o => o.Mesh.CheckHealth().IsWatertight);
             Status = $"Rebuilt {produced.Count} object(s) at {rebuilt[0].VoxelSizeMm:0.###} mm - "
-                     + $"{mended} watertight, {produced.Sum(o => o.Mesh.TriangleCount):N0} triangles";
+                     + $"{mended} watertight, {produced.Sum(o => o.Mesh.TriangleCount):N0} triangles"
+                     + (spoiled.Length > 0 ? $" - {spoiled} left as it was: rebuilding would have made it worse. Repair it first" : "");
         }
         catch (Exception abort) when (WasAborted(abort))
         {

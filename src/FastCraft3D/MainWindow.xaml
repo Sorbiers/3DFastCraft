@@ -3687,7 +3687,8 @@
 
                         <StackPanel DataContext="{Binding Selected}" Style="{StaticResource OneObjectOnly}">
                             <TextBlock Text="Name" Style="{StaticResource SectionHeader}" />
-                            <TextBox x:Name="ObjectNameBox" AutomationProperties.AutomationId="ObjectName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            <TextBox x:Name="ObjectNameBox" AutomationProperties.AutomationId="ObjectName"
+                                     Text="{Binding DataContext.ObjectName, RelativeSource={RelativeSource AncestorType=Window}, UpdateSourceTrigger=LostFocus}" />
                         </StackPanel>
 
                         <Expander Margin="0,10,0,0" IsExpanded="{Binding ShowProperties, Mode=TwoWay}"

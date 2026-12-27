@@ -29,7 +29,14 @@ public sealed class Mesh
 
     public Mesh Clone() => new(Positions, Indices);
 
-    public Bounds ComputeBounds() => Bounds.FromPoints(Positions);
+    /// <summary>
+    /// The box round what there is to see: the points its triangles use.
+    ///
+    /// Not round every point it holds. Welding drops a triangle that comes to nothing and leaves its
+    /// corners behind, and one STL had such a triangle at the origin, 55 mm from the part: the 10 mm part
+    /// was 65 mm wide, and asked for 20 mm came out as 3.
+    /// </summary>
+    public Bounds ComputeBounds() => Bounds.FromPoints(Indices.Count == 0 ? Positions : Indices.Select(i => Positions[i]));
 
     /// <summary>Total area of every triangle, in mm2.</summary>
     public float ComputeSurfaceArea()
@@ -147,7 +154,28 @@ public sealed class Mesh
             newIndices.Add(c);
         }
 
-        return new Mesh(newPositions, newIndices);
+        return new Mesh(newPositions, newIndices).WithoutStrays();
+    }
+
+    /// <summary>Without the points no triangle uses. Itself when there are none, or when points are all it has.</summary>
+    public Mesh WithoutStrays()
+    {
+        if (Indices.Count == 0) return this;
+
+        var used = new bool[Positions.Count];
+        foreach (int i in Indices) used[i] = true;
+        if (Array.TrueForAll(used, u => u)) return this;
+
+        var remap = new int[Positions.Count];
+        var kept = new List<Vector3>(Positions.Count);
+        for (int i = 0; i < used.Length; i++)
+        {
+            if (!used[i]) continue;
+            remap[i] = kept.Count;
+            kept.Add(Positions[i]);
+        }
+
+        return new Mesh(kept, Indices.Select(i => remap[i]));
     }
 
     /// <summary>

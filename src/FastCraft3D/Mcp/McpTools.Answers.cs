@@ -69,8 +69,25 @@ internal sealed partial class McpTools
     /// <summary>The last call gave up waiting, so what it does is still to be told of.</summary>
     private bool unfinished;
 
-    private Dictionary<string, JsonObject> Objects() =>
-        state?["objects"]?.AsArray().OfType<JsonObject>().ToDictionary(o => (string)o["id"]!) ?? [];
+    private Dictionary<string, JsonObject> Objects()
+    {
+        if (state is not { } s || s["objects"] is not JsonArray all) return [];
+
+        // Each with every assembly it is in, outward. Its own alone stays the same when that is put
+        // into another, and "Added Assembly to Assembly 2" came back together with nothing_changed.
+        var assemblies = s["assemblies"]?.AsArray().OfType<JsonObject>().ToDictionary(a => (string)a["id"]!) ?? [];
+        string? Chain(JsonObject o)
+        {
+            var links = new List<string>();
+            for (string? at = (string?)o["assembly"]; at is not null && assemblies.TryGetValue(at, out var a) && links.Count <= assemblies.Count; at = (string?)a["within"])
+                links.Add($"{at} {(string?)a["name"]}");
+            return links.Count > 0 ? string.Join(" / ", links) : null;
+        }
+
+        var found = all.OfType<JsonObject>().ToDictionary(o => (string)o["id"]!);
+        foreach (var o in found.Values) o["assemblies"] ??= Chain(o);
+        return found;
+    }
 
     /// <summary>Remembers the scene as a call finds it. Not after one still running, whose work would be missed.</summary>
     private void Mark()
@@ -82,7 +99,7 @@ internal sealed partial class McpTools
     private static readonly (string Key, string Said)[] Watched =
     [
         ("mesh", "shape"), ("p", "position"), ("r", "rotation"), ("s", "size"), ("name", "name"), ("colour", "colour"),
-        ("hidden", "hidden"), ("locked", "locked"), ("plate", "plate"), ("filament", "filament"), ("assembly", "assembly"), ("pivot", "pivot"),
+        ("hidden", "hidden"), ("locked", "locked"), ("plate", "plate"), ("filament", "filament"), ("assemblies", "assembly"), ("pivot", "pivot"),
     ];
 
     /// <summary>

@@ -213,6 +213,44 @@ public class PrintCheckTests
         Assert.True(so());
     }
 
+    /// <summary>A post with a wide top on it: a table on its foot, needing support until it is turned over.</summary>
+    private static Mesh Table(float wide) => FastCraft3D.Generators.Shapes.Union([
+        FastCraft3D.Generators.Shapes.Box(-5, -5, 0, 5, 5, 30), FastCraft3D.Generators.Shapes.Box(-wide / 2, -wide / 2, 29, wide / 2, wide / 2, 35)]);
+
+    [Fact]
+    public void WhatIsSaidOfOverhangsFollowsThePart() => WithModel(async model =>
+    {
+        var table = new SceneObject("Table", Table(40));
+        model.Scene.Objects.Add(table);
+        model.ShowOverhangs = true;
+        await Until(() => model.BetterFaceNote.Contains("15 cm\u00b2 less"));
+        Assert.StartsWith("15 cm\u00b2", model.Status);
+
+        // A bigger top: a bigger figure, in the panel and on the status line it still stands on.
+        model.Undo.Execute(new FastCraft3D.Model.Commands.ReshapeCommand("Widen", table, table.Mesh, Table(60)));
+        await Until(() => model.BetterFaceNote.Contains("35 cm\u00b2 less"));
+        Assert.StartsWith("35 cm\u00b2", model.Status);
+
+        // What a command had to say is not written over.
+        model.UndoCommand.Execute(null);
+        model.Status = "Something else";
+        await Until(() => model.BetterFaceNote.Contains("15 cm\u00b2 less"));
+        Assert.Equal("Something else", model.Status);
+
+        // Two parts are not turned as one, and a hidden one is not looked at.
+        var cube = Box("Cube", 60, 0, 0);
+        model.Scene.Objects.Add(cube);
+        await Until(() => !model.HasBetterFaceNote);
+        cube.IsSelected = true;
+        model.HideSelectionCommand.Execute(null);
+        await Until(() => model.BetterFaceNote.Contains("15 cm\u00b2 less"));
+
+        // Turned over, nothing leans out and there is nothing to gain.
+        var over = MeshTransform.Transformed(Table(40), Matrix4x4.CreateRotationX(MathF.PI) * Matrix4x4.CreateTranslation(0, 0, 35));
+        model.Undo.Execute(new FastCraft3D.Model.Commands.ReshapeCommand("Turn", table, table.Mesh, over));
+        await Until(() => !model.HasBetterFaceNote);
+    });
+
     [Fact]
     public void ThePanelLooksAgainAfterEveryChangeAndPutsRightWhatItFinds() => WithModel(async model =>
     {

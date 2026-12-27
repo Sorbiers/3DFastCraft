@@ -47,6 +47,50 @@ public class GizmoControllerTests
         public bool IsReady => Ready;
     }
 
+    /// <summary>An orthographic view that can be turned from one named side to another.</summary>
+    private sealed class TurningProjector : IScreenProjector
+    {
+        public Vector3 Right { get; set; } = Vector3.UnitX;
+        public Vector3 Up { get; set; } = Vector3.UnitY;
+
+        public bool TryProject(Vector3 world, out Point screen)
+        {
+            screen = new Point(500 + Vector3.Dot(world, Right) * 4, 400 - Vector3.Dot(world, Up) * 4);
+            return true;
+        }
+
+        public Vector3 ViewDirection => Vector3.Cross(Up, Right);
+        public bool IsReady => true;
+    }
+
+    [Fact]
+    public void TheHandlesOfACubeAreLaidOutAgainForEveryOtherView()
+    {
+        RunSta(() =>
+        {
+            (string Name, Vector3 Right, Vector3 Up)[] views =
+            [
+                ("Top", Vector3.UnitX, Vector3.UnitY), ("Front", Vector3.UnitX, Vector3.UnitZ), ("Right", Vector3.UnitY, Vector3.UnitZ),
+                ("Back", -Vector3.UnitX, Vector3.UnitZ), ("Left", -Vector3.UnitY, Vector3.UnitZ), ("Bottom", -Vector3.UnitX, Vector3.UnitY),
+            ];
+            var scene = new Scene();
+            scene.Objects.Add(new SceneObject("Cube", Primitives.Box(20, 20, 20)) { IsSelected = true });
+            var projector = new TurningProjector();
+            var gizmo = new GizmoController(new Canvas(), projector, scene, new UndoStack(scene)) { Mode = GizmoMode.Move };
+            gizmo.Rebuild();
+
+            foreach (var from in views)
+                foreach (var to in views)
+                {
+                    (projector.Right, projector.Up) = (from.Right, from.Up);
+                    gizmo.Reposition();
+                    Assert.False(gizmo.IsStale(), $"{from.Name} was laid out and is stale all the same");
+                    (projector.Right, projector.Up) = (to.Right, to.Up);
+                    Assert.Equal(from.Name != to.Name, gizmo.IsStale());
+                }
+        });
+    }
+
     /// <summary>WPF objects must be created on an STA thread, which xUnit does not use.</summary>
     private static void RunSta(Action body)
     {

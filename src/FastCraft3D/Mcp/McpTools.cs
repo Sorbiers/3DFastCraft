@@ -551,6 +551,10 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         try
         {
             await Ensure();
+            // The drawing takes everything when nothing is picked, as the app's own does. Asked for the
+            // selection only, that showed parts which were not meant to be in it.
+            if (selected_only && (await session!.ShownParts(client!.Id)).Count == 0) throw new McpException("Nothing shown is selected.");
+
             // Drawn for nobody in particular, nothing is selected, so everything shown is drawn.
             // Without hidden lines: on a textured part the far side's grain or tiles came through
             // as dashes over the near side, and a model took the texture to be on the wrong face.
@@ -1021,14 +1025,20 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     private async Task Open(string name)
     {
         if (window is not null) throw new McpException(WindowOnly);
-        await Leave();
+
+        // Opened first and only then left: a name mistyped closed the scene that was open and left an
+        // empty one. Not when it is this very project, which has to be saved before it is read again.
+        bool again = name.Length == 0 || session is { } open && name.Equals(open.Project, StringComparison.OrdinalIgnoreCase);
+        if (again) await Leave();
         WebSession made;
         try { made = await WebSession.New(projects, name.Length > 0 ? name : null); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
         {
-            throw new McpException($"The project \"{name}\" could not be opened: {ex.Message} list_projects shows what there is.");
+            throw new McpException($"The project \"{name}\" could not be opened: {ex.Message} list_projects shows what there is."
+                + (again ? "" : " The scene that was open still is."));
         }
 
+        if (!again) await Leave();
         await Attach(made);
     }
 
@@ -1119,7 +1129,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         string kind = Path.GetExtension(path).ToLowerInvariant();
         if (kind is not (".stl" or ".3mf" or ".obj")) throw new McpException("The path has to end in .stl, .3mf or .obj.");
         string? who = selectedOnly ? client!.Id : null;
-        var (plates, notes) = await session!.AboutExport(who);
+        var (plates, notes, runTogether) = await session!.AboutExport(who, oneShell: kind == ".stl", byPlate);
         string target = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
         JsonObject answer;
 
@@ -1136,11 +1146,11 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         else
         {
             answer = new JsonObject { ["written"] = target, ["bytes"] = await Put(target, null) };
-            if (plates.Count > 1)
-                notes.Add($"The parts are on plates {string.Join(", ", plates)}, and this file has them side by side as on the screen: "
-                          + "a printer takes one plate at a time. one_file_per_plate writes a file for each.");
         }
         if (notes.Count > 0) answer["notes"] = new JsonArray(notes.Select(n => (JsonNode?)n).ToArray());
+
+        // Beside make's "watertight", which is of the parts: read alone, that was taken for the file.
+        if (runTogether) answer["file_watertight"] = false;
         return answer;
 
         async Task<int> Put(string file, int? plate)

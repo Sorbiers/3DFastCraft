@@ -649,16 +649,17 @@ internal sealed class WebSession
         finally
         {
             // Work that has gone off this thread is still its own; Tell lets go when that is done.
-            if (--within == 0 && !model.IsBusy) doing = null;
+            if (--within == 0 && !AtWork) doing = null;
         }
     }
 
     // --- Several requests that stand or fall together --------------------------------------------
 
     /// <summary>What a client has done since it asked for it to be kept track of.</summary>
-    private sealed class Trail(WebClient client)
+    private sealed class Trail(WebClient client, UndoStack.Place start)
     {
         public WebClient Client { get; } = client;
+        public UndoStack.Place Start { get; } = start;
         public List<Guid> Picks { get; } = [.. client.Picks];
         public List<IUndoableCommand> Steps { get; } = [];
 
@@ -679,7 +680,7 @@ internal sealed class WebSession
     {
         if (Held(client) is { } why) return why;
         if (trail is not null && trail.Client != client) return $"{trail.Client.Name} is in the middle of something that is not to be mixed with.";
-        trail = new Trail(client);
+        trail = new Trail(client, model.Undo.Here());
         return null;
     });
 
@@ -711,6 +712,7 @@ internal sealed class WebSession
             return $"something else was done in the scene since (\"{theirs.Label}\"), and undoing would take that back too";
 
         for (int i = 0; i < left; i++) model.Undo.Undo();
+        model.Undo.BackTo(kept.Start);
 
         foreach (var (o, (was, set)) in kept.Marked)
         {
@@ -725,7 +727,7 @@ internal sealed class WebSession
         model.RefreshSelection();
         if (!OfWindow) client.Picks = [.. kept.Picks];
         DropWhatCannotBePicked();
-        trail = new Trail(client);
+        trail = new Trail(client, model.Undo.Here());
         Unsaved();
         Changed();
         return null;
@@ -884,11 +886,18 @@ internal sealed class WebSession
     private bool IsDialogOpen => OfWindow && ComponentDispatcher.IsThreadModal
         && Application.Current?.Windows.OfType<Window>().Any(w => w is StartDialog or WebLinkDialog && w.IsVisible) != true;
 
+    /// <summary>
+    /// Whether something goes on after the command for it has returned. An undo of much geometry does as
+    /// well as a boolean, without being busy: what was selected was asked before it had begun, and a
+    /// client was left with a part selected that was gone, and after a redo with nothing.
+    /// </summary>
+    private bool AtWork => model.IsBusy || model.IsDeferred;
+
     /// <summary>Why this client has to wait, or null when it may go ahead.</summary>
     private string? Held(WebClient client)
     {
         if (IsDialogOpen) return "A dialog is open in the app's window. Close it there to go on.";
-        if (model.IsBusy) return $"{(model.BusyTitle.Length > 0 ? model.BusyTitle : "The last operation")} is still running.";
+        if (AtWork) return $"{(model.IsBusy && model.BusyTitle.Length > 0 ? model.BusyTitle : "The last operation")} is still running.";
         if (model.IsToolInHand && toolOwner != client)
             return $"{toolOwner?.Name ?? "The app's window"} has a tool open. Wait until it is closed.";
         return null;
@@ -1073,10 +1082,18 @@ internal sealed class WebSession
 
         bool Has(string name, out JsonElement value) => m.TryGetProperty(name, out value) && value.ValueKind != JsonValueKind.Null;
         bool moves = Has("position", out var position) | Has("rotation", out var rotation) | Has("size", out var size);
-        if (moves && o.IsLocked)
+
+        // Locked is locked: its color, name, filament and plate as well as where it is, and all of it or
+        // nothing. Unlocking it in the same breath comes first.
+        if (o.IsLocked)
         {
-            client.Tell(new { t = "notice", text = $"{o.Name} is locked." });
-            return;
+            bool opens = Has("locked", out var locked) && !locked.GetBoolean();
+            if (!opens && (moves || Has("colour", out _) || Has("name", out _) || Has("plate", out _) || Has("filament", out _)))
+            {
+                client.Tell(new { t = "notice", text = $"{o.Name} is locked. Unlock it to change it." });
+                return;
+            }
+            if (opens) model.ToggleLockedCommand.Execute(o);
         }
         if (moves)
         {
@@ -1204,7 +1221,7 @@ internal sealed class WebSession
         }
 
         // A boolean or a texture goes on after this returns.
-        if (model.IsBusy) worker = client;
+        if (AtWork) worker = client;
         else Learn(client);
     }
 
@@ -1289,9 +1306,13 @@ internal sealed class WebSession
     {
         if (!MayStart(client) || model.IsToolInHand || Find(m) is not { } o) return;
 
-        // None of these is a step to undo, so nothing else says that there is something to save.
+        // Hidden and locked are no steps to undo, so nothing else says that there is something to save.
         Unsaved();
-        if (Text(m, "name")?.Trim() is { Length: > 0 and <= 200 } name) o.Name = name;
+        if (Text(m, "name")?.Trim() is { Length: > 0 and <= 200 } name && name != o.Name)
+        {
+            if (o.IsLocked) client.Tell(new { t = "notice", text = $"{o.Name} is locked. Unlock it to change it." });
+            else model.Rename(o, name);
+        }
         if (m.TryGetProperty("hidden", out var hidden) && hidden.GetBoolean() != o.IsHidden) model.ToggleHiddenCommand.Execute(o);
         if (m.TryGetProperty("locked", out var locked) && locked.GetBoolean() != o.IsLocked) model.ToggleLockedCommand.Execute(o);
         DropWhatCannotBePicked();
@@ -1907,7 +1928,10 @@ internal sealed class WebSession
 
     /// <summary>What a file of these parts would hold, for whoever writes one to say: a slicer is told none of it.</summary>
     /// <param name="who">Whose selection it would be, or null for everything shown.</param>
-    public Task<(List<int> Plates, List<string> Notes)> AboutExport(string? who = null) => On(() =>
+    /// <param name="oneShell">For a file that knows no parts, an STL, where those that touch run together.</param>
+    /// <param name="byPlate">Whether each plate gets a file of its own.</param>
+    /// <returns>With whether parts sound by themselves make a file that is not closed.</returns>
+    public Task<(List<int> Plates, List<string> Notes, bool RunTogether)> AboutExport(string? who = null, bool oneShell = false, bool byPlate = false) => On(() =>
     {
         var picks = who is null ? null : clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
         var parts = picks is null ? model.Scene.Shown.ToList() : model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
@@ -1920,8 +1944,41 @@ internal sealed class WebSession
         if (sunk.Count > 0) notes.Add($"Below the plate, where a slicer cuts it off: {Some(sunk)}, by {-sunk.Min(o => o.WorldBounds.Min.Z):0.##} mm at most. settle stands parts on the plate.");
         int hidden = picks is null ? model.Scene.Objects.Count(o => o.IsHidden) : 0;
         if (hidden > 0) notes.Add($"{hidden} hidden part(s) are not in the file.");
-        return (parts.Select(o => o.Plate).Distinct().Order().ToList(), notes);
+
+        var plates = parts.Select(o => o.Plate).Distinct().Order().ToList();
+        var boxed = parts.Select(o => (Part: o, Box: o.WorldBounds)).ToList();
+        if (plates.Count > 1 && !byPlate)
+        {
+            // Said by where they are. It used to promise "side by side" of two cubes in the same place.
+            var clash = boxed.SelectMany((a, i) => boxed.Skip(i + 1).Where(b => a.Part.Plate != b.Part.Plate && Meet(a.Box, b.Box, -0.01f)).Select(b => (A: a.Part, B: b.Part)))
+                .Select(p => ((SceneObject A, SceneObject B)?)p).FirstOrDefault();
+            notes.Add($"The parts are on plates {string.Join(", ", plates)}, and this file has them all, where they are in the scene"
+                      + (clash is { } c ? $" - and {c.A.Name} and {c.B.Name}, on different plates, are in the same place there" : "")
+                      + ": a printer takes one plate at a time. one_file_per_plate writes a file for each.");
+        }
+
+        int edges = oneShell ? Joined(boxed, byPlate) : 0;
+        if (edges > 0)
+            notes.Add($"Parts that touch run together in an STL, which knows no parts: {edges} edge(s) in it belong to two of them, and opened again it reads as not closed. "
+                      + "Each part is sound. Save as .3mf to keep them apart, or each part by itself.");
+        return (plates, notes, edges > 0);
     });
+
+    private static bool Meet(Bounds a, Bounds b, float gap) =>
+        a.Min.X <= b.Max.X + gap && b.Min.X <= a.Max.X + gap && a.Min.Y <= b.Max.Y + gap && b.Min.Y <= a.Max.Y + gap && a.Min.Z <= b.Max.Z + gap && b.Min.Z <= a.Max.Z + gap;
+
+    /// <summary>How many edges of parts sound by themselves are shared once they are one mesh. Too big a plate is not looked at.</summary>
+    private static int Joined(List<(SceneObject Part, Bounds Box)> parts, bool byPlate)
+    {
+        int joined = 0;
+        foreach (var plate in parts.GroupBy(p => byPlate ? p.Part.Plate : 0))
+        {
+            var near = plate.Where(a => plate.Any(b => b.Part != a.Part && Meet(a.Box, b.Box, 0.001f))).Select(a => a.Part).ToList();
+            if (near.Count < 2 || near.Sum(o => o.Mesh.TriangleCount) > 1_000_000 || near.Any(o => !o.Health.IsWatertight)) continue;
+            joined += ExportComposer.MergeForStl(near).CheckHealth().NonManifoldEdges;
+        }
+        return joined;
+    }
 
     /// <param name="who">Whose selection to write and nothing else, or null for everything shown.</param>
     /// <param name="plate">One plate's parts only, moved to the middle of the printer when they stand beside it.</param>
@@ -2008,13 +2065,13 @@ internal sealed class WebSession
     {
         // Some look the part over first, off this thread, and only then open their panel.
         if (model.IsToolInHand) toolOwner ??= worker;
-        if (worker is not null && !model.IsBusy)
+        if (worker is not null && !AtWork)
         {
             Learn(worker);
             worker = null;
         }
         if (!model.IsToolInHand) toolOwner = null;
-        if (!model.IsBusy) doing = null;
+        if (!AtWork) doing = null;
         if (OfWindow) foreach (var client in clients) Learn(client);
         // What its tool is showing is selected, with the handles on it.
         else if (toolOwner is not null && worker is null) Learn(toolOwner);
@@ -2079,17 +2136,17 @@ internal sealed class WebSession
                 redo = model.Undo.NextRedoLabel,
                 status = model.Status,
                 notice = model.Notice,
-                busy = model.IsBusy
+                busy = AtWork
                     ? new
                     {
-                        title = model.BusyTitle,
+                        title = model.IsBusy ? model.BusyTitle : model.WaitMessage.TrimEnd('.'),
                         stage = model.BusyStage,
                         fraction = model.BusyIndeterminate ? (double?)null : model.BusyFraction,
                         stop = model.CanAbort
                     }
                     : null,
                 // Work under way has a panel of its own.
-                held = model.IsBusy ? null : Held(client),
+                held = AtWork ? null : Held(client),
                 tool = toolOwner == client ? tool : null,
                 preview = preview is null ? null : NameOf(preview),
                 // With a panel open: what it is about, the rest of the plate standing aside, and
