@@ -1129,7 +1129,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         string kind = Path.GetExtension(path).ToLowerInvariant();
         if (kind is not (".stl" or ".3mf" or ".obj")) throw new McpException("The path has to end in .stl, .3mf or .obj.");
         string? who = selectedOnly ? client!.Id : null;
-        var (plates, notes, runTogether) = await session!.AboutExport(who, oneShell: kind == ".stl", byPlate);
+        var (plates, notes, runTogether, clash) = await session!.AboutExport(who, oneShell: kind == ".stl", byPlate);
         string target = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
         JsonObject answer;
 
@@ -1151,6 +1151,9 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
         // Beside make's "watertight", which is of the parts: read alone, that was taken for the file.
         if (runTogether) answer["file_watertight"] = false;
+
+        // As well as in the notes, which a client that goes on by itself does not read.
+        if (clash) answer["plates_overlap"] = true;
         return answer;
 
         async Task<int> Put(string file, int? plate)

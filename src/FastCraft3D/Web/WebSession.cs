@@ -1930,8 +1930,8 @@ internal sealed class WebSession
     /// <param name="who">Whose selection it would be, or null for everything shown.</param>
     /// <param name="oneShell">For a file that knows no parts, an STL, where those that touch run together.</param>
     /// <param name="byPlate">Whether each plate gets a file of its own.</param>
-    /// <returns>With whether parts sound by themselves make a file that is not closed.</returns>
-    public Task<(List<int> Plates, List<string> Notes, bool RunTogether)> AboutExport(string? who = null, bool oneShell = false, bool byPlate = false) => On(() =>
+    /// <returns>With whether parts sound by themselves make a file that is not closed, and whether parts of different plates are in one place in it.</returns>
+    public Task<(List<int> Plates, List<string> Notes, bool RunTogether, bool Clash)> AboutExport(string? who = null, bool oneShell = false, bool byPlate = false) => On(() =>
     {
         var picks = who is null ? null : clients.FirstOrDefault(c => c.Id == who)?.Picks ?? [];
         var parts = picks is null ? model.Scene.Shown.ToList() : model.Scene.Shown.Where(o => picks.Contains(o.Id)).ToList();
@@ -1947,11 +1947,13 @@ internal sealed class WebSession
 
         var plates = parts.Select(o => o.Plate).Distinct().Order().ToList();
         var boxed = parts.Select(o => (Part: o, Box: o.WorldBounds)).ToList();
+        bool clashes = false;
         if (plates.Count > 1 && !byPlate)
         {
             // Said by where they are. It used to promise "side by side" of two cubes in the same place.
             var clash = boxed.SelectMany((a, i) => boxed.Skip(i + 1).Where(b => a.Part.Plate != b.Part.Plate && Meet(a.Box, b.Box, -0.01f)).Select(b => (A: a.Part, B: b.Part)))
                 .Select(p => ((SceneObject A, SceneObject B)?)p).FirstOrDefault();
+            clashes = clash is not null;
             notes.Add($"The parts are on plates {string.Join(", ", plates)}, and this file has them all, where they are in the scene"
                       + (clash is { } c ? $" - and {c.A.Name} and {c.B.Name}, on different plates, are in the same place there" : "")
                       + ": a printer takes one plate at a time. one_file_per_plate writes a file for each.");
@@ -1961,7 +1963,7 @@ internal sealed class WebSession
         if (edges > 0)
             notes.Add($"Parts that touch run together in an STL, which knows no parts: {edges} edge(s) in it belong to two of them, and opened again it reads as not closed. "
                       + "Each part is sound. Save as .3mf to keep them apart, or each part by itself.");
-        return (plates, notes, edges > 0);
+        return (plates, notes, edges > 0, clashes);
     });
 
     private static bool Meet(Bounds a, Bounds b, float gap) =>

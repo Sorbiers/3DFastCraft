@@ -160,10 +160,14 @@ public class McpSecondReportTests
             await tools.AddShapes([Cube("A"), Cube("B")]);
             string b = Ids(await tools.GetScene())[1];
             await tools.SetObject(b, plate: 2);
-            Assert.Contains("A and B, on different plates, are in the same place", (await tools.SaveFile(file))!["notes"]!.ToJsonString());
+            var both = (await tools.SaveFile(file))!;
+            Assert.Contains("A and B, on different plates, are in the same place", both["notes"]!.ToJsonString());
+            Assert.True((bool)both["plates_overlap"]!);
 
             await tools.SetObject(b, position: [300, 0, 10]);
-            string said = (await tools.SaveFile(file))!["notes"]!.ToJsonString();
+            var apart = (await tools.SaveFile(file))!;
+            Assert.Null(apart["plates_overlap"]);
+            string said = apart["notes"]!.ToJsonString();
             Assert.Contains("on plates 1, 2", said);
             Assert.DoesNotContain("same place", said);
         }
