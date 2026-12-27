@@ -187,9 +187,18 @@ Not decided, and not to be started without deciding.
   is read again with every step. A box with a lid and a word on it, in three requests, read 115,000 tokens.
   First measure where they go, then join or shorten what costs most, and see that small local models still
   find their way.
-- **STEP files**, out and perhaps in, for those who go on in a CAD program. The parts here are triangles, so
-  a cylinder would go out as flat strips unless its true shape is kept from the start. To be looked at
-  before it is promised.
+- **Opening STEP files**, the first thing to look at after 5.0.1: a motor, a bracket or a board as its maker
+  gives it, to build a box round. Opening only. Saved from here a cylinder would go out as flat strips, since
+  the parts are triangles, and a CAD program could do little with it.
+  - First a test, before anything is built: ten real files, a motor, a fan, a Raspberry Pi among them. Does
+    Open CASCADE read them well, how long does it take, and how big is it cut down to what this needs?
+  - Then as an extra beside the app and not inside it. The library is tens of megabytes and most people will
+    never open such a file, and its license, the LGPL, wants it to be replaceable, which one packed exe is
+    not. Offered for download the first time a STEP file is opened; in the Store it may have to come with
+    the package.
+  - Each part comes in as an object of its own at its true size, as fine as is asked for. To be seen: whether
+    Edit hole finds the holes in it.
+  - Until then a slicer does it: Bambu Studio, OrcaSlicer and PrusaSlicer open STEP and save STL.
 - **Notes pinned to the model.** "2 mm thicker here" left on a face; asked to, a model working through
   MCP goes through them, changes what they ask and answers on each. Also from 3DCraft. A note in a file
   can come from anybody, so it may ask for a change to the model and for nothing else.
