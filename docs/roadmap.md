@@ -192,13 +192,23 @@ Not decided, and not to be started without deciding.
   the parts are triangles, and a CAD program could do little with it.
   - First a test, before anything is built: ten real files, a motor, a fan, a Raspberry Pi among them. Does
     Open CASCADE read them well, how long does it take, and how big is it cut down to what this needs?
-  - Then as an extra beside the app and not inside it. The library is tens of megabytes and most people will
-    never open such a file, and its license, the LGPL, wants it to be replaceable, which one packed exe is
-    not. Offered for download the first time a STEP file is opened; in the Store it may have to come with
+  - Then as an extra beside the app and not inside it, or inside if it is small. One ready-made package is 70 MB,
+    but [Materializr](https://github.com/materializr-cad/materializr), a whole CAD program on the same library,
+    installs from 19 MB. Its license, the LGPL, wants the library to be replaceable, which one packed exe is not. Offered for download the first time a STEP file is opened; in the Store it may have to come with
     the package.
   - Each part comes in as an object of its own at its true size, as fine as is asked for. To be seen: whether
     Edit hole finds the holes in it.
   - Until then a slicer does it: Bambu Studio, OrcaSlicer and PrusaSlicer open STEP and save STL.
+- [ ] **To try: [Materializr](https://github.com/materializr-cad/materializr)**, free CAD for makers, begun in May 2026
+  and downloaded some 23,000 times by December. Not to follow it into sketches and constraints, which are
+  what people come here to avoid. An hour with it on the same small jobs, a box with a lid, a hook, a hole
+  moved in a downloaded STL, to see:
+  - what it makes easier than this app does, and what is easier here;
+  - how it opens and saves STEP, and how long that takes;
+  - how it greets somebody new: the choice of a layout with a preview, and the tour;
+  - what brought people to it: tablets, the app stores, its Discord, saying plainly what it is not.
+
+  To look at and not to copy from: its code is GPL, which does not go with the license here.
 - **Notes pinned to the model.** "2 mm thicker here" left on a face; asked to, a model working through
   MCP goes through them, changes what they ask and answers on each. Also from 3DCraft. A note in a file
   can come from anybody, so it may ask for a change to the model and for nothing else.
