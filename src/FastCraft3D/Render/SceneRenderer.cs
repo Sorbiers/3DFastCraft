@@ -1027,28 +1027,67 @@ public sealed class SceneRenderer : IDisposable
     /// The parts seen from above, under the sketch and over the plate; null takes them away. Apart
     /// from the sketch itself, which is built again at every move of the pointer.
     /// </summary>
-    public void ShowSketchBackdrop(IReadOnlyList<Geometry.Drawings.Line2>? lines)
+    public void ShowSketchBackdrop(IReadOnlyList<Geometry.Drawings.Line2>? lines) =>
+        ShowUnderSketch(ref sketchBackdrop, lines, 0.03f, View.Theme.IsDark ? Color.FromRgb(0xA8, 0xB2, 0xBE) : Color.FromRgb(0x4A, 0x52, 0x5C), 1.0);
+
+    private LineGeometryModel3D? sketchFace;
+
+    private MeshGeometryModel3D? sketchSurface;
+
+    /// <summary>
+    /// The face being sketched on: its outline in green, heavier than the parts from above, and the face itself
+    /// in its part's color where <paramref name="surface"/> is given. Let through a little, or it would hide the
+    /// axes and the grid that a sketch is drawn by.
+    /// </summary>
+    public void ShowSketchFace(IReadOnlyList<Geometry.Drawings.Line2>? lines, IReadOnlyList<Vector2>? surface, System.Numerics.Vector3 colour)
+    {
+        ShowUnderSketch(ref sketchFace, lines, 0.04f, View.Theme.IsDark ? Color.FromRgb(0x5F, 0xD0, 0x8F) : Color.FromRgb(0x1E, 0x8A, 0x52), 2.0);
+
+        if (sketchSurface is not null)
+        {
+            root.Children.Remove(sketchSurface);
+            sketchSurface.Dispose();
+            sketchSurface = null;
+        }
+        if (surface is not { Count: > 0 }) return;
+
+        var skin = new Mesh(surface.Select(p => new System.Numerics.Vector3(p, 0.02f)), Enumerable.Range(0, surface.Count));
+        sketchSurface = new MeshGeometryModel3D
+        {
+            Geometry = MeshConverter.ToGeometry(skin),
+            Material = new PhongMaterial
+            {
+                DiffuseColor = new SharpDX.Color4(colour.X, colour.Y, colour.Z, 0.8f),
+                AmbientColor = new SharpDX.Color4(colour.X * 0.5f, colour.Y * 0.5f, colour.Z * 0.5f, 1f),
+                SpecularColor = new SharpDX.Color4(0, 0, 0, 1)
+            },
+            IsTransparent = true,
+            IsHitTestVisible = false
+        };
+        root.Children.Add(sketchSurface);
+    }
+
+    private void ShowUnderSketch(ref LineGeometryModel3D? shown, IReadOnlyList<Geometry.Drawings.Line2>? lines, float lift, Color colour, double thickness)
     {
         Invalidate();
-        if (sketchBackdrop is not null)
+        if (shown is not null)
         {
-            root.Children.Remove(sketchBackdrop);
-            sketchBackdrop.Dispose();
-            sketchBackdrop = null;
+            root.Children.Remove(shown);
+            shown.Dispose();
+            shown = null;
         }
         if (lines is not { Count: > 0 }) return;
 
-        const float lift = 0.03f;
         var drawn = new LineBuilder();
         foreach (var (a, c) in lines) drawn.AddLine(new SharpDX.Vector3(a.X, a.Y, lift), new SharpDX.Vector3(c.X, c.Y, lift));
-        sketchBackdrop = new LineGeometryModel3D
+        shown = new LineGeometryModel3D
         {
             Geometry = drawn.ToLineGeometry3D(),
-            Color = View.Theme.IsDark ? Color.FromRgb(0xA8, 0xB2, 0xBE) : Color.FromRgb(0x4A, 0x52, 0x5C),
-            Thickness = 1.0,
+            Color = colour,
+            Thickness = thickness,
             IsHitTestVisible = false
         };
-        root.Children.Add(sketchBackdrop);
+        root.Children.Add(shown);
     }
 
     /// <summary>

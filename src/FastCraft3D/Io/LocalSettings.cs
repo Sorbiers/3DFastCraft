@@ -44,6 +44,8 @@ namespace FastCraft3D.Io;
 /// <param name="PrinterModel">The printer picked from the list, by name; none for a size typed.</param>
 /// <param name="Theme">Light, Dark or Windows, by name; none, as a file from before there was a choice reads, for light.</param>
 /// <param name="Language">The language it is shown in, by code; none for whichever Windows is in.</param>
+/// <param name="HideConfirmations">What was done is not said again over the view. That way round as HideSizeLabels is, and for its reason.</param>
+/// <param name="HideGuides">Nor what a tool asks for.</param>
 public readonly record struct RememberedSettings(
     float PlateWidth, float PlateDepth, float PlateHeight, string Unit,
     bool ShowAxes = true, bool ShowZAxis = false, bool ShowGridLabels = false, bool FoldProperties = false,
@@ -52,7 +54,8 @@ public readonly record struct RememberedSettings(
     LightSettings? Light = null, LightPreset[]? LightPresets = null, bool LockFreeMove = false,
     bool? ProjectFileDefault = null, string? Mode = null, string? Slicer = null,
     string? ChatAddress = null, string? ChatModel = null, bool HideSizeLabels = false,
-    string? ChatProvider = null, string? ChatOther = null, Dictionary<string, string>? ChatModels = null, string? PrinterModel = null, string? Theme = null, string? Language = null);
+    string? ChatProvider = null, string? ChatOther = null, Dictionary<string, string>? ChatModels = null, string? PrinterModel = null, string? Theme = null, string? Language = null,
+    bool HideConfirmations = false, bool HideGuides = false);
 
 /// <summary>A light kept under a name, to be picked from the Light section.</summary>
 public sealed record LightPreset(string Name, LightSettings Light)

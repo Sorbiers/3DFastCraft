@@ -242,6 +242,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             IsDirty = true;
         };
         Undo.Stepped += RecordStep;
+        WireMessages();
         WireAssemblies();
         WireListFilter();
         WirePrintCheck();
@@ -1246,6 +1247,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             Set(ref status, value);
             if (IsWarning(value)) ShowNotice(value);
+            SayAgain(value);
         }
     }
 
@@ -1700,6 +1702,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public void KeepRecovery(bool now = false)
     {
         if (changes == keptChanges && !session.HasPending) return;
+
+        // The sheet the handles are on is no part of the scene.
+        if (!now && sketchSheet is not null) return;
 
         if (!now)
         {
@@ -2276,6 +2281,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         Raise(nameof(IsToolInHand));
         Raise(nameof(NothingInHand));
+        ToolTakenUpOrPutDown();
         RaiseProfileCuts();
     }
 
@@ -6169,6 +6175,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         chatAddress = settings.ChatAddress;
         chatModel = settings.ChatModel;
         ShowSizeLabels = !settings.HideSizeLabels;
+        ShowConfirmations = !settings.HideConfirmations;
+        ShowGuides = !settings.HideGuides;
         chatProvider = Enum.TryParse<Chat.AiProvider>(settings.ChatProvider, out var provider) && Enum.IsDefined(provider) ? provider : Chat.AiProvider.LmStudio;
         chatOther = settings.ChatOther;
         chatModels = settings.ChatModels is { } models ? new(models) : [];
@@ -6183,7 +6191,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
             uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
             chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel,
-            theme == View.ThemeChoice.Light ? null : theme.ToString(), language);
+            theme == View.ThemeChoice.Light ? null : theme.ToString(), language, !showConfirmations, !showGuides);
 
     private bool showSizeLabels = true;
 
@@ -8303,6 +8311,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 sketch.Chain.Clear();
                 sketchCursor = null;
                 sketchDragged = null;
+                LeaveSketchFace();
                 if (!sketchLeavesForSolid) ViewRestoreRequested?.Invoke();
             }
             DrawnFromAbove = DrawFromAbove();
@@ -8372,7 +8381,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public float SketchHeight
     {
         get => sketchHeight;
-        set { if (float.IsFinite(value)) Set(ref sketchHeight, Math.Clamp(value, 0.1f, 2000f)); }
+        // On a face there is a way down as well: into the part, for something to cut it with.
+        set { if (float.IsFinite(value)) Set(ref sketchHeight, value < 0f && sketchFace is not null ? Math.Clamp(value, -2000f, -0.1f) : Math.Clamp(value, 0.1f, 2000f)); }
     }
 
     /// <summary>How wide a drawing loaded into the sketch comes in, since its own units are not worth trusting.</summary>
@@ -8578,14 +8588,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void ExtrudeSketch()
     {
-        var solid = SketchSolids.Extrude(sketch, sketchHeight);
+        var solid = SketchSolids.Extrude(sketch, MathF.Abs(sketchHeight));
         if (solid.TriangleCount == 0)
         {
             SayOfSketch("Nothing to extrude - draw a closed outline first.");
             return;
         }
 
-        PutSketchSolid(solid, "Extrusion", $"Extruded {sketch.Loops.Count} outline(s) {sketchHeight:0.##} mm");
+        PutSketchSolid(solid, "Extrusion", $"Extruded {sketch.Loops.Count} outline(s) {sketchHeight:0.##} mm", MathF.Min(sketchHeight, 0f));
     }
 
     private void RevolveSketch()
@@ -8598,17 +8608,24 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        PutSketchSolid(solid, "Revolved", $"Revolved {revolveAngle:0.#} degrees about the sketch's {(revolveAboutY ? "Y axis, which is Z in the scene" : "X axis")}");
+        PutSketchSolid(solid, "Revolved", $"Revolved {revolveAngle:0.#} degrees about the sketch's {(revolveAboutY ? sketchFace is null ? "Y axis, which is Z in the scene" : "Y axis, which stands up from the face" : "X axis")}");
     }
 
     /// <summary>
     /// The solid made from the sketch, put where it was drawn and standing on the plate, as one undo
-    /// step; then out of the sketch and round to a view that shows it in three dimensions.
+    /// step; then out of the sketch and round to a view that shows it in three dimensions. Sketched on a
+    /// face, it is made just so and then taken there, plate and all.
     /// </summary>
-    private void PutSketchSolid(Mesh solid, string name, string said)
+    /// <param name="from">The height its bottom is at: below nought for what goes into a face.</param>
+    private void PutSketchSolid(Mesh solid, string name, string said, float from = 0f)
     {
         var o = new SceneObject(Scene.UniqueName(name), solid) { Colour = NextAutomaticColour() }.Centred();
-        o.Position = o.Position with { Z = o.Position.Z - o.WorldBounds.Min.Z };
+        o.Position = o.Position with { Z = o.Position.Z - o.WorldBounds.Min.Z + from };
+        if (sketchFace is { } face)
+        {
+            PutOnFace(o, face);
+            o.Plate = sketchFaceOf?.Plate ?? o.Plate;
+        }
 
         sketchLeavesForSolid = true;
         IsSketchMode = false;

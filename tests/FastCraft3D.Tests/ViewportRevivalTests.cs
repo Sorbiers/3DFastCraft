@@ -65,7 +65,6 @@ public class ViewportRevivalTests(ITestOutputHelper output)
         var before = Canvas(view)!.Source;
         revival.Away = true;
         revival.Lost();
-        revival.Retry();
         Wait(() => false, 2.5);
         Assert.Same(before, Canvas(view)!.Source);
     });
@@ -106,6 +105,159 @@ public class ViewportRevivalTests(ITestOutputHelper output)
         Assert.Equal(wide, ((D3DImage)canvas.Source).PixelWidth);
         Assert.Equal(Colors.Red, Middle(canvas));
     });
+
+    private static readonly TimeSpan Soon = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>Every device says it is well and the screen is black: it is built again, more of it each time, until it is not.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void AViewThatIsBlackOnTheScreenIsMadeAgainUntilItIsSeen(int black) => OnAWindow((window, view, effects) =>
+    {
+        int looked = 0;
+        var said = new List<string>();
+        using var revival = new ViewportRevival(view, effects, Soon) { Look = () => ++looked <= black, Say = said.Add };
+        Open(window, revival);
+        if (!revival.HasPicture) return;
+
+        revival.Away = true;
+        revival.Back();
+        Wait(() => looked > black, 20);
+        var canvas = Canvas(view)!;
+        var seen = canvas.Source;
+        Wait(() => false, 1);
+        Assert.Same(seen, canvas.Source);
+        Assert.Equal(Colors.Red, Middle(canvas));
+        Assert.Equal(black, said.Count(s => s.StartsWith("Black on the screen")));
+        Assert.DoesNotContain(said, s => s.Contains("failed"));
+        output.WriteLine(string.Join(Environment.NewLine, said));
+    });
+
+    [Fact]
+    public void AViewThatStaysBlackIsLeftAloneInTheEndAndStillDraws() => OnAWindow((window, view, effects) =>
+    {
+        var said = new List<string>();
+        using var revival = new ViewportRevival(view, effects, Soon) { Look = () => true, Say = said.Add };
+        Open(window, revival);
+        if (!revival.HasPicture) return;
+
+        revival.Back();
+        Wait(() => said.Any(s => s.Contains("left alone")), 30);
+        Assert.Contains(said, s => s.Contains("left alone"));
+        var canvas = Canvas(view)!;
+        var last = canvas.Source;
+        Wait(() => false, 1);
+        Assert.Same(last, canvas.Source);
+        Assert.Equal(Colors.Red, Middle(canvas));
+    });
+
+    /// <summary>
+    /// What the log had of it, three times over: somebody else has the screen, Windows changes the size of the
+    /// window, and there is no Direct3D 9 to be had for the picture of the new size. The viewport throws its canvas
+    /// away for that, and with nothing to restart the view stayed black for good.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AResizeWhileSomebodyElseHasTheScreenIsRecoveredFrom(bool lateToReturn) => OnAWindow((window, view, effects) =>
+    {
+        var faults = new List<string>();
+        var said = new List<string>();
+        using var revival = new ViewportRevival(view, effects, Soon) { Look = () => null, Say = said.Add };
+        view.RenderExceptionOccurred += (_, e) => { e.Handled = true; faults.Add(e.Exception.ToString()); revival.Lost(); };
+
+        // Something in the view, lit and in a group as the app has it: the ground coming back is not enough.
+        var group = new GroupModel3D();
+        var ball = new HelixToolkit.SharpDX.Core.MeshBuilder();
+        ball.AddSphere(SharpDX.Vector3.Zero, 3);
+        group.Children.Add(new MeshGeometryModel3D { Geometry = ball.ToMeshGeometry3D(), Material = new PhongMaterial { DiffuseColor = new SharpDX.Color4(0, 0, 1, 1), AmbientColor = new SharpDX.Color4(0, 0, 1, 1) } });
+        view.Items.Add(new AmbientLight3D { Color = Colors.White });
+        view.Items.Add(group);
+        view.Camera = new HelixToolkit.Wpf.SharpDX.PerspectiveCamera { Position = new(0, -10, 0), LookDirection = new(0, 10, 0), UpDirection = new(0, 0, 1) };
+        Open(window, revival);
+        if (!revival.HasPicture) return;
+
+        var lost = Canvas(view)!;
+        var ballColor = Middle(lost);
+        Assert.True(ballColor.B > 100 && ballColor.R < 50, $"{ballColor}");
+        var adapter = typeof(EffectsManager).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).First(f => f.Name.Contains("AdapterIndex"));
+        int real = effects.AdapterIndex;
+        revival.Away = true;
+        Screen(lost, true);
+        Screen(lost, false);
+        adapter.SetValue(effects, 99);
+        window.Width = 420;
+        Wait(() => faults.Count > 0);
+        Assert.Contains("OnNewBufferCreated", Assert.Single(faults));
+        Assert.Null(Canvas(view));
+
+        // Windows may say the session is back before there is a device again: tried until there is.
+        if (lateToReturn)
+        {
+            revival.Back();
+            Wait(() => false, 1.5);
+            Assert.False(revival.HasPicture);
+        }
+        adapter.SetValue(effects, real);
+        if (!lateToReturn) revival.Back();
+        Wait(() => revival.HasPicture, 8);
+        Wait(() => false, 1);
+        output.WriteLine($"{faults.Count} faults{Environment.NewLine}{string.Join(Environment.NewLine, said)}");
+
+        var canvas = Canvas(view);
+        Assert.NotNull(canvas);
+        Assert.NotSame(lost, canvas);
+        Assert.Equal(ballColor, Middle(canvas!));
+        int wide = ((D3DImage)canvas!.Source).PixelWidth;
+        Assert.InRange(wide, 380, 420 * 3);
+
+        // And it goes on as a view does: another size, another picture.
+        window.Width = 300;
+        Wait(() => ((D3DImage)canvas.Source).PixelWidth < wide);
+        Assert.True(((D3DImage)canvas.Source).PixelWidth < wide);
+        Wait(() => false, 0.5);
+        Assert.Equal(ballColor, Middle(canvas));
+    });
+
+    /// <summary>The word that the screen is back can go missing; a mouse over the window is as good.</summary>
+    [Fact]
+    public void BeingUsedIsBeingBack() => OnAWindow((window, view, effects) =>
+    {
+        using var revival = new ViewportRevival(view, effects, Soon);
+        Open(window, revival);
+        if (!revival.HasPicture) return;
+
+        var before = Canvas(view)!.Source;
+        revival.Away = true;
+        revival.Lost();
+        Wait(() => false, 0.5);
+        Assert.Same(before, Canvas(view)!.Source);
+
+        revival.Used(cameToTheFront: false);
+        Assert.False(revival.Away);
+        Assert.NotSame(before, Canvas(view)!.Source);
+    });
+
+    /// <summary>Puts a small window on the screen for a moment, so only when FC_SCREEN asks for it.</summary>
+    [Fact]
+    public void WhatIsOnTheScreenIsTold() 
+    {
+        if (Environment.GetEnvironmentVariable("FC_SCREEN") is not { Length: > 0 }) return;
+        foreach (bool black in new[] { false, true })
+            OnAWindow((window, view, effects) =>
+            {
+                view.BackgroundColor = black ? Colors.Black : Color.FromRgb(20, 22, 26);
+                (window.Left, window.Top, window.Topmost) = (40, 40, true);
+                var said = new List<string>();
+                using var revival = new ViewportRevival(view, effects, Soon) { Say = said.Add };
+                Open(window, revival);
+                revival.Back();
+                Wait(() => false, 1.5);
+                output.WriteLine(string.Join(Environment.NewLine, said));
+                Assert.Equal(black, said.Any(s => s.StartsWith("Black on the screen")));
+            });
+    }
 
     /// <summary>
     /// Shown, and left until it has its size: a resize makes a new picture as well, and one still on

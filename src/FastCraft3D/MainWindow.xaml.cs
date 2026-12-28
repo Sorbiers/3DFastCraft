@@ -37,6 +37,9 @@ public partial class MainWindow : Window
 
     private bool sketchDragging;
 
+    /// <summary>The face under the sketch being dragged: where its middle was when the drag began, and the pointer.</summary>
+    private (Vector2 Start, Vector2 From)? sketchFaceDrag;
+
     /// <summary>Where the right button went down, to tell a click from the drag that pans.</summary>
     private Point rightPressScreen;
 
@@ -140,8 +143,9 @@ public partial class MainWindow : Window
         View.EffectsManager = EffectsManager;
         View.RenderExceptionOccurred += OnRenderFault;
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
-        revival = new ViewportRevival(View, EffectsManager);
-        Activated += (_, _) => revival.Retry();
+        revival = new ViewportRevival(View, EffectsManager) { Say = LogRevival };
+        Activated += (_, _) => revival.Used(cameToTheFront: true);
+        PreviewMouseMove += (_, _) => { if (revival.Away) revival.Used(cameToTheFront: false); };
         View.Camera = CreateCamera();
         ConfigureCameraGestures();
 
@@ -269,7 +273,7 @@ public partial class MainWindow : Window
         viewModel.RowsRebuilt += listSync.Release;
 
         gizmo = new GizmoController(GizmoLayer, new Viewport3DXProjector(View), viewModel.Scene, viewModel.Undo);
-        gizmo.Feedback += text => viewModel.Status = text;
+        gizmo.Feedback += text => viewModel.LiveStatus = text;
         gizmo.GroupRotated += viewModel.NoteGroupTurn;
         gizmo.Length = viewModel.InUnit;
         gizmo.ShowSizes = viewModel.ShowSizeLabels;
@@ -280,7 +284,7 @@ public partial class MainWindow : Window
         GizmoLayer.PreviewMouseLeftButtonUp += OnGizmoUp;
 
         splitGizmo = new SplitPlaneGizmo(SplitGizmoLayer, new Viewport3DXProjector(View));
-        splitGizmo.Feedback += text => viewModel.Status = text;
+        splitGizmo.Feedback += text => viewModel.LiveStatus = text;
         splitGizmo.Changed += (offset, normal) =>
         {
             // The same arrows slide Extrude down's plane, which only ever lies flat: the height is
@@ -309,7 +313,7 @@ public partial class MainWindow : Window
         SplitGizmoLayer.PreviewMouseLeftButtonUp += OnSplitGizmoUp;
 
         placeGizmo = new SurfacePlacementGizmo(PlacementGizmoLayer, new Viewport3DXProjector(View));
-        placeGizmo.Feedback += text => viewModel.Status = text;
+        placeGizmo.Feedback += text => viewModel.LiveStatus = text;
         placeGizmo.Changed += placement =>
         {
             if (viewModel.IsEmbossMode) viewModel.EmbossPlacement = placement;
@@ -1244,13 +1248,25 @@ public partial class MainWindow : Window
     private void LogRenderFault(Exception? fault)
     {
         if (fault is null || renderFaultsLogged++ >= 5) return;
+        LogRender($"{viewModel.UiMode.Name}{Environment.NewLine}{fault}{Environment.NewLine}");
+    }
 
+    private int revivalsLogged;
+
+    /// <summary>What bringing the view back took, in the same log: it happens behind a lock, and only on some computers.</summary>
+    private void LogRevival(string what)
+    {
+        if (revivalsLogged++ < 200) LogRender(what);
+    }
+
+    private static void LogRender(string what)
+    {
         try
         {
             string log = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft", "render.log");
             Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {viewModel.UiMode.Name}{Environment.NewLine}{fault}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {what}{Environment.NewLine}");
         }
         catch
         {
@@ -1260,6 +1276,7 @@ public partial class MainWindow : Window
 
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => LogRevival($"Windows: {e.Reason}"));
         switch (e.Reason)
         {
             case Microsoft.Win32.SessionSwitchReason.SessionLock:
@@ -1468,7 +1485,12 @@ public partial class MainWindow : Window
         {
             if (TryIntersectPlane(screen, 0f, out var onPlate))
             {
-                if (viewModel.CurrentSketchTool == FastCraft3D.Geometry.Sketches.SketchTool.Freehand)
+                if (viewModel is { HasSketchFace: true, SketchMovesFace: true })
+                {
+                    sketchFaceDrag = (new(viewModel.SketchFaceX, viewModel.SketchFaceY), new(onPlate.X, onPlate.Y));
+                    View.CaptureMouse();
+                }
+                else if (viewModel.CurrentSketchTool == FastCraft3D.Geometry.Sketches.SketchTool.Freehand)
                 {
                     // Held, so the stroke still ends if the pointer is let go off the viewport.
                     viewModel.BeginSketchStroke(new Vector2(onPlate.X, onPlate.Y));
@@ -2028,6 +2050,12 @@ public partial class MainWindow : Window
 
         if (viewModel.IsSketchMode && TryIntersectPlane(e.GetPosition(View), 0f, out var onPlate))
         {
+            if (sketchFaceDrag is { } drag)
+            {
+                viewModel.DragSketchFace(drag.Start, drag.From, new Vector2(onPlate.X, onPlate.Y));
+                return;
+            }
+
             viewModel.MoveSketchCursor(new Vector2(onPlate.X, onPlate.Y));
 
             if (sketchGrab is { } grab && e.LeftButton == MouseButtonState.Pressed)
@@ -2096,7 +2124,7 @@ public partial class MainWindow : Window
         for (int i = 0; i < dragObjects.Count; i++)
             dragObjects[i].Position = dragBefore[i].Position + delta;
 
-        viewModel.Status = stopped
+        viewModel.LiveStatus = stopped
             ? $"Moved {delta.X:0.#}, {delta.Y:0.#} mm - stopped against another object"
             : $"Moved {delta.X:0.#}, {delta.Y:0.#} mm";
     }
@@ -2125,6 +2153,11 @@ public partial class MainWindow : Window
         if (viewModel.IsSketchMode)
         {
             if (View.IsMouseCaptured) View.ReleaseMouseCapture();
+            if (sketchFaceDrag is not null)
+            {
+                sketchFaceDrag = null;
+                return;
+            }
             if (viewModel.CurrentSketch.IsDrawingStroke) viewModel.EndSketchStroke();
 
             if (sketchGrab is { } grab)
@@ -2668,8 +2701,9 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(MainViewModel.AroundSelectionCentre) && gizmo is not null)
             gizmo.AroundSelectionCentre = viewModel.AroundSelectionCentre;
 
-        if (e.PropertyName is nameof(MainViewModel.StopOnContact) && gizmo is not null)
-            gizmo.StopOnContact = viewModel.StopOnContact;
+        // Not for a face moved under a sketch: the parts it would stop at are not even shown.
+        if (e.PropertyName is nameof(MainViewModel.StopOnContact) or nameof(MainViewModel.SketchMovesFace) && gizmo is not null)
+            gizmo.StopOnContact = viewModel.StopOnContact && !viewModel.SketchMovesFace;
 
         if (e.PropertyName is nameof(MainViewModel.KeepOnBedMove) && gizmo is not null)
             gizmo.KeepOnBedMove = viewModel.KeepOnBedMove;
@@ -2732,6 +2766,8 @@ public partial class MainWindow : Window
         }
 
         if (e.PropertyName is nameof(MainViewModel.SketchBackdrop)) renderer?.ShowSketchBackdrop(viewModel.SketchBackdrop);
+        if (e.PropertyName is nameof(MainViewModel.SketchFaceSurface))
+            renderer?.ShowSketchFace(viewModel.SketchFaceLines, viewModel.SketchFaceSurface, viewModel.SketchFaceColour);
 
         if (e.PropertyName is nameof(MainViewModel.SplitGizmoMode) && splitGizmo is not null)
             splitGizmo.Mode = viewModel.SplitGizmoMode;

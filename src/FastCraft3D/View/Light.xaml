@@ -29,6 +29,9 @@
     <SolidColorBrush x:Key="Card" Color="#FFFFFFFF" /> <!-- Boxes, lists, menus: what is on a window. -->
     <SolidColorBrush x:Key="Ribbon" Color="#FFFAFAFB" /> <!-- The ribbon and the side panels. -->
     <SolidColorBrush x:Key="Panel" Color="#FFEFF5FF" /> <!-- A tool's panel. -->
+    <SolidColorBrush x:Key="SayGuide" Color="#FF1F5FBF" /> <!-- What a tool asks for, over the view. -->
+    <SolidColorBrush x:Key="SayDone" Color="#FF1E7B45" /> <!-- What was just done. -->
+    <SolidColorBrush x:Key="OnSay" Color="#FFFFFFFF" /> <!-- The words on both. -->
     <SolidColorBrush x:Key="Strip" Color="#FFE8F0FA" />
     <SolidColorBrush x:Key="Well" Color="#FFEFF1F4" /> <!-- Sunk into a window: the status bar, notes, places for pictures. -->
     <SolidColorBrush x:Key="Hover" Color="#FFE7EDF5" />
