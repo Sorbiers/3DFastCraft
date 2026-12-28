@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 namespace FastCraft3D.ViewModels;
 
-/// <summary>Ground from a LiDAR survey: a .las file imported as a solid to print. See <see cref="Terrain"/>.</summary>
+/// <summary>Ground from a LiDAR survey: a .las or .laz file imported as a solid to print. See <see cref="Terrain"/>.</summary>
 public partial class MainViewModel
 {
     /// <summary>The last terrain's settings, so the next tile of the same survey comes out to match.</summary>

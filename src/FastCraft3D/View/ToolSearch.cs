@@ -60,6 +60,7 @@ public static class ToolSearch
         ["Edit/Simplify"] = ("reduce triangles, fewer triangles, smaller file, decimate, low poly, too many triangles, slow", null),
         ["Edit/Smooth"] = ("soften, polish, facets, rough, lumpy, scan", null),
         ["Edit/Grow / Shrink"] = ("offset, thicker, thinner, wall thickness, clearance, tolerance, inflate, expand", null),
+        ["Edit/Stretch"] = ("longer, shorter, lengthen, shorten, extend, elongate, make bigger without scaling, too short, too small, resize a case", null),
         ["Edit/Trim"] = ("cut edge, shave, crop, outer edge", null),
         ["Edit/Hollow"] = ("empty inside, shell, walls, thin walls, save plastic, save filament, vase", null),
         ["Edit/Extrude down"] = ("flat bottom, flat base, base, fill under, ragged bottom, pull down", null),
@@ -169,6 +170,10 @@ public static class ToolSearch
         Everyday.TryGetValue(id, out var known)
             ? new(id, known.Label ?? label, where, tip, known.Words)
             : new(id, label, where, tip, "");
+
+    /// <summary>The tool to be found by what it is called on the screen as well, when that is not English.</summary>
+    public static FoundTool In(FastCraft3D.Io.Phrases? language, FoundTool tool) => language is null ? tool
+        : tool with { Words = $"{tool.Words}, {language.Of(tool.Label)}", Tip = $"{tool.Tip} {language.Of(tool.Tip)}" };
 
     /// <summary>The tools that answer to what was typed, the likeliest first. All of them, in their own order, for nothing.</summary>
     public static IReadOnlyList<FoundTool> Find(string? typed, IReadOnlyList<FoundTool> tools)

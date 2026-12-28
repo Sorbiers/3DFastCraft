@@ -99,6 +99,7 @@
     <!-- A square with a two-way arrow off each side: every face moves out or in. -->
     <StreamGeometry x:Key="IconGrowShrink">M8,8 L16,8 L16,16 L8,16 Z M1.5,12 L6.5,12 M3.5,10 L1.5,12 L3.5,14 M4.5,10 L6.5,12 L4.5,14 M17.5,12 L22.5,12 M20.5,10 L22.5,12 L20.5,14 M19.5,10 L17.5,12 L19.5,14 M12,1.5 L12,6.5 M10,3.5 L12,1.5 L14,3.5 M10,4.5 L12,6.5 L14,4.5 M12,17.5 L12,22.5 M10,20.5 L12,22.5 L14,20.5 M10,19.5 L12,17.5 L14,19.5</StreamGeometry>
     <!-- A part with its outer edge cut back. -->
+    <StreamGeometry x:Key="IconStretch">M9,5 L4,5 L4,15 L9,15 M15,5 L20,5 L20,15 L15,15 M9,3 L9,17 M15,3 L15,17 M2,20 L22,20 M4.5,18 L2,20 L4.5,22 M19.5,18 L22,20 L19.5,22</StreamGeometry>
     <StreamGeometry x:Key="IconTrim">M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 L16,16 L8,16 Z M4,4 L8,8 M20,4 L16,8 M4,20 L8,16 M20,20 L16,16</StreamGeometry>
     <!-- A pushpin: a project pinned to the start page. -->
     <StreamGeometry x:Key="IconPin">M8,3 L16,3 M9.5,3 L9.5,9 L6,13 L18,13 L14.5,9 L14.5,3 M12,13 L12,21</StreamGeometry>

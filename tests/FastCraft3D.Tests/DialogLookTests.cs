@@ -52,6 +52,7 @@ public class DialogLookTests
             TerrainOptions.Default with { Width = 300 }, (250, 210)),
         [typeof(ToolFinder)] = () => new ToolFinder([new(new("a", "Hole", "Tools", "Cut a screw hole", ""), null, () => true, () => { }), new(new("b", "Round", "Tools", "Round the edges", ""), null, () => true, () => { })], []),
         [typeof(VersionNameDialog)] = () => new VersionNameDialog(),
+        [typeof(SheetTextDialog)] = () => new SheetTextDialog(new Dictionary<FastCraft3D.Geometry.Drawings.SheetField, string> { [FastCraft3D.Geometry.Drawings.SheetField.Material] = "PETG" }),
     };
 
     // Each wants a file or a server of its own, or is looked at elsewhere.

@@ -52,6 +52,42 @@ for it; it is part of this source, so its notice goes with it.
 > DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 > OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+LAZ point clouds are read by `src/FastCraft3D/Io/LazPoints.cs`, written in C# to follow
+**[LASzip](https://github.com/LASzip/LASzip)** by Martin Isenburg, rapidlasso GmbH, and
+**[laz-perf](https://github.com/hobuinc/laz-perf)** by Hobu, Inc., (c) 2007-2014 Martin Isenburg and
+(c) 2014 Uday Verma. Both are under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+It is changed from them: it only reads, and only a point's place and class. The arithmetic decoder in
+it follows theirs, which is Amir Said's:
+
+> Copyright (c) 2019 by Amir Said (said@ieee.org) & William A. Pearlman (pearlw@ecse.rpi.edu)
+>
+> Redistribution and use in source and binary forms, with or without modification, are permitted
+> provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of conditions
+> and the following disclaimer.
+>
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of
+> conditions and the following disclaimer in the documentation and/or other materials provided with
+> the distribution.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+> IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+> FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+> CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+> DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+> DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+> IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF
+> THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Open CASCADE Technology
+
+STEP files are read by `StepConverter.exe`, a program of its own in the `Step` folder beside the app,
+which uses the libraries of [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT) 7.9.3,
+Copyright (c) OPEN CASCADE SAS, under the GNU Lesser General Public License 2.1 with the Open CASCADE
+exception. Both texts are in that folder. The libraries are unchanged, and are files of their own so
+that they can be replaced: `tools/step/build.ps1` fetches their source and builds them.
+
 ## A note on SharpDX
 
 SharpDX has been unmaintained since 2019 and its repository is archived. It is used here through

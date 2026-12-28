@@ -6164,6 +6164,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         chatModels = settings.ChatModels is { } models ? new(models) : [];
         RememberPrinterModel(settings.PrinterModel);
         RestoreTheme(settings.Theme);
+        RestoreLanguage(settings.Language);
     }
 
     public RememberedSettings Remembered =>
@@ -6172,7 +6173,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
             uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
             chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel,
-            theme == View.ThemeChoice.Light ? null : theme.ToString());
+            theme == View.ThemeChoice.Light ? null : theme.ToString(), language);
 
     private bool showSizeLabels = true;
 
@@ -11819,10 +11820,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.glb;*.svg;*.las;*.3dfc)|*.stl;*.obj;*.3mf;*.glb;*.gltf;*.svg;*.las;*.laz;*.3dfc"
+            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.step;*.glb;*.ply;*.svg;*.las;*.laz;*.3dfc)|*.stl;*.obj;*.3mf;*.step;*.stp;*.glb;*.gltf;*.ply;*.svg;*.las;*.laz;*.3dfc"
                    + "|STL (*.stl)|*.stl|Wavefront OBJ (*.obj)|*.obj|3MF, a project too (*.3mf)|*.3mf"
-                   + "|glTF, as AI model makers give (*.glb;*.gltf)|*.glb;*.gltf|SVG drawing (*.svg)|*.svg"
-                   + "|LiDAR point cloud, made into terrain (*.las)|*.las;*.laz"
+                   + "|STEP, from a CAD program (*.step;*.stp)|*.step;*.stp"
+                   + "|glTF, as AI model makers give (*.glb;*.gltf)|*.glb;*.gltf|PLY, as 3D scanners give (*.ply)|*.ply|SVG drawing (*.svg)|*.svg"
+                   + "|LiDAR point cloud, made into terrain (*.las;*.laz)|*.las;*.laz"
                    + $"|3DFastCraft project, before 4.3 (*{SceneSerializer.LegacyExtension})|*{SceneSerializer.LegacyExtension}",
             Title = "Import model",
             Multiselect = true
@@ -11841,6 +11843,58 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public void ImportFiles(IReadOnlyList<string> paths)
     {
+        if (paths.Any(StepFile.IsStep)) _ = ImportWithSteps(paths);
+        else ImportFiles(paths, new Dictionary<string, List<StepPart>>());
+    }
+
+    /// <summary>STEP files take seconds, in a program of their own, so they are read first with the window still alive and the way out open.</summary>
+    internal async Task ImportWithSteps(IReadOnlyList<string> paths)
+    {
+        if (IsBusy) return;
+        var read = new Dictionary<string, List<StepPart>>();
+        var token = StartWork($"Reading {Path.GetFileName(paths.First(StepFile.IsStep))}");
+        try
+        {
+            foreach (string path in paths.Where(StepFile.IsStep).Distinct()) read[path] = await StepFile.Read(path, token);
+        }
+        catch (Exception abort) when (WasAborted(abort))
+        {
+            Status = "Import stopped - nothing was added";
+            return;
+        }
+        catch (Exception ex)
+        {
+            Prompt.Show(ex.Message, "Could not import", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        finally
+        {
+            EndWork();
+        }
+        ImportFiles(paths, read);
+    }
+
+    /// <summary>The parts of a STEP file, together in the middle of the plate and standing on it: where a CAD program has its nought says nothing here. Several are an assembly.</summary>
+    private List<SceneObject> PartsOf(string path, IReadOnlyList<StepPart> parts, Func<string, string> naming)
+    {
+        string file = Path.GetFileNameWithoutExtension(path);
+        var objects = parts.Select(p => new SceneObject(naming(p.Name.Length > 0 ? p.Name : file), p.Mesh) { Colour = p.Colour ?? NextAutomaticColour() }.Centred()).ToList();
+
+        var box = objects.Select(o => o.WorldBounds).Aggregate(Bounds.Empty, (a, b) => a.Union(b));
+        if (!box.IsEmpty)
+            foreach (var o in objects) o.Position -= new Vector3(box.Center.X, box.Center.Y, box.Min.Z);
+
+        if (objects.Count > 1)
+        {
+            string name = parts.Select(p => p.Assembly).FirstOrDefault(a => a.Length > 0) ?? file;
+            var assembly = new Assembly(Scene.UniqueAssemblyName(name));
+            foreach (var o in objects) Membership.AtHome(assembly, o).ApplyTo(o);
+        }
+        return objects;
+    }
+
+    private void ImportFiles(IReadOnlyList<string> paths, IReadOnlyDictionary<string, List<StepPart>> steps)
+    {
         if (paths.Count == 0) return;
 
         try
@@ -11848,6 +11902,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             var imported = new List<SceneObject>();
             var naming = Namer();
             var foreign = new List<SceneObject>();
+            bool fromMetres = false;
 
             foreach (string path in paths)
             {
@@ -11883,6 +11938,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                         if (!ours) foreign.Add(imported[^1]);
                     }
                 }
+                else if (steps.TryGetValue(path, out var parts))
+                {
+                    imported.AddRange(PartsOf(path, parts, naming));
+                }
                 else if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
                 {
                     imported.AddRange(ImportDrawing(path, naming));
@@ -11911,7 +11970,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 }
                 else
                 {
-                    var mesh = StlReader.Read(path);
+                    bool metres = false;
+                    var mesh = extension.Equals(".ply", StringComparison.OrdinalIgnoreCase) ? PlyReader.Read(path, out metres) : StlReader.Read(path);
+                    fromMetres |= metres;
                     imported.Add(new SceneObject(
                         naming(Path.GetFileNameWithoutExtension(path)), mesh)
                     {
@@ -11929,6 +11990,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
             string what = imported.Count == 1 ? "object" : "objects";
             string placed = FromTheCorner(foreign) ? " - moved to the middle of the plate" : "";
+            if (fromMetres) placed += " - it was under 1 mm, so taken as meters";
 
             Undo.Execute(Added("Import", imported));
             RefreshSelection();

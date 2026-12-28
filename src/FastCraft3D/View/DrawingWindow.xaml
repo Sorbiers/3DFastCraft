@@ -39,9 +39,18 @@
                 <TextBlock Text="Title" Style="{StaticResource GroupHeader}" />
                 <TextBox x:Name="TitleBox" TextChanged="OnChanged" AutomationProperties.AutomationId="DrawingTitle" />
 
+                <TextBlock Text="Standard" Style="{StaticResource GroupHeader}" />
+                <RadioButton x:Name="PlainBox" GroupName="Standard" Content="The app's own" Checked="OnStandard" Margin="0,2" />
+                <RadioButton x:Name="EskdBox" GroupName="Standard" Content="GOST (ESKD)" Checked="OnStandard" Margin="0,2"
+                             AutomationProperties.AutomationId="DrawingEskd"
+                             ToolTip="A sheet by the Russian standards: the frame and title block of GOST 2.104, scales from GOST 2.302, dimensions as GOST 2.307 spaces them. Holes get no diameters or center lines: add those by hand. The parts list keeps the app's own page." />
+                <Button x:Name="SheetTextButton" Content="Edit sheet text..." HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" Click="OnSheetText"
+                        AutomationProperties.AutomationId="DrawingSheetText"
+                        ToolTip="Everything written in the title block - designation, material, names, mass - and notes over it" />
+
                 <TextBlock Text="Paper" Style="{StaticResource GroupHeader}" />
                 <ComboBox x:Name="PaperBox" SelectionChanged="OnPaperChanged" Margin="0,0,0,8" AutomationProperties.AutomationId="DrawingPaper" />
-                <view:Choices>
+                <view:Choices x:Name="OrientationChoices">
                     <RadioButton x:Name="LandscapeBox" GroupName="Orientation" Style="{StaticResource PictureRadio}" Content="Landscape" Checked="OnChanged"
                                  view:Pictogram.Solid="{StaticResource PicLandscape}" view:Pictogram.Lines="{StaticResource PicLandscape}" />
                     <RadioButton x:Name="PortraitBox" GroupName="Orientation" Style="{StaticResource PictureRadio}" Content="Portrait" Checked="OnChanged"
@@ -49,7 +58,7 @@
                 </view:Choices>
 
                 <TextBlock Text="Projection" Style="{StaticResource GroupHeader}" />
-                <view:Choices>
+                <view:Choices x:Name="ProjectionChoices">
                     <RadioButton x:Name="FirstAngleBox" GroupName="Projection" Style="{StaticResource PictureRadio}" Content="First angle (ISO)" Checked="OnChanged"
                                  view:Pictogram.Solid="{StaticResource PicFirstAngle}" view:Pictogram.Lines="{StaticResource PicFirstAngleLines}"
                                  ToolTip="Europe and most of the world: the view from above goes below the front, the view from the right to its left" />

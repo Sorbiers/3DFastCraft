@@ -31,7 +31,7 @@
             <CheckBox x:Name="EvenBox" Content="Even triangles" Margin="0,4,0,8"
                       AutomationProperties.AutomationId="EvenTriangles" Checked="OnEvenChanged" Unchecked="OnEvenChanged" />
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                <TextBlock Text="About" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How long the sides of the triangles come out" />
+                <TextBlock Text="About" view:Lang.As="roughly" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How long the sides of the triangles come out" />
                 <TextBox x:Name="EvenSizeBox" Width="64" Style="{DynamicResource NumberBox}"
                          AutomationProperties.AutomationId="EvenSize" TextChanged="OnEvenChanged" />
                 <TextBlock Text="mm" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />

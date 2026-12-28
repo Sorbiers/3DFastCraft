@@ -934,7 +934,7 @@
                             ToolTip="Remove the selection (Del)" />
                     <Separator Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Margin="8,0" />
                     <view:RibbonGroup Header="More" Icon="{StaticResource IconMoreTools}"
-                                      Tip="Pivot, round, twist, taper, bend, simplify, smooth, grow, trim, hollow, extrude down, color">
+                                      Tip="Pivot, round, twist, taper, bend, simplify, smooth, grow, stretch, trim, hollow, extrude down, color">
                         <Button Style="{StaticResource ToolButton}" Content="Set pivot" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconPivot}"
                                 Command="{Binding SetPivotCommand}" MinWidth="80"
                                 ToolTip="Click a point to turn and measure about - a shaft hole, a corner, a hinge line. The position boxes then read that point. Saved with the project. Select one object." />
@@ -964,6 +964,9 @@
                         <Button Style="{StaticResource ToolButton}" Content="Grow / Shrink" Tag="{StaticResource IconGrowShrink}"
                                 Command="{Binding GrowShrinkCommand}" MinWidth="84" AutomationProperties.AutomationId="GrowShrink"
                                 ToolTip="Move every face out or in by the same amount, along the axes you pick - walls thicker or thinner, gaps narrower or wider. Not a scale. Leave Z out to keep the height." />
+                        <Button Style="{StaticResource ToolButton}" Content="Stretch" Tag="{StaticResource IconStretch}"
+                                Command="{Binding StretchCommand}" MinWidth="70" AutomationProperties.AutomationId="Stretch"
+                                ToolTip="Make a part longer or shorter at a plane through its straight walls - its corners, holes and wall thickness stay as they are. For a downloaded case that is just too small. Several parts go together." />
                         <Button Style="{StaticResource ToolButton}" Content="Trim" Tag="{StaticResource IconTrim}"
                                 Command="{Binding TrimCommand}" AutomationProperties.AutomationId="TrimEdges"
                                 ToolTip="Cut a part back round its outer edge by a distance, along the axes you pick, leaving everything inside the edge as it is" />
@@ -1004,7 +1007,7 @@
                             Command="{Binding BeginCentreFaceCommand}" MinWidth="96"
                             ToolTip="Pick a face on the selection, then one on another object; the selection moves so their middles line up - like centering a lid on an opening. Round faces line up by their axis." />
                     <Separator Margin="8,0" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Style="{StaticResource ToolButton}" Content="Fit" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFitBed}"
+                    <Button Style="{StaticResource ToolButton}" Content="Fit" view:Lang.As="tool" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFitBed}"
                             Command="{Binding FitToBedCommand}" MinWidth="58"
                             AutomationProperties.Name="Fit to bed"
                             ToolTip="Shrink the selection to fit the printable area, 20 mm from the edge, and center it on the plate. Never enlarges. The size is set in View, Grid." />
@@ -1236,7 +1239,7 @@
                                                     Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                                                 <Image Source="{Binding Picture}" Stretch="Uniform" Margin="2" />
                                             </Border>
-                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            <TextBlock view:Lang.Skip="True" Text="{Binding Name}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ContextMenu.Resources>
@@ -1376,7 +1379,7 @@
             <!-- Custom: whichever buttons are used most, gathered in one place. A button is added by
                  right-clicking it on its own tab, or from Add here; what is shown are copies that do
                  what the originals do, built in the code behind from the list the view model keeps. -->
-            <TabItem x:Name="CustomTabItem" Header="Custom">
+            <TabItem x:Name="CustomTabItem" Header="Custom" view:Lang.As="tab">
                 <WrapPanel x:Name="CustomPanel" Margin="4">
                     <TextBlock x:Name="CustomHint" VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource InkDim}"
                                Text="Right-click any ribbon button and choose Add to Custom tab, or press Add." />
@@ -1863,7 +1866,7 @@
                                 </Button>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding MemberCount}" Foreground="{DynamicResource InkFaint}"
                                            Margin="4,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="AssemblyName" Text="{Binding Name}" FontWeight="SemiBold" Padding="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="AssemblyName" view:Lang.Skip="True" Text="{Binding Name}" FontWeight="SemiBold" Padding="2" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsExpanded}" Value="True">
@@ -1918,7 +1921,7 @@
                                     <Ellipse x:Name="ColourBubble" Width="11" Height="11" Stroke="{DynamicResource EdgeDot}" StrokeThickness="1"
                                              Fill="{Binding Colour, Converter={StaticResource ColourToBrush}}" />
                                 </Button>
-                                <TextBlock x:Name="NameText" Text="{Binding Name}" Padding="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="NameText" view:Lang.Skip="True" Text="{Binding Name}" Padding="2" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsHidden}" Value="True">
@@ -2032,7 +2035,7 @@
                                         Visibility="{Binding ConnectorsArePegs, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Peg shape" Style="{StaticResource FieldLabel}" Width="76" />
                                 <view:Choices>
-                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" GroupName="SplitPegShape"
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" view:Lang.As="shape" GroupName="SplitPegShape"
                                                  IsChecked="{Binding ConnectorPegRound, Mode=TwoWay}"
                                                  ToolTip="Round pegs in round sockets. Use two or more: one round peg lets the halves turn on it." />
                                     <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicSquare}" view:Pictogram.Lines="{StaticResource PicSquare}" Content="Square" GroupName="SplitPegShape"
@@ -2215,7 +2218,7 @@
                                 <TextBlock Width="20" />
                                 <TextBlock Text="Don't move" Width="64" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Min" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
-                                <TextBlock Text="Center" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
+                                <TextBlock Text="Center" view:Lang.As="point" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Max" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -2249,7 +2252,7 @@
                                 <TextBlock Width="20" />
                                 <TextBlock Text="" Width="64" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Min" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
-                                <TextBlock Text="Center" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
+                                <TextBlock Text="Center" view:Lang.As="point" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Max" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -2361,7 +2364,7 @@
                         <TextBlock Text="{Binding SketchMessage}" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
                         <TextBlock Text="{Binding SketchReadout}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12" />
                         <WrapPanel Margin="0,0,0,12">
-                            <Button Content="Close" Style="{StaticResource PanelButton}" Command="{Binding SketchCloseCommand}"
+                            <Button Content="Close" view:Lang.As="outline" Style="{StaticResource PanelButton}" Command="{Binding SketchCloseCommand}"
                                     ToolTip="Close the line being drawn into an outline (Enter, or a right-click on the plate)" />
                             <Button Content="Undo" Style="{StaticResource PanelButton}" Command="{Binding SketchUndoCommand}"
                                     ToolTip="Take back the last point, or the last outline (Backspace)" />
@@ -2817,7 +2820,7 @@
                                        ToolTip="How dark counts as ink, from 0 to 1. Lower takes in paler parts; higher only the darkest." />
                             <TextBox AutomationProperties.AutomationId="EmbossThreshold" Width="64" Style="{StaticResource NumberBox}" Tag="number"
                                      Text="{Binding EmbossThreshold, StringFormat=N2, UpdateSourceTrigger=LostFocus}" />
-                            <CheckBox MinWidth="0" Content="Invert" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <CheckBox MinWidth="0" Content="Invert" view:Lang.As="picture" Margin="10,0,0,0" VerticalAlignment="Center"
                                       IsChecked="{Binding EmbossInvert, Mode=TwoWay}"
                                       ToolTip="Stamp the light parts instead - for a pale logo on a dark ground" />
                         </StackPanel>
@@ -2893,7 +2896,7 @@
                                 <TextBlock Text="Tilt" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="Roll lifts each piece's tail over the course below, as a roof is laid. Pitch lifts one end, like leaning shingles." />
                                 <ComboBox Width="90" AutomationProperties.AutomationId="EmbossTextureSlopeWay"
-                                          ItemsSource="{Binding EmbossTextureSlopeWays}"
+                                          view:Lang.As="tilt" ItemsSource="{Binding EmbossTextureSlopeWays}"
                                           SelectedItem="{Binding EmbossTextureSlopeWay, Mode=TwoWay}" />
                             </StackPanel>
 
@@ -3056,7 +3059,7 @@
                                         Visibility="{Binding ConnectorsArePegs, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Peg shape" Style="{StaticResource FieldLabel}" Width="76" />
                                 <view:Choices>
-                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" GroupName="ConnectPegShape"
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" view:Lang.As="shape" GroupName="ConnectPegShape"
                                                  IsChecked="{Binding ConnectorPegRound, Mode=TwoWay}"
                                                  ToolTip="Round pegs in round sockets. Use two or more: one round peg lets the halves turn on it." />
                                     <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicSquare}" view:Pictogram.Lines="{StaticResource PicSquare}" Content="Square" GroupName="ConnectPegShape"
@@ -3136,7 +3139,7 @@
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
                             </StackPanel>
                             </StackPanel>
-                            <TextBlock Text="Both parts are kept, each as itself." Foreground="{DynamicResource InkDim}" Margin="0,0,0,12" />
+                            <TextBlock Text="Both parts are kept, each as itself." TextWrapping="Wrap" Foreground="{DynamicResource InkDim}" Margin="0,0,0,12" />
                         </StackPanel>
 
                         <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
@@ -3544,8 +3547,8 @@
                                             FollowsView="{Binding LightFollowsView}"
                                             AutomationProperties.AutomationId="LightDisc" />
                             <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Foreground="{DynamicResource InkSoft}"><Run Text="Round " /><Run Text="{Binding LightTurn, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
-                                <TextBlock Foreground="{DynamicResource InkSoft}"><Run Text="Up " /><Run Text="{Binding LightHeight, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
+                                <TextBlock view:Lang.As="light" Foreground="{DynamicResource InkSoft}"><Run Text="Round " /><Run Text="{Binding LightTurn, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
+                                <TextBlock view:Lang.As="light" Foreground="{DynamicResource InkSoft}"><Run Text="Up " /><Run Text="{Binding LightHeight, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
                                 <TextBlock Text="Alt + right-drag in the view swings it" TextWrapping="Wrap" Width="120"
                                            Foreground="{DynamicResource InkFaint}" Margin="0,6,0,0" />
                             </StackPanel>

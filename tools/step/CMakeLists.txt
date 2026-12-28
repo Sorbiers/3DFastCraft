@@ -1,0 +1,12 @@
+# The STEP converter. build.ps1 beside this fetches Open CASCADE, builds it and calls this with where it did.
+cmake_minimum_required(VERSION 3.20)
+project(StepConverter CXX)
+set(CMAKE_CXX_STANDARD 17)
+file(GLOB_RECURSE KERNEL "${OCCT_BUILT}/*/TKernel.lib")
+list(GET KERNEL 0 KERNEL)
+get_filename_component(LIBRARIES "${KERNEL}" DIRECTORY)
+add_executable(StepConverter main.cpp)
+target_include_directories(StepConverter PRIVATE "${OCCT_BUILT}/include/opencascade" "${OCCT_BUILT}/inc")
+target_link_directories(StepConverter PRIVATE "${LIBRARIES}")
+target_link_libraries(StepConverter PRIVATE TKernel TKMath TKBRep TKG3d TKTopAlgo TKMesh TKXSBase TKCDF TKLCAF TKXCAF TKDE TKDESTEP)
+target_compile_options(StepConverter PRIVATE /utf-8 /W3 /MP)

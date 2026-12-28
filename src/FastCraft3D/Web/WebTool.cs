@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
+using FastCraft3D.Geometry.Drawings;
 using System.Windows.Input;
 using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
@@ -509,4 +510,5 @@ internal static class WebTools
 
 /// <summary>What the Blueprint window offers, as a browser asks for it: the app's own options, one for one.</summary>
 internal sealed record WebBlueprint(bool Parts, string Title, int Paper, bool Landscape, bool ThirdAngle, bool Hidden, bool Dimensions, bool Every,
-    bool Isometric, bool Fill, bool HideSmall, bool HideOverlaps, string ScaleFormat, int Page, double Dpi);
+    bool Isometric, bool Fill, bool HideSmall, bool HideOverlaps, string ScaleFormat, int Page, double Dpi, string? Language = null,
+    bool Eskd = false, IReadOnlyDictionary<SheetField, string>? Texts = null);

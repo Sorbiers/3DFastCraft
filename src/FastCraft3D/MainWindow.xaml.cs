@@ -128,6 +128,7 @@ public partial class MainWindow : Window
         viewModel.SettingsChanged += () => LocalSettings.Save(viewModel.Remembered);
         viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsChatOpen)) ShowChat(); };
         WireTheme();
+        WireLanguage();
 
         toolStrip = new ToolStrip(SidePanel, ClassicToolHost, ClassicToolBar);
         toolStrip.Place(viewModel.IsClassicMode);
@@ -287,6 +288,13 @@ public partial class MainWindow : Window
             if (viewModel.IsExtrudeMode)
             {
                 viewModel.ExtrudeHeightMillimetres = offset;
+                return;
+            }
+
+            // And Stretch's, which its panel keeps.
+            if (viewModel.StretchPlane is not null)
+            {
+                viewModel.SlideStretchPlane(offset);
                 return;
             }
 
@@ -547,7 +555,7 @@ public partial class MainWindow : Window
             ? $"{point.Objects} object(s) from a model that had never been saved"
             : $"{Path.GetFileName(point.ProjectPath)}, with {point.Objects} object(s)";
 
-        var answer = MessageBox.Show(
+        var answer = Prompt.Show(
             $"3DFastCraft stopped on {point.SavedUtc.ToLocalTime():d MMMM 'at' HH:mm} without closing, "
             + $"and kept what was on the plate: {what}."
             + Environment.NewLine + Environment.NewLine + "Open it again?",
@@ -1154,17 +1162,19 @@ public partial class MainWindow : Window
 
         var selection = viewModel.PlaneSubjects;
         bool extrude = viewModel.IsExtrudeMode;
-        bool on = (viewModel.IsSplitMode || extrude || viewModel.ProfileHandles) && selection.Count > 0;
+        var stretch = viewModel.StretchPlane;
+        bool on = (viewModel.IsSplitMode || extrude || stretch is not null || viewModel.ProfileHandles) && selection.Count > 0;
 
         // Centred on everything the plane will cut, not on whichever object came first.
         var bounds = Bounds.Empty;
         if (on) foreach (var o in selection) bounds = bounds.Union(o.WorldBounds);
         Vector3 centre = bounds.IsEmpty ? Vector3.Zero : bounds.Center;
 
-        // Extrude down's plane only slides: arrows, never rings, and always flat.
-        splitGizmo.Mode = extrude ? GizmoMode.Move : viewModel.SplitGizmoMode;
+        // Extrude down's plane only slides: arrows, never rings, and always flat. Stretch's slides along its axis.
+        splitGizmo.Mode = extrude || stretch is not null ? GizmoMode.Move : viewModel.SplitGizmoMode;
 
         if (extrude) splitGizmo.Show(on, Vector3.UnitZ, viewModel.ExtrudeHeightMillimetres, centre);
+        else if (stretch is { } plane) splitGizmo.Show(on, plane.Normal, plane.Offset, centre);
         else splitGizmo.Show(on, viewModel.SplitNormal, viewModel.SplitOffset, centre);
     }
 
@@ -1180,7 +1190,7 @@ public partial class MainWindow : Window
 
         if (gizmo is null) return;
         if (gizmo.NeedsReposition || gizmo.IsStale()) gizmo.Reposition();
-        if (viewModel.IsSplitMode || viewModel.IsExtrudeMode || viewModel.ProfileHandles) splitGizmo?.Reposition();
+        if (viewModel.IsSplitMode || viewModel.IsExtrudeMode || viewModel.StretchPlane is not null || viewModel.ProfileHandles) splitGizmo?.Reposition();
         SettleSplitPreview();
         SettleConnectorMarks();
         if (viewModel.IsEmbossMode || viewModel.IsEngraveMode || viewModel.IsWallMountMode || viewModel.IsEditHoleMode) placeGizmo?.Reposition();
@@ -2599,6 +2609,13 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The language put on as the window opens and whenever another is chosen: see <see cref="Lang"/>.</summary>
+    private void WireLanguage()
+    {
+        Lang.Use(viewModel.SpokenPhrases);
+        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.LanguageName)) Lang.Use(viewModel.SpokenPhrases); };
+    }
+
     private void ShowBackground()
     {
         View.BackgroundColor = viewModel.IsToolInHand ? ToolBackground : PlainBackground;
@@ -2723,6 +2740,7 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.ExtrudeHeightMillimetres)
             or nameof(MainViewModel.ProfileCuts)
             or nameof(MainViewModel.ProfileHandles)
+            or nameof(MainViewModel.StretchPlane)
             or nameof(MainViewModel.Selected))
         {
             RefreshSplitGizmo();
@@ -2754,6 +2772,7 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.SplitNormal)
             or nameof(MainViewModel.SplitOffset)
             or nameof(MainViewModel.SplitPlaneVisible)
+            or nameof(MainViewModel.StretchPlane)
             or nameof(MainViewModel.ProfileCuts)
             or nameof(MainViewModel.IsExtrudeMode)
             or nameof(MainViewModel.ExtrudeHeightMillimetres))
@@ -2773,7 +2792,7 @@ public partial class MainWindow : Window
             splitPlaneVisual = null;
         }
 
-        if (!viewModel.SplitPlaneVisible && !viewModel.IsExtrudeMode) return;
+        if (!viewModel.SplitPlaneVisible && !viewModel.IsExtrudeMode && viewModel.StretchPlane is null) return;
 
         var selection = viewModel.PlaneSubjects;
         if (selection.Count == 0) return;
@@ -2782,8 +2801,8 @@ public partial class MainWindow : Window
         var bounds = Bounds.Empty;
         foreach (var o in selection) bounds = bounds.Union(o.WorldBounds);
         // Extrude down shows the same plane, lying flat at the height it will cut.
-        Vector3 normal = viewModel.IsExtrudeMode ? Vector3.UnitZ : viewModel.SplitNormal;
-        float offset = viewModel.IsExtrudeMode ? viewModel.ExtrudeHeightMillimetres : viewModel.SplitOffset;
+        Vector3 normal = viewModel.IsExtrudeMode ? Vector3.UnitZ : viewModel.StretchPlane?.Normal ?? viewModel.SplitNormal;
+        float offset = viewModel.IsExtrudeMode ? viewModel.ExtrudeHeightMillimetres : viewModel.StretchPlane?.Offset ?? viewModel.SplitOffset;
 
         // Wide enough to overhang the solid whichever way the plane is tilted.
         float width = bounds.Diagonal + 12f;

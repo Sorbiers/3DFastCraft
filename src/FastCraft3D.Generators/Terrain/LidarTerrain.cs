@@ -14,7 +14,7 @@ public sealed class LidarTerrain : Generator<LidarTerrain.Settings>, IOpensTool
     public override int Version => 1;
     public override string Category => "Maps and terrain";
     public override string Title => "Terrain from LiDAR";
-    public override string Summary => "A LiDAR point cloud (.las) as a solid tile of ground to print: bare ground, or with its buildings and trees.";
+    public override string Summary => "A LiDAR point cloud (.las, .laz) as a solid tile of ground to print: bare ground, or with its buildings and trees.";
     public override bool IsBeta => false;
 
     public string Tool => "terrain";
@@ -36,6 +36,6 @@ public sealed class LidarTerrain : Generator<LidarTerrain.Settings>, IOpensTool
         var tile = Geometry.Terrain.Build(new HeightGrid(w, h, 1.0, heights),
             new TerrainOptions { Width = 60, Base = 2, Exaggeration = 0.5f });
         return new Generated([new GeneratedPart("Terrain", tile, Role: "terrain")],
-            ["Opens a .las point cloud to make into ground."]);
+            ["Opens a .las or .laz point cloud to make into ground."]);
     }
 }

@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using FastCraft3D.Geometry.Drawings;
 using FastCraft3D.Io;
 using FastCraft3D.ViewModels;
 using Microsoft.AspNetCore.Builder;
@@ -131,6 +132,8 @@ public sealed class WebServer : IAsyncDisposable
         app.MapGet("/api/blueprint/{session}", (RequestDelegate)SendBlueprint);
         app.MapGet("/api/scene/{session}", (RequestDelegate)(http => { Find(http); return Task.CompletedTask; }));
         app.MapGet("/api/live/{session}", (RequestDelegate)Live);
+        app.MapGet("/api/languages", (RequestDelegate)ListLanguages);
+        app.MapGet("/api/language/{code}", (RequestDelegate)SendLanguage);
         app.MapGet("/{**path}", (RequestDelegate)SendPage);
     }
 
@@ -229,7 +232,7 @@ public sealed class WebServer : IAsyncDisposable
         }
 
         string path = http.Request.Path.Value ?? "/";
-        if (!signedIn && path is not ("/api/login" or "/app.css" or "/icon.svg" or "/login.js"))
+        if (!signedIn && path is not ("/api/login" or "/app.css" or "/icon.svg" or "/login.js" or "/lang.js" or "/api/languages") && !path.StartsWith("/api/language/", StringComparison.Ordinal))
         {
             http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             headers.CacheControl = "no-store";
@@ -460,13 +463,14 @@ public sealed class WebServer : IAsyncDisposable
     {
         if (Find(http) is not { } session) return;
 
-        // Only the last part of the name, and only what is read without asking: a drawing opens a
-        // dialog about its size, which would come up on the server's screen.
+        // Only the last part of the name, and only what is read without asking: a drawing or a survey
+        // opens a dialog about its size, which would come up on the server's screen. STEP is read by a
+        // program of its own after this has answered, by when the file is gone.
         string name = Path.GetFileName((string?)http.Request.Query["name"] ?? "");
         foreach (char bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
-        if (!IncomingFiles.Understood(name) || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+        if (!IncomingFiles.Understood(name) || Path.GetExtension(name).ToLowerInvariant() is ".svg" or ".las" or ".laz" or ".step" or ".stp")
         {
-            await Refuse(http, StatusCodes.Status415UnsupportedMediaType, "Only STL, OBJ, 3MF and GLB files can be added here.");
+            await Refuse(http, StatusCodes.Status415UnsupportedMediaType, "Only STL, OBJ, 3MF, GLB and PLY files can be added here.");
             return;
         }
 
@@ -519,6 +523,21 @@ public sealed class WebServer : IAsyncDisposable
     }
 
     /// <summary>A page of the Blueprint, with how many there are and what it says about itself alongside.</summary>
+    /// <summary>What to write on an ESKD sheet, as JSON by the names of its places. What cannot be read is left off the sheet.</summary>
+    private static Dictionary<SheetField, string> SheetTexts(string? json)
+    {
+        var texts = new Dictionary<SheetField, string>();
+        if (json is not { Length: > 0 and < 6000 }) return texts;
+        try
+        {
+            foreach (var (name, text) in JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [])
+                if (Enum.TryParse<SheetField>(name, out var field) && Enum.IsDefined(field) && text is not null)
+                    texts[field] = text[..Math.Min(text.Length, field == SheetField.Notes ? 1200 : 80)];
+        }
+        catch (JsonException) { }
+        return texts;
+    }
+
     private async Task SendBlueprint(HttpContext http)
     {
         if (Find(http) is not { } session) return;
@@ -528,7 +547,8 @@ public sealed class WebServer : IAsyncDisposable
         int Whole(string name, int otherwise) => int.TryParse(q[name], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : otherwise;
         var ask = new WebBlueprint(On("parts"), (q["title"].ToString() ?? "").Trim() is var t && t.Length > 120 ? t[..120] : t,
             Whole("paper", 0), On("landscape"), On("third"), On("hidden"), On("dims"), On("every"), On("iso"), On("fill"), On("small"), On("overlaps"),
-            q["scale"].ToString(), Whole("page", 0), Whole("dpi", 96));
+            q["scale"].ToString(), Whole("page", 0), Whole("dpi", 96), q["language"],
+            On("eskd"), SheetTexts(q["texts"]));
 
         if (await session.Blueprint(q["client"], ask) is not { } drawn)
         {
@@ -581,6 +601,21 @@ public sealed class WebServer : IAsyncDisposable
             try { await sending; }
             catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
         }
+    }
+
+    // Both to anybody: the page that asks for the password is to be read as well, and there is nothing in them of whoever runs this.
+    private static Task ListLanguages(HttpContext http) =>
+        http.Response.WriteAsJsonAsync(Phrases.All().Select(l => new { code = l.Code, name = l.Name }));
+
+    private static async Task SendLanguage(HttpContext http)
+    {
+        if (http.Request.RouteValues["code"] is not string { Length: < 12 } code || Phrases.Read(code) is not { } read)
+        {
+            await Refuse(http, StatusCodes.Status404NotFound);
+            return;
+        }
+        http.Response.Headers.CacheControl = "no-cache";
+        await http.Response.WriteAsJsonAsync(new { language = read.Name, phrases = read.Phrases });
     }
 
     private static async Task SendPage(HttpContext http)

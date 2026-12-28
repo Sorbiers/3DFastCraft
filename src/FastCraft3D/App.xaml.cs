@@ -64,6 +64,7 @@ public partial class App : Application
         Task.Run(ShellRegistration.RegisterProjectFile);
 
         FastCraft3D.View.Theme.DressTitleBars();
+        FastCraft3D.View.Lang.TeachWindows();
         base.OnStartup(e);
 
         // Set here rather than in App.xaml, where it cannot be left out: with --mcp there is no
@@ -169,7 +170,7 @@ public partial class App : Application
 
         message += $"\n\nThe details are in {log}";
 
-        MessageBox.Show(message, "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(FastCraft3D.View.Lang.Of(message), "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Error);
 
         // And then out. An unhandled exception on the UI thread leaves the window in a state
         // nobody can reason about, and carrying on would only mean a second one nothing reports.

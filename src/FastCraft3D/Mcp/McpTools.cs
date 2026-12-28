@@ -93,7 +93,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           custom, text, sketch, hole, library (a part's id from library()).
         Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
           colour (#RRGGBB), group, ungroup, selectall, deselect, invert, plate (number), filament (number).
-        Shape: simplify, smooth, round, twist, taper, bend, grow, trim, hollow, fillup (up to a height, for a cup or a mold; a hole is removed with edithole), repeat, hull,
+        Shape: simplify, smooth, round, twist, taper, bend, grow, stretch (longer or shorter at a plane, corners and holes kept), trim, hollow, fillup (up to a height, for a cup or a mold; a hole is removed with edithole), repeat, hull,
           repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart,
           printable (opens a panel: height, flat base, detail - for a model from import_model).
         Combine: boolean (Union or Intersect, two or more selected), subtract (opens a panel), split,
@@ -113,7 +113,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     [
         "insert", "custom", "text", "sketch", "hole", "library", "copy", "cut", "paste", "duplicate", "delete", "undo", "redo",
         "colour", "group", "ungroup", "selectall", "deselect", "invert", "plate", "filament", "simplify", "smooth", "round",
-        "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "fuse", "printable", "mould", "voronoi",
+        "twist", "taper", "bend", "grow", "stretch", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "fuse", "printable", "mould", "voronoi",
         "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "splitfit", "connect", "fitcheck",
         "emboss", "texture", "cladding", "studs", "keyhole", "edithole", "surface", "settle", "dropdown", "lay", "bestface",
         "alignface", "centreface", "fitbed", "distribute", "align", "mirror", "toaxes", "pivot", "pivotcentre", "measure",
@@ -665,7 +665,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     });
 
     [McpServerTool(Name = "import_model"), Description(
-        "Puts a model on the plate from an https address or a file on this computer: .glb, .obj, .stl or .3mf. " +
+        "Puts a model on the plate from an https address or a file on this computer: .glb, .obj, .stl, .3mf or .ply. " +
         "This is how a figure, an animal or anything organic gets in - make it with a text-to-3D service " +
         "(Meshy, Tripo, Rodin, Hunyuan3D, TRELLIS), import what it gives, then run printable on it to scale it, " +
         "close it and cut a flat base.")]
@@ -689,8 +689,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             else throw new McpException($"{source} is neither an https:// address nor a file on this computer.");
 
             string kind = Path.GetExtension(path).ToLowerInvariant();
-            if (kind is not (".glb" or ".gltf" or ".obj" or ".stl" or ".3mf"))
-                throw new McpException("Only .glb, .gltf, .obj, .stl and .3mf models are imported.");
+            if (kind is not (".glb" or ".gltf" or ".obj" or ".stl" or ".3mf" or ".ply"))
+                throw new McpException("Only .glb, .gltf, .obj, .stl, .3mf and .ply models are imported.");
 
             var before = state!["objects"]!.AsArray().Select(o => (string?)o!["id"]).ToHashSet();
             var waiting = changed.Task;
@@ -753,12 +753,12 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             }
         }
 
-        if (Path.GetExtension(name).ToLowerInvariant() is ".glb" or ".gltf" or ".obj" or ".stl" or ".3mf") return path;
+        if (Path.GetExtension(name).ToLowerInvariant() is ".glb" or ".gltf" or ".obj" or ".stl" or ".3mf" or ".ply") return path;
 
         var start = new byte[4];
         await using (var file = File.OpenRead(path)) _ = await file.ReadAsync(start);
         if (!FastCraft3D.Io.GltfReader.LooksLikeGlb(start))
-            throw new McpException("The address does not end in .glb, .obj, .stl or .3mf, and the file is not a .glb.");
+            throw new McpException("The address does not end in .glb, .obj, .stl, .3mf or .ply, and the file is not a .glb.");
         string glb = path + ".glb";
         File.Move(path, glb);
         return glb;

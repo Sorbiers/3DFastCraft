@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using FastCraft3D.Geometry;
+using Microsoft.Win32.SafeHandles;
 
 namespace FastCraft3D.Io;
 
@@ -14,10 +15,8 @@ public sealed record LasSurvey(
 }
 
 /// <summary>
-/// Reads LiDAR point clouds in the ASPRS LAS format, versions 1.0 to 1.4, every point format.
-///
-/// LAZ, the compressed form, is refused with what to do about it: its decoder is a large piece of
-/// work of its own, and every tool that writes LAZ writes LAS as well.
+/// Reads LiDAR point clouds in the ASPRS LAS format, versions 1.0 to 1.4, every point format, and in
+/// LAZ, which is the same with its points packed: see <see cref="LazPoints"/>.
 /// </summary>
 public static class LasFile
 {
@@ -26,13 +25,14 @@ public static class LasFile
     private sealed record Header(
         string Version, int Format, int RecordLength, long Points, long Offset,
         double ScaleX, double ScaleY, double ScaleZ, double OffsetX, double OffsetY, double OffsetZ,
-        double MinX, double MaxX, double MinY, double MaxY, double MinZ, double MaxZ);
+        double MinX, double MaxX, double MinY, double MaxY, double MinZ, double MaxZ)
+    {
+        /// <summary>The points, where they are packed; nothing where they lie plain in the file.</summary>
+        public LazPoints? Packed { get; init; }
+    }
 
     private static Header Read(string path)
     {
-        if (Path.GetExtension(path).Equals(".laz", StringComparison.OrdinalIgnoreCase))
-            throw Compressed(path);
-
         using var stream = File.OpenRead(path);
         var b = new byte[Math.Min(375, (int)Math.Min(stream.Length, 375))];
         stream.ReadExactly(b);
@@ -41,8 +41,9 @@ public static class LasFile
             throw new InvalidDataException($"{Path.GetFileName(path)} is not a LAS point cloud: it does not start as one.");
 
         int format = b[104];
-        // LASzip marks a compressed file by setting the top bits of the point format.
-        if ((format & 0xC0) != 0) throw Compressed(path);
+        // LASzip marks a compressed file by setting the top bits of the point format, whatever the file is called.
+        bool packed = (format & 0xC0) != 0;
+        format &= 0x3F;
         if (format > 10)
             throw new InvalidDataException($"{Path.GetFileName(path)} has points of format {format}, which LAS does not define.");
 
@@ -56,19 +57,22 @@ public static class LasFile
         if (length < (format >= 6 ? 30 : 20))
             throw new InvalidDataException($"{Path.GetFileName(path)} says its points are {length} bytes each, too short for format {format}.");
 
+        LazPoints? points = null;
+        if (packed && count > 0)
+        {
+            points = new LazPoints(path, stream.SafeFileHandle, headerSize, BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(100)), offset, length, count);
+            count = points.Count;
+        }
+
         // The header's own count is not always right; what the file holds is.
-        count = Math.Min(count, Math.Max(0, (stream.Length - offset) / length));
+        if (!packed) count = Math.Min(count, Math.Max(0, (stream.Length - offset) / length));
 
         double D(int at) => BinaryPrimitives.ReadDoubleLittleEndian(b.AsSpan(at));
 
         return new Header($"{b[24]}.{b[25]}", format, length, count, offset,
             D(131), D(139), D(147), D(155), D(163), D(171),
-            D(187), D(179), D(203), D(195), D(219), D(211));
+            D(187), D(179), D(203), D(195), D(219), D(211)) { Packed = points };
     }
-
-    private static InvalidDataException Compressed(string path) => new(
-        $"{Path.GetFileName(path)} is compressed (LAZ), which 3DFastCraft does not read yet.\n\n"
-        + "Save it as plain LAS first: CloudCompare does it with Save as, and LAStools with las2las -i file.laz -o file.las.");
 
     /// <summary>
     /// The header, checked against a sample of the points: which classes there are, and the
@@ -80,27 +84,22 @@ public static class LasFile
         var h = Read(path);
         if (h.Points == 0) throw new InvalidDataException($"{Path.GetFileName(path)} has no points in it.");
 
-        long step = Math.Max(1, h.Points / samples);
-        var record = new byte[h.RecordLength];
         bool ground = false, buildings = false, classified = false;
         double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
         double minZ = double.MaxValue, maxZ = double.MinValue;
         var kinds = new SortedSet<TerrainMatter>();
 
-        using (var handle = File.OpenHandle(path))
-            for (long n = 0; n < h.Points; n += step)
-            {
-                if (RandomAccess.Read(handle, record, h.Offset + n * h.RecordLength) < record.Length) break;
-                var p = Point(record, h);
-                if (Terrain.IsNoise(p.Class)) continue;
-                ground |= Terrain.IsGround(p.Class);
-                buildings |= Terrain.IsBuilding(p.Class);
-                classified |= p.Class > 1;
-                kinds.Add(TerrainParts.Of(p.Class));
-                minX = Math.Min(minX, p.X); maxX = Math.Max(maxX, p.X);
-                minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y);
-                minZ = Math.Min(minZ, p.Z); maxZ = Math.Max(maxZ, p.Z);
-            }
+        foreach (var p in h.Packed is { } packed ? Some(path, h, packed, samples) : Some(path, h, samples))
+        {
+            if (Terrain.IsNoise(p.Class)) continue;
+            ground |= Terrain.IsGround(p.Class);
+            buildings |= Terrain.IsBuilding(p.Class);
+            classified |= p.Class > 1;
+            kinds.Add(TerrainParts.Of(p.Class));
+            minX = Math.Min(minX, p.X); maxX = Math.Max(maxX, p.X);
+            minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y);
+            minZ = Math.Min(minZ, p.Z); maxZ = Math.Max(maxZ, p.Z);
+        }
 
         // The header's box, unless it is empty or plainly not this file's: some writers leave it
         // at nothing, and then the sample's box is the best there is.
@@ -127,10 +126,73 @@ public static class LasFile
             minZ, maxZ, classified, ground, buildings, geographic) { Kinds = classified ? [.. kinds] : [] };
     }
 
+    private static IEnumerable<TerrainPoint> Some(string path, Header h, int samples)
+    {
+        long step = Math.Max(1, h.Points / samples);
+        var record = new byte[h.RecordLength];
+        using var handle = File.OpenHandle(path);
+        for (long n = 0; n < h.Points; n += step)
+        {
+            if (RandomAccess.Read(handle, record, h.Offset + n * h.RecordLength) < record.Length) yield break;
+            yield return Point(record, h);
+        }
+    }
+
+    /// <summary>
+    /// The same from a packed file, where no point can be had without all those before it in its chunk. So
+    /// whole chunks are unpacked, spread through the file, as many as take about a second.
+    /// </summary>
+    private static IEnumerable<TerrainPoint> Some(string path, Header h, LazPoints packed, int samples)
+    {
+        const long unpacked = 10_000_000;
+        int every = (int)Math.Max(1, h.Points / unpacked);
+        var chunks = packed.Chunks.Where((_, n) => n % every == 0).ToList();
+        long step = Math.Max(1, chunks.Sum(c => (long)c.Points) / samples), next = 0, before = 0;
+
+        foreach (var points in Unpacked(path, packed, chunks))
+        {
+            for (; next - before < points.Length; next += step) yield return Point(points[next - before], h);
+            before += points.Length;
+        }
+    }
+
+    /// <summary>
+    /// The chunks unpacked, in order. Several at once, for it is slow work beside reading a plain file, but
+    /// never more than a handful ahead: a survey can be larger than the memory.
+    /// </summary>
+    private static IEnumerable<LazPoint[]> Unpacked(string path, LazPoints packed, IReadOnlyList<LazPoints.Chunk> chunks)
+    {
+        using var handle = File.OpenHandle(path);
+        int most = Math.Clamp(Environment.ProcessorCount, 1, 16);
+        for (int at = 0, taken; at < chunks.Count; at += taken)
+        {
+            // Chunks are of 50,000 points as a rule, but nothing holds a file to that.
+            taken = 1;
+            long points = chunks[at].Points;
+            while (taken < most && at + taken < chunks.Count && (points += chunks[at + taken].Points) <= 8_000_000) taken++;
+
+            foreach (var chunk in Together(packed, handle, chunks, at, taken)) yield return chunk;
+        }
+    }
+
+    private static LazPoint[][] Together(LazPoints packed, SafeFileHandle handle, IReadOnlyList<LazPoints.Chunk> chunks, int at, int count)
+    {
+        var made = new LazPoint[count][];
+        // What went wrong is told as it was, not wrapped in "one or more errors occurred".
+        try { Parallel.For(0, count, n => made[n] = packed.Read(handle, chunks[at + n])); }
+        catch (AggregateException e) { throw e.InnerExceptions[0]; }
+        return made;
+    }
+
     /// <summary>Every point, read through in order, a block at a time.</summary>
     public static IEnumerable<TerrainPoint> Points(string path)
     {
         var h = Read(path);
+        return h.Packed is { } packed ? Unpacked(path, packed, packed.Chunks).SelectMany(c => c, (_, p) => Point(p, h)) : Plain(path, h);
+    }
+
+    private static IEnumerable<TerrainPoint> Plain(string path, Header h)
+    {
         const int perBlock = 65_536;
         var block = new byte[perBlock * h.RecordLength];
 
@@ -153,13 +215,11 @@ public static class LasFile
         }
     }
 
-    private static TerrainPoint Point(ReadOnlySpan<byte> r, Header h)
-    {
-        double x = BinaryPrimitives.ReadInt32LittleEndian(r) * h.ScaleX + h.OffsetX;
-        double y = BinaryPrimitives.ReadInt32LittleEndian(r[4..]) * h.ScaleY + h.OffsetY;
-        double z = BinaryPrimitives.ReadInt32LittleEndian(r[8..]) * h.ScaleZ + h.OffsetZ;
-        // Formats 6 and up moved the class to a byte of its own; before, it shares one with flags.
-        byte c = h.Format >= 6 ? r[16] : (byte)(r[15] & 0x1F);
-        return new TerrainPoint(x, y, z, c);
-    }
+    // Formats 6 and up moved the class to a byte of its own; before, it shares one with flags.
+    private static TerrainPoint Point(ReadOnlySpan<byte> r, Header h) => Point(new LazPoint(
+        BinaryPrimitives.ReadInt32LittleEndian(r), BinaryPrimitives.ReadInt32LittleEndian(r[4..]), BinaryPrimitives.ReadInt32LittleEndian(r[8..]),
+        h.Format >= 6 ? r[16] : (byte)(r[15] & 0x1F)), h);
+
+    private static TerrainPoint Point(LazPoint p, Header h) =>
+        new(p.X * h.ScaleX + h.OffsetX, p.Y * h.ScaleY + h.OffsetY, p.Z * h.ScaleZ + h.OffsetZ, p.Class);
 }

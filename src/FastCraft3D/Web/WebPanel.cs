@@ -320,7 +320,7 @@ internal static class WebPanel
         }
 
         private static string Said(TextBlock block) =>
-            string.Join(' ', (block.Text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            string.Join(' ', Lang.English(block).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         private static string Caption(ContentControl control) => control.Content switch
         {

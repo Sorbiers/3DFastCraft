@@ -1,4 +1,6 @@
 // The page in front of every other. It stands at whatever address was asked for, so signing in goes there.
+import './lang.js';
+
 const $ = id => document.getElementById(id);
 const say = text => { $('login-say').textContent = text; $('login-say').hidden = !text; };
 

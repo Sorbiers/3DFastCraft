@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Windows;
 using System.Windows.Media;
 using FastCraft3D.Geometry.Drawings;
+using FastCraft3D.Io;
 
 namespace FastCraft3D.View;
 
@@ -15,16 +16,20 @@ namespace FastCraft3D.View;
 /// </summary>
 public static class DrawingRenderer
 {
-    private const double PerMillimetre = 96.0 / 25.4;
+    internal const double PerMillimetre = 96.0 / 25.4;
 
-    private static readonly Brush Ink = Frozen(new SolidColorBrush(Color.FromRgb(0x10, 0x12, 0x16)));
+    internal static readonly Brush Ink = Frozen(new SolidColorBrush(Color.FromRgb(0x10, 0x12, 0x16)));
     private static readonly Brush Faint = Frozen(new SolidColorBrush(Color.FromRgb(0x6A, 0x70, 0x78)));
 
     /// <summary>The page's size in device-independent pixels.</summary>
     public static Size PageSize(Vector2 paperMillimetres) => new(paperMillimetres.X * PerMillimetre, paperMillimetres.Y * PerMillimetre);
 
-    public static DrawingVisual Render(SheetLayout sheet, DrawingOptions options, DateTime date)
+    public static DrawingVisual Render(SheetLayout sheet, DrawingOptions options, DateTime date, Phrases? language = null)
     {
+        options = options.Settled();
+        bool eskd = options.Standard == DrawingStandard.Eskd;
+        var letters = eskd ? Lettering.Eskd : Lettering.Plain;
+
         var visual = new DrawingVisual();
         using var dc = visual.RenderOpen();
 
@@ -36,13 +41,12 @@ public static class DrawingRenderer
             Frozen(new Pen(brush, millimetres * PerMillimetre) { DashStyle = dashes ?? DashStyles.Solid, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
 
         var outline = PenOf(Ink, 0.5);
-        var hidden = PenOf(Faint, 0.25, new DashStyle([6.0, 3.0], 0));
+        var hidden = PenOf(Faint, 0.25, new DashStyle(eskd ? [14.0, 6.0] : [6.0, 3.0], 0)); // in its own widths: 3.5 mm and 1.5 for ESKD
         var thin = PenOf(Ink, 0.18);
-        var frame = PenOf(Ink, 0.35);
+        var frame = PenOf(Ink, eskd ? 0.5 : 0.35);
 
         // The border.
-        dc.DrawRectangle(null, frame, new Rect(P(new Vector2(DrawingSheet.Margin, sheet.Paper.Y - DrawingSheet.Margin)),
-                                               P(new Vector2(sheet.Paper.X - DrawingSheet.Margin, DrawingSheet.Margin))));
+        dc.DrawRectangle(null, frame, new Rect(P(sheet.FrameMin), P(sheet.FrameMax)));
 
         // Where text already stands, so figures that would land on it can be moved or left off.
         var taken = new List<Rect>();
@@ -59,15 +63,22 @@ public static class DrawingRenderer
             dc.DrawGeometry(null, outline, Segments(lines.Visible.Select(l => (P(OnPaper(l.A)), P(OnPaper(l.B))))));
 
             var size = lines.Size * placed.Scale;
-            taken.Add(Text(dc, Caption(lines.View), P(placed.Corner + new Vector2(size.X / 2f, size.Y + 4f)), 2.5, Faint, centre: true));
+            // ESKD tells a view by where it stands, and has no names over them.
+            if (!eskd) taken.Add(Text(dc, Said(language, Caption(lines.View)), P(placed.Corner + new Vector2(size.X / 2f, size.Y + 4f)), 2.5, Faint, centre: true));
         }
 
         foreach (var dimension in sheet.Dimensions)
-            DrawDimension(dc, dimension, P, thin, options, taken);
+            DrawDimension(dc, dimension, P, thin, options, taken, letters);
 
-        DrawTitleBlock(dc, sheet, options, date, P, frame, thin);
+        if (eskd)
+        {
+            EskdForm.Draw(dc, sheet, options, P, frame, thin, letters);
+            return visual;
+        }
 
-        Text(dc, "Drawn with 3DFastCraft", P(new Vector2(DrawingSheet.Margin + 2f, DrawingSheet.Margin + 2f)), 2.2, Faint, centre: false);
+        DrawTitleBlock(dc, sheet, options, date, P, frame, thin, language);
+
+        Text(dc, Said(language, "Drawn with 3DFastCraft"), P(new Vector2(DrawingSheet.Margin + 2f, DrawingSheet.Margin + 2f)), 2.2, Faint, centre: false);
 
         return visual;
     }
@@ -90,7 +101,7 @@ public static class DrawingRenderer
     /// dimension line run out to it - or left off, as asked. With overlaps to be left off, a
     /// dimension whose figure would land on text already drawn is left off whole.
     /// </summary>
-    private static void DrawDimension(DrawingContext dc, Dimension d, Func<Vector2, Point> P, Pen thin, DrawingOptions options, List<Rect> taken)
+    private static void DrawDimension(DrawingContext dc, Dimension d, Func<Vector2, Point> P, Pen thin, DrawingOptions options, List<Rect> taken, Lettering letters)
     {
         var outward = Vector2.Normalize(d.Offset);
         var along = Vector2.Normalize(d.To - d.From);
@@ -100,7 +111,7 @@ public static class DrawingRenderer
         var end = d.To + d.Offset;
         bool upright = MathF.Abs(along.Y) > MathF.Abs(along.X);
 
-        float wide = (float)(Formatted(d.Text, height, Ink).Width / PerMillimetre);
+        float wide = (float)(Formatted(d.Text, height, Ink, letters).Width / PerMillimetre);
         bool fits = Vector2.Distance(start, end) >= wide + 2 * arrow + 1f;
         if (!fits && options.SmallFigures == SmallFigures.Hide) return;
 
@@ -142,7 +153,7 @@ public static class DrawingRenderer
         Arrow(start, fits ? along : -along);
         Arrow(end, fits ? -along : along);
 
-        Text(dc, d.Text, P(figure), height, Ink, centre: true, turned: upright);
+        Text(dc, d.Text, P(figure), height, Ink, centre: true, turned: upright, letters: letters);
 
         void Arrow(Vector2 tip, Vector2 into)
         {
@@ -160,7 +171,7 @@ public static class DrawingRenderer
     }
 
     private static void DrawTitleBlock(DrawingContext dc, SheetLayout sheet, DrawingOptions options, DateTime date,
-                                       Func<Vector2, Point> P, Pen frame, Pen thin, string first = "SCALE")
+                                       Func<Vector2, Point> P, Pen frame, Pen thin, Phrases? language, string first = "SCALE")
     {
         var corner = sheet.TitleCorner;
         var size = sheet.TitleSize;
@@ -174,8 +185,8 @@ public static class DrawingRenderer
         (string Label, string Value)[] cells =
         [
             (first, sheet.ScaleText),
-            ("UNITS", options.ShownUnitLabel),
-            ("PROJECTION", options.Projection == Projection.FirstAngle ? "First angle" : "Third angle"),
+            ("UNITS", Said(language, options.ShownUnitLabel)),
+            ("PROJECTION", Said(language, options.Projection == Projection.FirstAngle ? "First angle" : "Third angle")),
             ("DATE", date.ToString("d", CultureInfo.CurrentCulture))
         ];
         float[] widths = [18f, 18f, 38f, 36f];
@@ -184,20 +195,40 @@ public static class DrawingRenderer
         for (int i = 0; i < cells.Length; i++)
         {
             if (i > 0) dc.DrawLine(thin, P(new Vector2(x, corner.Y)), P(new Vector2(x, corner.Y + half)));
-            Text(dc, cells[i].Label, P(new Vector2(x + 2f, corner.Y + half - 2.2f)), 1.8, Faint, centre: false, middle: true);
+            Text(dc, Said(language, cells[i].Label), P(new Vector2(x + 2f, corner.Y + half - 2.2f)), 1.8, Faint, centre: false, middle: true);
             Text(dc, cells[i].Value, P(new Vector2(x + 2f, corner.Y + 3.8f)), 3.2, Ink, centre: false, middle: true);
             x += widths[i];
         }
     }
 
-    private static FormattedText Formatted(string text, double millimetres, Brush brush) =>
-        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), millimetres * PerMillimetre, brush, 1.0);
+    /// <summary>In the language the page is asked for in: what is drawn on it is no element, so nothing translates it on its way to the screen.</summary>
+    private static string Said(Phrases? language, string english) => language?.Of(english) ?? english;
+
+    /// <summary>The letters a page is written in, and how their size is given: Windows by the whole line's height, GOST 2.304 by a capital's.</summary>
+    internal sealed record Lettering(Typeface Face, double PerSize)
+    {
+        public static Lettering Plain { get; } = new(new Typeface("Segoe UI"), 1);
+
+        /// <summary>GOST's own letters where this computer has them - CAD programs bring them, Windows does not.</summary>
+        public static Lettering Eskd { get; } = Find();
+
+        private static Lettering Find()
+        {
+            var face = new[] { "GOST type B", "GOST Type BU", "GOST type A", "OpenGost Type B TT", "GOST 2.304 type B", "ISOCPEUR" }
+                .Select(name => Fonts.SystemFontFamilies.FirstOrDefault(f => f.Source.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(f => f is not null) is { } family ? new Typeface(family, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal) : Plain.Face;
+            return new(face, 1 / Math.Clamp(face.CapsHeight, 0.4, 1));
+        }
+    }
+
+    internal static FormattedText Formatted(string text, double millimetres, Brush brush, Lettering? letters = null) =>
+        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, (letters ?? Lettering.Plain).Face, millimetres * (letters ?? Lettering.Plain).PerSize * PerMillimetre, brush, 1.0);
 
     /// <summary>Text this many millimetres tall, placed by its centre, its left end, or turned upright. Returns where it went, unturned.</summary>
     private static Rect Text(DrawingContext dc, string text, Point at, double millimetres, Brush brush,
-                             bool centre, bool turned = false, bool middle = true)
+                             bool centre, bool turned = false, bool middle = true, Lettering? letters = null)
     {
-        var formatted = Formatted(text, millimetres, brush);
+        var formatted = Formatted(text, millimetres, brush, letters);
 
         double dx = centre ? -formatted.Width / 2 : 0;
         double dy = middle ? -formatted.Height / 2 : 0;
@@ -224,7 +255,7 @@ public static class DrawingRenderer
     /// A page of the parts list: each object's isometric in a box, its name beside it and what it
     /// measures under the name, and the title block with the page where the scale was.
     /// </summary>
-    public static DrawingVisual RenderParts(IReadOnlyList<PartEntry> parts, int page, Vector2 paper, DrawingOptions options, DateTime date)
+    public static DrawingVisual RenderParts(IReadOnlyList<PartEntry> parts, int page, Vector2 paper, DrawingOptions options, DateTime date, Phrases? language = null)
     {
         var visual = new DrawingVisual();
         using var dc = visual.RenderOpen();
@@ -244,7 +275,7 @@ public static class DrawingRenderer
         int pages = Math.Max(1, (parts.Count + each - 1) / each);
         float left = DrawingSheet.Margin + 4f, top = paper.Y - DrawingSheet.Margin - 6f;
 
-        Text(dc, "PARTS", P(new Vector2(left, top)), 3.2, Faint, centre: false);
+        Text(dc, Said(language, "PARTS"), P(new Vector2(left, top)), 3.2, Faint, centre: false);
         top -= 4f;
 
         for (int k = 0; k < each && page * each + k < parts.Count; k++)
@@ -264,14 +295,14 @@ public static class DrawingRenderer
             var at = cell + new Vector2(box + 4f, box - 2f);
             Text(dc, $"{page * each + k + 1}. {part.Name}", P(at), 4.0, Ink, centre: false);
             for (int i = 0; i < part.Details.Count; i++)
-                Text(dc, part.Details[i], P(at - new Vector2(0, 6.5f + i * 5f)), 3.0, Ink, centre: false);
+                Text(dc, Said(language, part.Details[i]), P(at - new Vector2(0, 6.5f + i * 5f)), 3.0, Ink, centre: false);
         }
 
         var sheet = new SheetLayout(paper, 1f, $"{page + 1} / {pages}", [], [],
             new Vector2(paper.X - DrawingSheet.Margin - DrawingSheet.TitleWidth, DrawingSheet.Margin), new Vector2(DrawingSheet.TitleWidth, DrawingSheet.TitleHeight));
-        DrawTitleBlock(dc, sheet, options, date, P, frame, thin, "PAGE");
+        DrawTitleBlock(dc, sheet, options, date, P, frame, thin, language, "PAGE");
 
-        Text(dc, "Drawn with 3DFastCraft", P(new Vector2(DrawingSheet.Margin + 2f, DrawingSheet.Margin + 2f)), 2.2, Faint, centre: false);
+        Text(dc, Said(language, "Drawn with 3DFastCraft"), P(new Vector2(DrawingSheet.Margin + 2f, DrawingSheet.Margin + 2f)), 2.2, Faint, centre: false);
         return visual;
     }
 

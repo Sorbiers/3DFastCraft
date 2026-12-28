@@ -145,14 +145,81 @@ public class TerrainTests
     }
 
     [Fact]
-    public void ACompressedSurveyIsRefusedWithWhatToDo()
+    public void ACompressedSurveyThatDoesNotSayHowIsCalledDamaged()
     {
         string path = Survey(compressedFlag: true);
         try
         {
             var refusal = Assert.Throws<InvalidDataException>(() => LasFile.Survey(path));
-            Assert.Contains("LAZ", refusal.Message);
-            Assert.Contains("las2las", refusal.Message);
+            Assert.Contains("damaged LAZ file", refusal.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
+    /// <summary>
+    /// Real files, for there is no LASzip here to make one with: FC_LAZ is a folder of .laz files, each
+    /// with the plain .las it was made from beside it where there is one. Writes what it found to
+    /// laz.txt in there.
+    /// </summary>
+    [Fact]
+    public void RealCompressedSurveysHaveThePointsOfTheirPlainTwins()
+    {
+        if (Environment.GetEnvironmentVariable("FC_LAZ") is not { Length: > 0 } folder) return;
+
+        var said = new List<string>();
+        foreach (string packed in Directory.GetFiles(folder, "*.laz").Order())
+        {
+            string name = Path.GetFileNameWithoutExtension(packed), plain = Path.ChangeExtension(packed, ".las");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var survey = LasFile.Survey(packed);
+                long looked = clock.ElapsedMilliseconds;
+                var points = LasFile.Points(packed).ToList();
+                said.Add($"{name}: format {survey.Format}, {points.Count} points of {survey.Points}, looked {looked} ms, read {clock.ElapsedMilliseconds - looked} ms, "
+                    + $"box {survey.Bounds}, classes {string.Join(' ', points.GroupBy(p => p.Class).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}"))}");
+                Assert.Equal(survey.Points, points.Count);
+
+                if (!File.Exists(plain)) continue;
+                // A file in blocks, as COPC is, has its points in another order.
+                // It may count from another corner too, so to the thousandth.
+                static List<TerrainPoint> Sorted(IEnumerable<TerrainPoint> p) => [.. p.Select(q => new TerrainPoint(Math.Round(q.X, 3), Math.Round(q.Y, 3), Math.Round(q.Z, 3), q.Class))
+                    .OrderBy(q => q.X).ThenBy(q => q.Y).ThenBy(q => q.Z).ThenBy(q => q.Class)];
+                bool blocks = LasFile.Survey(plain).Format != survey.Format;
+                List<TerrainPoint> twin = [.. LasFile.Points(plain)];
+                Assert.Equal(blocks ? Sorted(twin) : twin, blocks ? Sorted(points) : points);
+                said.Add("    the same as its twin, every point");
+            }
+            catch (InvalidDataException refusal) { said.Add($"{name}: {refusal.Message.Split('\n')[0].Trim()}"); }
+            finally { File.WriteAllLines(Path.Combine(folder, "laz.txt"), said); }
+        }
+    }
+
+    /// <summary>A download that stopped short, and bytes gone wrong: said plainly, never an answer and never without end.</summary>
+    [Fact]
+    public void ADamagedCompressedSurveyIsRefusedOrReadAndNeverHangs()
+    {
+        if (Environment.GetEnvironmentVariable("FC_LAZ") is not { Length: > 0 } folder) return;
+
+        string path = Path.Combine(Path.GetTempPath(), $"terrain-{Guid.NewGuid():N}.laz");
+        try
+        {
+            foreach (string name in new[] { "point-color-time.laz", "1.2-with-color.laz", "extrabytes.laz" })
+            {
+                var whole = File.ReadAllBytes(Path.Combine(folder, name));
+                File.WriteAllBytes(path, whole[..(whole.Length * 2 / 3)]);
+                Assert.Contains("damaged LAZ file", Assert.Throws<InvalidDataException>(() => LasFile.Points(path).Count()).Message);
+
+                var random = new Random(7);
+                for (int n = 0; n < 150; n++)
+                {
+                    var bytes = (byte[])whole.Clone();
+                    for (int k = 0; k < 3; k++) bytes[random.Next(94, bytes.Length)] = (byte)random.Next(256);
+                    File.WriteAllBytes(path, bytes);
+                    try { LasFile.Points(path).Count(); }
+                    catch (InvalidDataException) { }
+                }
+            }
         }
         finally { File.Delete(path); }
     }

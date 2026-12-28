@@ -99,6 +99,7 @@ internal sealed class WebSession
         ["taper"] = m => m.TaperCommand,
         ["bend"] = m => m.BendCommand,
         ["grow"] = m => m.GrowShrinkCommand,
+        ["stretch"] = m => m.StretchCommand,
         ["trim"] = m => m.TrimCommand,
         ["fillup"] = m => m.FillUpCommand,
         ["hole"] = m => m.InsertHoleCommand,
@@ -859,7 +860,13 @@ internal sealed class WebSession
                 // A button on a panel can do anything its command can, waiting on another panel among them.
                 thread.BeginInvoke(() => Try(() => As(client, () =>
                 {
-                    For(client, () => WebTools.Set(ToolInHand(), field, value));
+                    // The arrows of a plane say where it is under one name, and Stretch's panel has boxes of its own.
+                    if (field == "offset" && model.StretchPlane is not null)
+                    {
+                        if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float to) && float.IsFinite(to))
+                            model.SlideStretchPlane(to);
+                    }
+                    else For(client, () => WebTools.Set(ToolInHand(), field, value));
                     // A button may have made something, and left it selected.
                     if (!OfWindow && !model.IsToolInHand) Learn(client);
                     Changed();
@@ -1787,9 +1794,15 @@ internal sealed class WebSession
         {
             drawn = known;
             var size = DrawingWindow.Papers[Math.Clamp(ask.Paper, 0, DrawingWindow.Papers.Length - 1)];
+            bool eskd = ask.Eskd && !ask.Parts;
+            if (eskd && !DrawingWindow.IsEskdPaper(size)) size = DrawingWindow.Papers[0];
             var paper = ask.Landscape ? new Vector2(size.Long, size.Short) : new Vector2(size.Short, size.Long);
+            var standard = eskd ? DrawingStandard.Eskd : DrawingStandard.Plain;
+            paper = DrawingSheet.PaperFor(standard, paper);
             var options = new DrawingOptions
             {
+                Standard = standard,
+                Texts = ask.Texts ?? new Dictionary<SheetField, string>(),
                 Projection = ask.ThirdAngle ? Projection.ThirdAngle : Projection.FirstAngle,
                 HiddenLines = ask.Hidden,
                 Dimensions = ask.Dimensions,
@@ -1805,6 +1818,7 @@ internal sealed class WebSession
                 ScaleFormat = Enum.TryParse<ScaleFormat>(ask.ScaleFormat, out var format) ? format : ScaleFormat.ModelWithReal
             };
 
+            var language = ask.Language is { Length: > 0 and < 12 } code ? Phrases.Load(code) : null;
             System.Windows.Media.Visual page;
             int pages = 1;
             string summary;
@@ -1813,14 +1827,14 @@ internal sealed class WebSession
                 var parts = known.Parts!;
                 int each = DrawingRenderer.PartsPerPage(paper);
                 pages = Math.Max(1, (parts.Count + each - 1) / each);
-                page = DrawingRenderer.RenderParts(parts, Math.Clamp(ask.Page, 0, pages - 1), paper, options, DateTime.Now);
+                page = DrawingRenderer.RenderParts(parts, Math.Clamp(ask.Page, 0, pages - 1), paper, options, DateTime.Now, language);
                 summary = $"{parts.Count} object{(parts.Count == 1 ? "" : "s")}, {each} to a page on {size.Name}.";
             }
             else
             {
                 var sheet = DrawingSheet.Layout(known.Views, paper, options);
-                page = DrawingRenderer.Render(sheet, options, DateTime.Now);
-                summary = $"Scale {sheet.ScaleText} on {size.Name} - the largest {(options.FillPage ? "" : "standard ")}scale the views fit at."
+                page = DrawingRenderer.Render(sheet, options, DateTime.Now, language);
+                summary = $"Scale {sheet.ScaleText} on {size.Name} - the largest {(options.Settled().FillPage ? "" : "standard ")}scale the views fit at."
                     + (sheet.Scale < 1f / 20f ? " A part this big is small on the page: a bigger sheet draws it larger." : "");
             }
 
@@ -2116,6 +2130,7 @@ internal sealed class WebSession
         var lines = WebTools.Lines(model);
         float[]? plane = model.IsSplitMode ? [.. Numbers(model.SplitNormal), model.SplitOffset]
             : model.IsExtrudeMode ? [0, 0, 1, model.ExtrudeHeightMillimetres]
+            : model.StretchPlane is { } across ? [.. Numbers(across.Normal), across.Offset]
             : null;
 
         foreach (var client in clients)

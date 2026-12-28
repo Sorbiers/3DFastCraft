@@ -22,6 +22,7 @@ internal static class Prompt
     {
         if (Elsewhere is { } answer) return answer(text, buttons);
 
+        (text, caption) = (Lang.Of(text), Lang.Of(caption));
         var app = Application.Current;
         var owner = app?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? app?.MainWindow;
         return owner is { IsLoaded: true }

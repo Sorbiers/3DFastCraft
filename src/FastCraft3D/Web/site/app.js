@@ -6,6 +6,7 @@ import { ToolForm } from './panel.js';
 import { SketchPad } from './sketch.js';
 import { Projects, Library, titleOf, folderOf } from './pages.js';
 import { $, element, icon, switchOf } from './elements.js';
+import { language } from './lang.js';
 
 // `needs` is how many objects have to be selected, and `only` that it is not more than that.
 const shape = name => ({ label: name, icon: name, run: 'insert', arg: name });
@@ -25,7 +26,7 @@ const LOOKS = { classic: {
     tool('Fuse', 'Merge', 'fuse', 1, { tip: 'One closed solid by what is inside the parts: holes and faces through each other do not stop it' }), tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
     tool('Subtract', 'Subtract', 'subtract', 2), tool('Hollow', 'Hollow', 'hollow')],
   Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 1), tool('Edit hole', 'EditHole', 'edithole', 1, one), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
-    tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Trim', 'Trim', 'trim', 1, one),
+    tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Stretch', 'Stretch', 'stretch'), tool('Trim', 'Trim', 'trim', 1, one),
     tool('Fill up', 'FillUp', 'fillup', 1, one), tool('Repeat', 'Repeat', 'repeat'), tool('Convex hull', 'Hull', 'hull'), tool('Voronoi', 'Voronoi', 'voronoi'),
     tool('Mold', 'Mould', 'mould', 1, one), tool('Split to fit', 'SplitToFit', 'splitfit', 1, one), tool('Kit sprue', 'KitSprue', 'sprue'), tool('Corner tabs', 'CornerTabs', 'cornertabs'),
     tool('Rebuild', 'Rebuild', 'rebuild', 0), tool('Make printable', 'Rebuild', 'printable', 1, { tip: 'For a model made by an AI or a scan: scaled to a height, closed, with a flat base, on the plate' }), tool('Repair', 'Repair', 'repair', 0), tool('Surface', 'SurfaceInfo', 'surface', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
@@ -104,7 +105,7 @@ const special = group('More tools', 'MoreTools', list(SPECIAL), 4, true);
 LOOKS.advanced = {
   Insert: [group('Shapes', 'Cube', list('Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron'), 3), ...list('|,Custom,Text,Sketch,Import,|,Library')],
   Edit: [...list('Undo,Redo,|,Copy,Cut,Paste,|,Duplicate,In place,Repeat,Delete,|'),
-    group('More', 'MoreTools', list('Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,|,Simplify,Smooth,Grow / Shrink,Trim,Hollow,Extrude down,|,Color,Edit part'), 6)],
+    group('More', 'MoreTools', list('Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,|,Simplify,Smooth,Grow / Shrink,Stretch,Trim,Hollow,Extrude down,|,Color,Edit part'), 6)],
   Align: [...list('Drop to plate,Drop down,Place on face,Best face down,Align to face,Center face to face,|,Fit,Distribute,|'),
     group('Mirror', 'Mirror', list('Mirror X,Mirror Y,Mirror Z'), 3), null, group('Align', 'AlignCentre', alongAxes, 5)],
   Tools: [...list('Subtract,Intersect,Merge,|,Split,Split with connectors,Connect objects,Hole,Keyhole,Edit hole,|,Repair,Rebuild,|'),
@@ -425,7 +426,7 @@ function showRibbon() {
   const fresh = ribbonShown !== shown;
   if (fresh) {
     ribbonShown = shown;
-    for (const b of $('tabs').children) b.setAttribute('aria-selected', b.textContent === tab);
+    for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.tab === tab);
     for (const g of groupsShown) g.menu.remove();
     onRibbon = [];
     groupsShown = [];
@@ -448,6 +449,7 @@ function showRibbon() {
 function showTabs() {
   $('tabs').replaceChildren(...Object.keys(TABS).map(name => {
     const b = element('button', { type: 'button', textContent: name, onclick: () => { tab = name; showRibbon(); } });
+    b.dataset.tab = name;
     b.setAttribute('role', 'tab');
     return b;
   }));
@@ -1166,8 +1168,12 @@ function showVersions({ filed, list }) {
 // --- Blueprint: the app's drawing, made on the server and shown here as a picture -----------------
 
 const PAPERS = [['A4', 297, 210], ['A3', 420, 297], ['Letter', 279.4, 215.9], ['Tabloid', 431.8, 279.4]];
+// The places on an ESKD sheet, as the server names them, and what each is called.
+const SHEET_TEXTS = [['Designation', 'Designation'], ['Material', 'Material'], ['Organization', 'Organization'], ['DrawnBy', 'Drawn by'], ['CheckedBy', 'Checked by'],
+  ['ProductionCheck', 'Production check'], ['StandardsCheck', 'Standards check'], ['ApprovedBy', 'Approved by'], ['Date', 'Date'], ['Letter', 'Stage letter'], ['Mass', 'Mass'],
+  ['Sheet', 'Sheet number'], ['Sheets', 'Sheets in all'], ['Notes', 'Technical requirements']];
 const blueprint = {
-  settings: { parts: false, paper: 0, landscape: true, third: false, hidden: true, dims: true, every: false, small: false, overlaps: false, iso: true, fill: true, scale: 'ModelWithReal',
+  settings: { parts: false, paper: 0, landscape: true, third: false, hidden: true, dims: true, every: false, small: false, overlaps: false, iso: true, fill: true, scale: 'ModelWithReal', eskd: false, texts: {},
     ...JSON.parse(localStorage.getItem('blueprint') ?? '{}') },
   title: '', page: 0, pages: 1, asked: 0, timer: null,
   get isOpen() { return !$('blueprint').hidden; },
@@ -1186,7 +1192,8 @@ const blueprint = {
     const s = this.settings, flag = name => (s[name] ? '1' : '0');
     return `/api/blueprint/${session}?client=${me}&title=${encodeURIComponent(this.title)}&paper=${s.paper}&landscape=${flag('landscape')}&parts=${flag('parts')}`
       + `&third=${flag('third')}&hidden=${flag('hidden')}&dims=${flag('dims')}&every=${flag('every')}&small=${flag('small')}&overlaps=${flag('overlaps')}`
-      + `&iso=${flag('iso')}&fill=${flag('fill')}&scale=${s.scale}&page=${page}&dpi=${dpi}`;
+      + `&iso=${flag('iso')}&fill=${flag('fill')}&scale=${s.scale}&page=${page}&dpi=${dpi}&language=${language()}`
+      + `&eskd=${flag('eskd')}&texts=${encodeURIComponent(s.eskd ? JSON.stringify(s.texts) : '')}`;
   },
 
   /** Each change asks for the page again; only the answer to the last one asked is shown. */
@@ -1227,14 +1234,26 @@ const blueprint = {
       oninput: () => { this.title = title.value; this.soon(); } });
     const paper = element('select', { onchange: () => this.set('paper', +paper.value) }, ...PAPERS.map(([name], i) => element('option', { value: i, textContent: name })));
     paper.value = s.paper;
-    const scaled = state?.scene.scale > 1.001;
+    const scaled = state?.scene.scale > 1.001 && !(s.eskd && !s.parts);
+    const eskd = s.eskd && !s.parts;
+    // Kept as it is typed, without the panel being built again under the pointer.
+    const words = ([name, label]) => {
+      const box = element(name === 'Notes' ? 'textarea' : 'input', { maxLength: name === 'Notes' ? 1200 : 80, autocomplete: 'off', value: s.texts[name] ?? '',
+        oninput: () => { s.texts[name] = box.value; localStorage.setItem('blueprint', JSON.stringify(s)); this.soon(); } });
+      return element('label', { className: 'stack' }, label, box);
+    };
+    // Its papers are the ISO ones, and an A4 only stands.
+    if (eskd) for (const option of paper.options) option.disabled = !option.textContent.startsWith('A');
+    const lies = !eskd || PAPERS[s.paper]?.[0] === 'A3';
     $('blueprint-options').replaceChildren(element('h1', { textContent: 'Blueprint' }),
       element('h3', { textContent: 'Sheet' }), radio('parts', false, 'Drawing'), radio('parts', true, 'Parts list'),
       element('label', { className: 'stack' }, 'Title', title),
-      element('label', { className: 'stack' }, 'Paper', paper), radio('landscape', true, 'Landscape'), radio('landscape', false, 'Portrait'),
-      ...(s.parts ? [] : [element('h3', { textContent: 'Projection' }), radio('third', false, 'First angle (ISO)'), radio('third', true, 'Third angle (ASME)'),
-        element('h3', { textContent: 'Show' }), check('hidden', 'Hidden lines, dashed'), check('dims', 'Overall dimensions'), check('every', 'Every dimension'),
-        check('small', 'Hide figures too small to fit'), check('overlaps', 'Hide overlapping figures'), check('iso', 'Isometric view'), check('fill', 'Fill the page')]),
+      ...(s.parts ? [] : [element('h3', { textContent: 'Standard' }), radio('eskd', false, 'The app\'s own'), radio('eskd', true, 'GOST (ESKD)')]),
+      ...(eskd ? [element('details', { open: !!this.writing, ontoggle: e => { this.writing = e.target.open; } }, element('summary', { textContent: 'Edit sheet text...' }), ...SHEET_TEXTS.map(words))] : []),
+      element('label', { className: 'stack' }, 'Paper', paper), ...(lies ? [radio('landscape', true, 'Landscape'), radio('landscape', false, 'Portrait')] : []),
+      ...(s.parts || eskd ? [] : [element('h3', { textContent: 'Projection' }), radio('third', false, 'First angle (ISO)'), radio('third', true, 'Third angle (ASME)')]),
+      ...(s.parts ? [] : [element('h3', { textContent: 'Show' }), check('hidden', 'Hidden lines, dashed'), check('dims', 'Overall dimensions'), check('every', 'Every dimension'),
+        check('small', 'Hide figures too small to fit'), check('overlaps', 'Hide overlapping figures'), check('iso', 'Isometric view'), ...(eskd ? [] : [check('fill', 'Fill the page')])]),
       ...(scaled ? [element('h3', { textContent: 'Scale' }), radio('scale', 'ModelOnly', 'Model size'), radio('scale', 'ModelWithReal', 'Model, real in parentheses'),
         radio('scale', 'RealWithModel', 'Real, model in parentheses'), radio('scale', 'RealOnly', 'Real size')] : []),
       element('p', { id: 'blueprint-say' }),
@@ -1515,6 +1534,8 @@ $('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
 $('file').onchange = () => { add([...$('file').files]); $('file').value = ''; };
 
 $('look').onchange = () => setLook($('look').value);
+// The words are as wide as they are, and the drawing is made with them on the server.
+window.addEventListener('languagechange', () => { fitRibbon(); if (!$('blueprint').hidden) blueprint.draw(); });
 $('offer').onchange = async () => {
   const files = [...$('offer').files], again = asked;
   $('offer').value = '';

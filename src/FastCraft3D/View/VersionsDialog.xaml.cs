@@ -122,7 +122,7 @@ public partial class VersionsDialog : Window
         if (index >= versions.Count) return;
 
         // Forgetting a version cannot be undone, so it is confirmed rather than just done.
-        var answer = MessageBox.Show(this,
+        var answer = Prompt.Show(
             $"Forget the version \"{versions[index].Label}\"?\n\nThis cannot be undone.",
             "Forget version", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.OK) return;

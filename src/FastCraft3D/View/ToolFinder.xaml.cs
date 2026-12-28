@@ -43,7 +43,7 @@ public partial class ToolFinder : Window
     private void Show(string typed)
     {
         var byId = entries.ToDictionary(e => e.Tool.Id);
-        Found.ItemsSource = ToolSearch.Find(typed, [.. entries.Select(e => e.Tool)]).Select(t => byId[t.Id]).ToList();
+        Found.ItemsSource = ToolSearch.Find(typed, [.. entries.Select(e => ToolSearch.In(Lang.Now, e.Tool))]).Select(t => byId[t.Id]).ToList();
         Found.SelectedIndex = Found.Items.Count > 0 ? 0 : -1;
         if (Found.Items.Count == 0) About.Text = "Nothing here does that by that name. Try another word for it.";
     }

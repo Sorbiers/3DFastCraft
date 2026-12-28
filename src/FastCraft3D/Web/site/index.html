@@ -16,13 +16,14 @@
   <label id="project" hidden><input id="project-name" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Project name"><small></small></label>
   <div id="people"></div>
   <select id="look" aria-label="Layout" title="Classic: 3D Builder's tabs and buttons. Advanced: the app's own."><option value="classic">Classic</option><option value="advanced">Advanced</option></select>
+  <select id="language" data-own aria-label="Language" title="Language" hidden></select>
   <button id="invite-button" class="flat words">Invite</button>
   <i class="rule"></i>
   <button id="undo" class="flat" aria-label="Undo"></button>
   <button id="redo" class="flat" aria-label="Redo"></button>
 </header>
 
-<div id="ribbon" role="toolbar"></div>
+<div id="ribbon" data-as="tool" role="toolbar"></div>
 <form id="tool" hidden></form>
 
 <main>
@@ -108,7 +109,7 @@
   <button id="new-scene" type="button" class="plain">Start a project of your own</button>
 </div>
 <input id="offer" type="file" hidden>
-<input id="file" type="file" accept=".stl,.obj,.3mf,.glb" multiple hidden>
+<input id="file" type="file" accept=".stl,.obj,.3mf,.glb,.ply" multiple hidden>
 
 <section id="projects" class="page" aria-label="Projects" hidden>
   <div>

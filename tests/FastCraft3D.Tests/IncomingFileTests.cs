@@ -33,6 +33,7 @@ public class IncomingFileTests : IDisposable
     {
         Assert.True(IncomingFiles.Understood("part.stl"));
         Assert.True(IncomingFiles.Understood("part.obj"));
+        Assert.True(IncomingFiles.Understood("scan.ply"));
         Assert.True(IncomingFiles.Understood("house.3dfc"));
     }
 
