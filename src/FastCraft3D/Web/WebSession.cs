@@ -604,6 +604,7 @@ internal sealed class WebSession
             links,
             window = OfWindow,
             library = Library.Select(g => new { id = g.Id, title = g.Title, category = g.Category, about = g.Summary }),
+            shapes = ReadyShapes.All.Select(s => new { id = s.ToString(), title = ReadyShapes.Name(s), about = ReadyShapes.About(s) }),
             swatches = Palette.Swatches.Select(s => new { name = s.Name, colour = Palette.ToHex(s.Colour) }),
             version = MainViewModel.Version,
             printers = model.PrinterModels

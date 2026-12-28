@@ -38,7 +38,10 @@ public static class ThreeMf
     {
         try
         {
-            using var zip = ZipFile.OpenRead(path);
+            // Shared even for deleting: a picture is read in the background, and a file somebody removes from their
+            // collection meanwhile could not be.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var zip = new ZipArchive(file, ZipArchiveMode.Read);
             if (zip.GetEntry(ThumbnailPath) is not { } entry) return null;
 
             using var stream = entry.Open();

@@ -89,7 +89,9 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     private const string Commands = """
         Runs one command; most work on the selection.
-        Insert: insert (Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon, Tetrahedron),
+        Insert: insert (Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon, Tetrahedron, or a ready-made
+          Star, Heart, Arrow, Egg, Cove, FlaredCone, Hourglass, ToolHandle, Spring, TwistedColumn, Brilliant, Crystals,
+          Octahedron, Dodecahedron, Icosahedron, TrefoilKnot, MobiusStrip),
           custom, text, sketch, hole, library (a part's id from library()).
         Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
           colour (#RRGGBB), group, ungroup, selectall, deselect, invert, plate (number), filament (number).

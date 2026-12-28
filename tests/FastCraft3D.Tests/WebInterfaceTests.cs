@@ -606,6 +606,19 @@ public class WebInterfaceTests
     });
 
     [Fact]
+    public Task AReadyMadeShapeHasAPictureAndIsPutOnThePlateByItsName() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        var picture = await http.GetAsync("/api/shape/MobiusStrip");
+        Assert.Equal("image/png", picture.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await http.GetAsync("/api/shape/Banana")).StatusCode);
+
+        await one.Run("insert", "MobiusStrip");
+        Assert.Contains(one.Objects, o => o.GetProperty("name").GetString() == "Möbius strip");
+    });
+
+    [Fact]
     public Task ASplitFollowsItsPlaneAndTheTapeReadsBetweenTwoPoints() => WithServer(async host =>
     {
         using var http = Client(host);

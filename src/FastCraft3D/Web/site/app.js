@@ -4,7 +4,7 @@ import { View, THREE } from './scene.js';
 import { Gizmo, placing, matrixOf, snapTravel } from './gizmo.js';
 import { ToolForm } from './panel.js';
 import { SketchPad } from './sketch.js';
-import { Projects, Library, titleOf, folderOf } from './pages.js';
+import { Projects, Library, Shapes, titleOf, folderOf } from './pages.js';
 import { $, element, icon, switchOf } from './elements.js';
 import { language } from './lang.js';
 
@@ -13,7 +13,9 @@ const shape = name => ({ label: name, icon: name, run: 'insert', arg: name });
 const tool = (label, iconName, run, needs = 1, more = {}) => ({ label, icon: iconName, run, needs, ...more });
 const one = { only: true };
 const LOOKS = { classic: {
-  Insert: [{ label: 'Add', icon: 'Plus', act: () => $('file').click() }, tool('Custom', 'Custom', 'custom', 0),
+  Insert: [{ label: 'Add', icon: 'Plus', act: () => $('file').click() },
+    { label: 'Shape...', icon: 'Shape', act: () => shapes.show(), tip: 'Shapes that are hard to put together by hand: star, heart, arrow, egg, cove, spring, tool handle, brilliant, crystals, knot, Möbius strip and more' },
+    tool('Custom', 'Custom', 'custom', 0),
     ...['Cube', 'Cylinder', 'Pyramid', 'Cone', 'Sphere', 'Hexagon', 'Wedge', 'Torus', 'Tetrahedron'].map(shape),
     tool('Text', 'Text3D', 'text', 0), tool('Sketch', 'SketchLine', 'sketch', 0), { label: 'Library', icon: 'Library', act: () => library.show() }],
   Object: [tool('Duplicate', 'Duplicate', 'duplicate'), tool('Copy', 'Copy', 'copy'), tool('Cut', 'Cut', 'cut'),
@@ -103,7 +105,7 @@ const SPECIAL = 'Fill up,Convex hull,Voronoi,Cladding,Studs,Make printable,Fuse,
 const special = group('More tools', 'MoreTools', list(SPECIAL), 4, true);
 
 LOOKS.advanced = {
-  Insert: [group('Shapes', 'Cube', list('Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron'), 3), ...list('|,Custom,Text,Sketch,Import,|,Library')],
+  Insert: [group('Shapes', 'Cube', list('Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron'), 3), ...list('|,Shape...,Custom,Text,Sketch,Import,|,Library')],
   Edit: [...list('Undo,Redo,|,Copy,Cut,Paste,|,Duplicate,In place,Repeat,Delete,|'),
     group('More', 'MoreTools', list('Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,|,Simplify,Smooth,Grow / Shrink,Stretch,Trim,Hollow,Extrude down,|,Color,Edit part'), 6)],
   Align: [...list('Drop to plate,Drop down,Place on face,Best face down,Align to face,Center face to face,|,Fit,Distribute,|'),
@@ -195,6 +197,7 @@ function hear(message) {
     showSwatches(message.swatches);
     showLinks(message.links);
     library.parts = message.library ?? [];
+    shapes.all = message.shapes ?? [];
     sceneParts.get('printer').replaceChildren(...(message.printers ?? []).map(n => element('option', { value: n, textContent: n })));
     $('about-version').textContent = message.version ? `Version ${message.version}` : '';
     const name = localStorage.getItem('name');
@@ -235,6 +238,7 @@ const view = new View($('canvas'), fetchMesh);
 const form = new ToolForm($('tool'), $('panel'), { run, set: (id, value) => ask('field', { id, value }) });
 const projects = new Projects({ open: id => { location.href = `/?s=${id}`; }, fail: stopped, here: () => ({ session, client: me, project: state?.project }) });
 const library = new Library(id => run('library', id));
+const shapes = new Shapes(id => run('insert', id), () => library.show());
 const picked = () => state.objects.filter(o => state.picks.includes(o.id));
 /** Free to start something: nothing running, and no tool open here or at anybody else's. */
 const free = () => state && !state.busy && !state.tool && !state.held;
@@ -1610,11 +1614,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (document.querySelector('.pop:not([hidden])')) closePops();
     else if (library.isOpen) library.close();
+    else if (shapes.isOpen) shapes.close();
     else if (blueprint.isOpen) blueprint.close();
     else if (state?.tool && !state.busy) run('cancel');
     return;
   }
-  if (e.target.closest('input, select') || library.isOpen || blueprint.isOpen || !$('projects').hidden) return;
+  if (e.target.closest('input, select') || library.isOpen || shapes.isOpen || blueprint.isOpen || !$('projects').hidden) return;
   // By the place of the key where the layout has no Latin letters: with a Russian one on, Ctrl+Z came as another letter and did nothing.
   const key = /^Key[A-Z]$/.test(e.code) && !/^[a-z]$/i.test(e.key) ? e.code[3].toLowerCase() : e.key.toLowerCase();
   if (pad.active && !e.ctrlKey && !e.metaKey) {

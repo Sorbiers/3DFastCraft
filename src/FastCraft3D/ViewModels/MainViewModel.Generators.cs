@@ -78,7 +78,8 @@ public sealed partial class MainViewModel
     /// </summary>
     private void OpenLibrary()
     {
-        if (openPanel is { HoldsScene: false }) return;
+        if (openPanel is { Content: LibraryView }) return;
+        if (openPanel is { HoldsScene: false } other) other.Close();
 
         var view = new LibraryView(GeneratorRegistry.All.Where(g => g.Listed).ToList(), LibraryMemory.Shared, LibraryPictures.Shared)
         {

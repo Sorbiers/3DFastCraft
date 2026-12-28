@@ -7781,6 +7781,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void Insert(object? parameter)
     {
+        if ((parameter as ReadyShape? ?? ReadyShapes.Find(parameter as string)) is { } ready)
+        {
+            InsertReady(ready);
+            return;
+        }
+
         if (parameter is not PrimitiveKind kind)
         {
             if (parameter is string text && Enum.TryParse(text, out PrimitiveKind parsed)) kind = parsed;

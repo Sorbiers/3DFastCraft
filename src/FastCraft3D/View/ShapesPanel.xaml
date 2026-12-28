@@ -1,0 +1,29 @@
+<view:ToolPanel x:Class="FastCraft3D.View.ShapesPanel"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:view="clr-namespace:FastCraft3D.View"
+                Title="Shapes" HoldsScene="False">
+
+    <StackPanel>
+        <TextBlock Text="Ready-made shapes. Click one to put it on the plate, then resize it like anything else."
+                   TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,8" />
+
+        <WrapPanel x:Name="Tiles" />
+
+        <TextBlock Text="Your collection" FontWeight="SemiBold" Foreground="{DynamicResource InkHeading}" Margin="0,8,0,4" />
+        <WrapPanel x:Name="Kept" />
+        <TextBlock Text="To keep a shape of your own here, right-click it on the plate and choose Add to collection."
+                   TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" />
+
+        <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,8,4,0">
+            <StackPanel>
+                <TextBlock Text="Need it to exact numbers? Gears, threads, boxes, hinges and more are in the Library, each made to the sizes you type."
+                           TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,0,0,8" />
+                <Button x:Name="LibraryButton" Content="Open the Library" Style="{DynamicResource PanelButton}" HorizontalAlignment="Left" Click="OnLibrary"
+                        AutomationProperties.AutomationId="ShapesLibrary" />
+            </StackPanel>
+        </Border>
+
+        <Button Content="Close" IsCancel="True" Style="{DynamicResource PanelButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+    </StackPanel>
+</view:ToolPanel>

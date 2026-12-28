@@ -11,6 +11,7 @@ using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Threading;
 using FastCraft3D.Generators;
+using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
 using FastCraft3D.Io;
 using FastCraft3D.View;
@@ -198,7 +199,8 @@ public class LanguageTests
 
         // Those a list shows by the name they have in the code.
         said = said.Concat(Enum.GetNames<TextProjection>()).Concat(Enum.GetNames<PatternDirection>())
-            .Concat(Enum.GetValues<TextureKind>().Select(TextureOptions.NameOf));
+            .Concat(Enum.GetValues<TextureKind>().Select(TextureOptions.NameOf))
+            .Concat(ReadyShapes.All.SelectMany(s => new[] { ReadyShapes.Name(s), ReadyShapes.About(s) }));
 
         // Changed by the pack or, where the word is the same in both, at least in it.
         var listed = Pack(code);

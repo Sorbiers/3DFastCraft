@@ -125,6 +125,7 @@ public sealed class WebServer : IAsyncDisposable
         app.MapPost("/api/delete", (RequestDelegate)Delete);
         app.MapGet("/api/picture/{**name}", (RequestDelegate)SendPicture);
         app.MapGet("/api/library/{id}", (RequestDelegate)SendLibraryPicture);
+        app.MapGet("/api/shape/{id}", (RequestDelegate)SendShapePicture);
         app.MapGet("/api/mesh/{session}/{mesh}", (RequestDelegate)SendMesh);
         app.MapPost("/api/import/{session}", (RequestDelegate)Import);
         app.MapPost("/api/offer/{session}", (RequestDelegate)Offer);
@@ -413,6 +414,20 @@ public sealed class WebServer : IAsyncDisposable
     {
         var part = WebSession.Library.FirstOrDefault(g => g.Id == (string?)http.Request.RouteValues["id"]);
         if (part is null || await Task.Run(() => Generators.LibraryPictures.Shared.Get(part)) is not { } picture)
+        {
+            await Refuse(http, StatusCodes.Status404NotFound);
+            return;
+        }
+        http.Response.ContentType = "image/png";
+        http.Response.Headers.CacheControl = "private, max-age=86400";
+        await http.Response.Body.WriteAsync(picture);
+    }
+
+    /// <summary>One of the ready-made shapes, drawn the first time anybody looks.</summary>
+    private static async Task SendShapePicture(HttpContext http)
+    {
+        if (Geometry.ReadyShapes.Find((string?)http.Request.RouteValues["id"]) is not { } shape
+            || await Task.Run(() => View.ShapePictures.Png(shape)) is not { } picture)
         {
             await Refuse(http, StatusCodes.Status404NotFound);
             return;

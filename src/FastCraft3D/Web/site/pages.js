@@ -168,4 +168,28 @@ export class Library {
   }
 }
 
+/** The ready-made shapes: a picture and a name for each, and the way on to the Library. */
+export class Shapes {
+  constructor(choose, toLibrary) {
+    this.choose = choose;
+    this.all = [];
+    $('shapes-close').onclick = () => this.close();
+    $('shapes-library').onclick = () => { this.close(); toLibrary(); };
+  }
+
+  get isOpen() { return !$('shapes').hidden; }
+  close() { $('shapes').hidden = true; }
+
+  show() {
+    $('shapes-list').replaceChildren(...this.all.map(shape => {
+      const picture = element('img', { src: `/api/shape/${encodeURIComponent(shape.id)}`, alt: '', loading: 'lazy' });
+      picture.onerror = () => picture.replaceWith(icon('Shape'));
+      return element('li', {}, element('button', { type: 'button', title: shape.about, onclick: () => { this.close(); this.choose(shape.id); } },
+        element('span', { className: 'picture' }, picture), element('b', { textContent: shape.title })));
+    }));
+    $('shapes').hidden = false;
+    $('shapes-close').focus();
+  }
+}
+
 export { titleOf, folderOf };

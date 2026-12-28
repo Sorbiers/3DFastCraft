@@ -272,7 +272,7 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #library-list h2 { margin: 26px 0 0; font-size: 15px; }
 #library-list .cards { margin-top: 10px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; list-style: none; margin: 28px 0 0; padding: 0; }
-#library .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+#library .cards, #shapes .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .cards li { position: relative; display: grid; }
 .cards li > button:first-child { display: grid; gap: 4px; align-content: start; width: 100%; padding: 10px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
 .cards li > button:first-child:hover { border-color: var(--blue); }

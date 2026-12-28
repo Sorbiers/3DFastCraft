@@ -805,6 +805,8 @@
             <MenuItem Header="Repair" Command="{Binding RepairCommand}" />
             <Separator />
             <MenuItem Header="History of this object..." Tag="History" Command="{Binding SessionCommand}" />
+            <MenuItem Header="Add to collection" Command="{Binding AddToCollectionCommand}"
+                      ToolTip="Keeps it under Shape... on the Insert tab, to put on the plate in any project" />
             <MenuItem Header="Export selection..." Command="{Binding ExportSelectionCommand}" />
         </ContextMenu>
 
@@ -877,6 +879,9 @@
                                 Command="{Binding InsertCommand}" CommandParameter="Tetrahedron" />
                     </view:RibbonGroup>
                     <Separator Margin="8,0" />
+                    <Button Style="{StaticResource ToolButton}" Content="Shape..." Tag="{StaticResource IconShape}"
+                            Command="{Binding OpenShapesCommand}" MinWidth="64" AutomationProperties.AutomationId="Shapes"
+                            ToolTip="Shapes that are hard to put together by hand: star, heart, arrow, egg, cove, spring, tool handle, brilliant, crystals, knot, Möbius strip and more" />
                     <Button Style="{StaticResource ToolButton}" Content="Custom" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconCustom}"
                             Command="{Binding InsertCustomCommand}" MinWidth="70"
                             ToolTip="A cube, cylinder, cone, sphere or torus with its size, segments and roundness chosen before it is made - more segments for a smoother shape" />
@@ -1456,6 +1461,9 @@
                         <Button Style="{StaticResource ClassicButton}" Content="Add" Tag="{StaticResource IconPlus}"
                                 Command="{Binding ImportCommand}" ToolTip="Bring in an STL, an OBJ, a 3MF or another project - its objects join what is already on the plate (Ctrl+I)" />
                         <Separator />
+                        <Button Style="{StaticResource ClassicButton}" Content="Shape..." Tag="{StaticResource IconShape}"
+                                Command="{Binding OpenShapesCommand}"
+                                ToolTip="Shapes that are hard to put together by hand: star, heart, arrow, egg, cove, spring, tool handle, brilliant, crystals, knot, Möbius strip and more" />
                         <Button Style="{StaticResource ClassicButton}" Content="Custom" Tag="{StaticResource IconCustom}"
                                 Command="{Binding InsertCustomCommand}"
                                 ToolTip="A cube, cylinder, cone, sphere or torus with its size, segments and roundness chosen before it is made" />
