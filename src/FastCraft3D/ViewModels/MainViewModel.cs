@@ -2236,11 +2236,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public bool HasOpenPanel => openPanel is not null;
 
-    /// <summary>A tool's panel is open and the scene stands down for it - any panel but the Library.</summary>
+    /// <summary>A tool's panel is open and the scene stands down for it - any panel but the Library and Shape...</summary>
     public bool PanelHoldsScene => openPanel is { HoldsScene: true };
 
-    /// <summary>The object's properties give way to a tool's panel, which needs the room.</summary>
-    public bool PropertiesVisible => openPanel is null;
+    /// <summary>The panel open when it is a tool's, and when it only lists things to put on the plate. Shown in places of their own.</summary>
+    public ToolPanel? HeldPanel => PanelHoldsScene ? openPanel : null;
+
+    public ToolPanel? BrowsePanel => PanelHoldsScene ? null : openPanel;
+
+    public bool IsBrowsing => BrowsePanel is not null;
+
+    /// <summary>The object's properties give way to a tool's panel, which needs the room and has the object in hand.</summary>
+    public bool PropertiesVisible => !PanelHoldsScene;
 
     /// <summary>
     /// Where a <see cref="ToolPanel"/> shows itself. The tool has the object in hand while it is
@@ -2254,6 +2261,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(HasOpenPanel));
         Raise(nameof(PropertiesVisible));
         Raise(nameof(PanelHoldsScene));
+        Raise(nameof(HeldPanel));
+        Raise(nameof(BrowsePanel));
+        Raise(nameof(IsBrowsing));
         Raise(nameof(IsToolRunning));
         RaiseToolInHand();
         Raise(nameof(ShowManipulatorBar));
@@ -9916,14 +9926,24 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task RunBoolean(object? parameter)
     {
-        if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, true, out op))) return;
+        if (await Boolean(parameter) is not { } toFuse) return;
+
+        // What stands if the panel is closed without fusing.
+        Status = "Not merged - nothing was changed";
+        await Fuse(toFuse, separately: false);
+    }
+
+    /// <summary>The boolean itself. Hands back the parts when they are to be fused instead, which waits for this to be over.</summary>
+    private async Task<List<SceneObject>?> Boolean(object? parameter)
+    {
+        if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, true, out op))) return null;
 
         // In the order they were picked: for a subtraction the first is the one kept, and
         // which that is can only come from the order the clicks were made in.
         var selection = Scene.SelectionInPickOrder;
-        if (selection.Count < 2) return;
+        if (selection.Count < 2) return null;
 
-        if (IsBusy) return;
+        if (IsBusy) return null;
 
         var token = StartWork(op.ToString());
         try
@@ -9961,7 +9981,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     if (sure != MessageBoxResult.Yes)
                     {
                         Status = $"{awkward.Name} was not grown - a clearance is not exact on it";
-                        return;
+                        return null;
                     }
                 }
             }
@@ -9969,13 +9989,27 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             if (op == BooleanOp.Subtract)
             {
                 await SubtractFromEach(targets, cutters, clearance, token);
-                return;
+                return null;
             }
 
-            var meshes = selection.Select(o => o.ToWorldMesh()).ToList();
+            var given = selection.Select(o => o.ToWorldMesh()).ToList();
+            var meshes = await Task.Run(() => given.Select(m => Joining.Mended(m, token)).ToList());
 
+            // A part that is still open has no inside to merge. The old engine tries for minutes and hands back
+            // something torn, so what does work on it is offered first.
+            var open = op == BooleanOp.Union ? selection.Where((_, i) => !meshes[i].CheckHealth().IsWatertight).ToList() : [];
+            if (open.Count > 0 && WantsFuse(open.Count == 1 ? $"{open[0].Name} is not a closed solid." : $"{open.Count} of these are not closed solids."))
+                return [.. selection];
+
+            var joined = new Joined(new Mesh(), 1, 0f);
             var result = await Task.Run(() =>
             {
+                if (op == BooleanOp.Union)
+                {
+                    joined = Joining.Merge(meshes, token);
+                    return MeshHealer.Heal(joined.Mesh, token: token).Mesh;
+                }
+
                 var accumulator = meshes[0];
                 for (int i = 1; i < meshes.Count; i++)
                     // Locally where the cutter is small: drilling a 10 mm hole in a 300,000
@@ -9998,8 +10032,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 Prompt.Show(
                     "That operation left no geometry behind.",
                     "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                return null;
             }
+
+            // Not asked twice: with an open part among them the answer was no a moment ago.
+            if (op == BooleanOp.Union && open.Count == 0 && !result.CheckHealth().IsWatertight && WantsFuse("These parts did not merge into a closed solid."))
+                return [.. selection];
 
             var combined = new SceneObject(Scene.UniqueName(op.ToString()), result)
             {
@@ -10012,7 +10050,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             RefreshSelection();
 
             var health = result.CheckHealth();
-            Status = $"{op}: {health.TriangleCount:N0} triangles, {health.Describe()}";
+            Status = joined is { Pieces: > 1, Apart: > 0f }
+                ? $"Merged into one object, but in {joined.Pieces} pieces: the parts do not touch. The gap is {joined.Apart:0.##} mm."
+                : $"{op}: {health.TriangleCount:N0} triangles, {health.Describe()}";
         }
         catch (Exception abort) when (WasAborted(abort))
         {
@@ -10027,6 +10067,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             EndWork();
         }
+
+        return null;
     }
 
     /// <summary>
@@ -10050,11 +10092,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         // Grown once. Every target is cut by the same tools, and growing them per target would be
         // the same arithmetic on the same meshes as many times as there are parts.
-        var tools = cutters.Select(c => c.ToWorldMeshGrown(clearance)).ToList();
-        var subjects = targets.Select(o => o.ToWorldMesh()).ToList();
+        var grown = cutters.Select(c => c.ToWorldMeshGrown(clearance)).ToList();
+        var whole = targets.Select(o => o.ToWorldMesh()).ToList();
 
         var results = await Task.Run(() =>
         {
+            var tools = grown.Select(m => Joining.Mended(m, token)).ToList();
+            var subjects = whole.Select(m => Joining.Mended(m, token)).ToList();
             var cut = new List<Mesh>(subjects.Count);
             foreach (var subject in subjects)
             {
@@ -10067,7 +10111,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     // Locally where the cutter is small: a pin against a scan is a thousandth of
                     // it, and the whole engine would build a tree over the other nine hundred and
                     // ninety.
-                    worked = LocalCsg.Apply(worked, tool, BooleanOp.Subtract, token);
+                    worked = Joining.Cut(worked, tool, token);
 
                     // Mended before it is handed on. A boolean splits one polygon without always
                     // splitting the one beside it, which leaves the two sides of an edge
@@ -10762,29 +10806,30 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     + "A mesh whose surface passes through itself has no well-defined inside, and "
                     + "patching it piece by piece tears more than it closes." + Environment.NewLine + Environment.NewLine
                     + alsoTried;
-                return;
             }
-
-            Undo.Execute(new ReplaceObjectsCommand("Repair", replaced, produced));
-            RefreshSelection();
-
-            Status = beyond == 0
-                ? $"Repaired {fixedUp} of {replaced.Count} object(s)"
-                : $"Repaired {fixedUp} object(s); {beyond} beyond mending and left alone";
-
-            // Said only when it did something. It is not a setting and not a choice, but it does
-            // explain why a repair that used to fail now takes longer and works.
-            if (byWindows > 0)
-                Status += byWindows == replaced.Count && replaced.Count == 1
-                    ? " - by Windows' own repair engine"
-                    : $" - {byWindows} of them by Windows' own repair engine";
-
-            var open = targets.Where(o => !replaced.Contains(o))
-                .Concat(produced.Where(o => !o.Mesh.CheckHealth().IsWatertight)).ToList();
-            if (open.Count > 0)
+            else
             {
-                stillOpen = open;
-                said = Status + "." + Environment.NewLine + Environment.NewLine;
+                Undo.Execute(new ReplaceObjectsCommand("Repair", replaced, produced));
+                RefreshSelection();
+
+                Status = beyond == 0
+                    ? $"Repaired {fixedUp} of {replaced.Count} object(s)"
+                    : $"Repaired {fixedUp} object(s); {beyond} beyond mending and left alone";
+
+                // Said only when it did something. It is not a setting and not a choice, but it does
+                // explain why a repair that used to fail now takes longer and works.
+                if (byWindows > 0)
+                    Status += byWindows == replaced.Count && replaced.Count == 1
+                        ? " - by Windows' own repair engine"
+                        : $" - {byWindows} of them by Windows' own repair engine";
+
+                var open = targets.Where(o => !replaced.Contains(o))
+                    .Concat(produced.Where(o => !o.Mesh.CheckHealth().IsWatertight)).ToList();
+                if (open.Count > 0)
+                {
+                    stillOpen = open;
+                    said = Status + "." + Environment.NewLine + Environment.NewLine;
+                }
             }
         }
         catch (Exception abort) when (WasAborted(abort))

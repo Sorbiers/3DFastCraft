@@ -781,6 +781,16 @@
             <Setter Property="Margin" Value="2,1,2,3" />
             <Setter Property="CornerRadius" Value="1" />
         </Style>
+        <!-- Beside the title of a panel still being proved out. The same yellow in the dark. -->
+        <Style x:Key="BetaBadge" TargetType="Border">
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="#FFF3C969" />
+            <Setter Property="BorderBrush" Value="#FFC79A1E" />
+            <Setter Property="TextElement.Foreground" Value="#FF5C4708" />
+        </Style>
         <!-- Right-click on an object, in the view or the list: what is done to the selection most,
              not the ribbon again. A fresh one for each owner, since the list keeps its own. The
              Plate and Filament lists are filled as it opens; the items with a tag are found by it. -->
@@ -3227,20 +3237,19 @@
                 <!-- A tool's settings: Custom, Stair, Repeat, Smooth, Round, Simplify, Hollow, Rebuild,
                      Mould, Twist, Taper and Bend. See View/ToolPanel. -->
                 <Border view:ToolStrip.IsSection="True" Padding="10" Margin="0,10,0,0" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}"
-                        Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}"
+                        Visibility="{Binding PanelHoldsScene, Converter={StaticResource BoolToVisibility}}"
                         BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
                     <view:ColumnFlow>
                         <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock Text="{Binding OpenPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding HeldPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <!-- Still being proved out. See ToolPanel.IsBeta. -->
-                            <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="8"
-                                    Background="#FFF3C969" BorderBrush="#FFC79A1E" BorderThickness="1"
-                                    Visibility="{Binding OpenPanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
+                            <Border Style="{StaticResource BetaBadge}"
+                                    Visibility="{Binding HeldPanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
                                     ToolTip="This tool is new and still being proved out. It works, and it is worth checking what it gives you before you print it.">
-                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" Foreground="#FF5C4708" />
+                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" />
                             </Border>
                         </StackPanel>
-                        <ContentControl Content="{Binding OpenPanel}" Focusable="False" view:ColumnFlow.Span="True" />
+                        <ContentControl Content="{Binding HeldPanel}" Focusable="False" view:ColumnFlow.Span="True" />
                     </view:ColumnFlow>
                 </Border>
 
@@ -3879,6 +3888,26 @@
                                 </StackPanel>
                             </StackPanel>
                         </Expander>
+                    </StackPanel>
+                </Border>
+
+                <!-- The Library and Shape..., which only list what there is. Under the selection's properties and
+                     not instead of them: the plate is worked on beside these, and its numbers were out of reach
+                     until the list was closed. In the side panel in Classic too, since a page of pictures is no
+                     row of a tool bar. -->
+                <Border Padding="10" Margin="0,10,0,0" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}"
+                        Visibility="{Binding IsBrowsing, Converter={StaticResource BoolToVisibility}}"
+                        BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="{Binding BrowsePanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource BetaBadge}"
+                                    Visibility="{Binding BrowsePanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="This tool is new and still being proved out. It works, and it is worth checking what it gives you before you print it.">
+                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                        <ContentControl Content="{Binding BrowsePanel}" Focusable="False" />
                     </StackPanel>
                 </Border>
 

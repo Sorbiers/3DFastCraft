@@ -91,6 +91,15 @@ public partial class MainViewModel
     }
 
     /// <summary>
+    /// Asked when a merge cannot come out closed. Asked and not done, for the same reason as Repair's: Fuse loses
+    /// detail finer than its setting. A no goes on to merge them as well as can be.
+    /// </summary>
+    private static bool WantsFuse(string why) => Prompt.Show(
+        why + " Fuse can still make them one: it works out what is inside and builds a fresh surface round it. "
+        + "Detail finer than the setting it asks for is lost." + Environment.NewLine + Environment.NewLine + "Open Fuse for them?",
+        "Merge", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes;
+
+    /// <summary>
     /// After Repair has done what it can: the objects still open, offered to Fuse one by one. Asked,
     /// because Fuse rebuilds the surface and loses detail finer than its setting, which a repair
     /// must never do unasked.

@@ -195,6 +195,26 @@ public class ReadyShapesTests
         Assert.IsType<LibraryView>(model.OpenPanel!.Content);
     });
 
+    /// <summary>They only list things, and the numbers of what is selected were out of reach until they were closed.</summary>
+    [Fact]
+    public void AnObjectsPropertiesStayBesideTheShapesAndTheLibrary() => WithModel(model =>
+    {
+        model.InsertCommand.Execute("Cube");
+        foreach (var open in new[] { model.OpenShapesCommand, model.OpenLibraryCommand })
+        {
+            open.Execute(null);
+            Assert.True(model.PropertiesVisible);
+            Assert.True(model.NothingInHand);
+            Assert.Same(model.OpenPanel, model.BrowsePanel);
+            Assert.Null(model.HeldPanel);
+        }
+
+        model.ShowPanel(new ToolPanel { Title = "Smooth" });
+        Assert.False(model.PropertiesVisible);
+        Assert.Same(model.OpenPanel, model.HeldPanel);
+        Assert.Null(model.BrowsePanel);
+    });
+
     // --- The collection ----------------------------------------------------------------------------
 
     private static List<Button> Kept(MainViewModel model) => ((WrapPanel)((ShapesPanel)model.OpenPanel!).FindName("Kept")).Children.OfType<Button>().ToList();

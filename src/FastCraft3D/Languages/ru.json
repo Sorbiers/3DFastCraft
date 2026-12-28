@@ -4690,6 +4690,12 @@
     "{0} is in your collection: Insert, Shape...": "{0} теперь в вашей коллекции: Вставка, Фигура...",
     "{0} could not be added to your collection: {1}": "Не удалось добавить {0} в коллекцию: {1}",
     "{0} could not be opened: {1}": "Не удалось открыть {0}: {1}",
-    "There is nothing in {0}": "В {0} ничего нет"
+    "There is nothing in {0}": "В {0} ничего нет",
+    "Merged into one object, but in {0} pieces: the parts do not touch. The gap is {1} mm.": "Объединено в один объект, но из {0} кусков: детали не касаются. Зазор {1} мм.",
+    "Not merged - nothing was changed": "Не объединено - ничего не изменилось",
+    "{0} is not a closed solid.": "{0}: это не замкнутое тело.",
+    "{0} of these are not closed solids.": "Среди них незамкнутых тел: {0}.",
+    "These parts did not merge into a closed solid.": "Из этих деталей не вышло замкнутого тела.",
+    "{0} Fuse can still make them one: it works out what is inside and builds a fresh surface round it. Detail finer than the setting it asks for is lost. Open Fuse for them?": "{0:t} «Сплавить» всё же сделает из них одно: инструмент определит, что внутри, и построит вокруг новую поверхность. Детали мельче заданного значения потеряются. Открыть «Сплавить»?"
   }
 }

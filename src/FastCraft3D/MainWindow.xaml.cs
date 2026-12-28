@@ -1917,7 +1917,11 @@ public partial class MainWindow : Window
         // Anywhere else a click, not a drag, is the menu: on an object, for the selection; on the plate, for the plate.
         if (!viewModel.IsSketchMode && viewModel.NothingInHand && IsClick(e.GetPosition(View), rightPressScreen))
         {
-            OpenViewMenu(e.GetPosition(View));
+            // Once the release has been all the way round. The camera's pan starts on the press and has the mouse,
+            // and an open menu takes it: opened from here, the camera never heard the button come up, and after the
+            // menu had closed the whole plate went about with the pointer.
+            var at = e.GetPosition(View);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => OpenViewMenu(at));
             return;
         }
 

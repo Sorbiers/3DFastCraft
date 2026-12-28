@@ -4690,6 +4690,12 @@
     "{0} is in your collection: Insert, Shape...": "{0} est dans votre collection : Insertion, Forme...",
     "{0} could not be added to your collection: {1}": "Impossible d'ajouter {0} à votre collection : {1}",
     "{0} could not be opened: {1}": "Impossible d'ouvrir {0} : {1}",
-    "There is nothing in {0}": "Il n'y a rien dans {0}"
+    "There is nothing in {0}": "Il n'y a rien dans {0}",
+    "Merged into one object, but in {0} pieces: the parts do not touch. The gap is {1} mm.": "Réunies en un seul objet, mais en {0} morceaux : les pièces ne se touchent pas. L'écart est de {1} mm.",
+    "Not merged - nothing was changed": "Pas de fusion - rien n'a changé",
+    "{0} is not a closed solid.": "{0} n'est pas un solide fermé.",
+    "{0} of these are not closed solids.": "{0} d'entre elles ne sont pas des solides fermés.",
+    "These parts did not merge into a closed solid.": "Ces pièces n'ont pas donné un solide fermé.",
+    "{0} Fuse can still make them one: it works out what is inside and builds a fresh surface round it. Detail finer than the setting it asks for is lost. Open Fuse for them?": "{0:t} Fondre peut tout de même n'en faire qu'une : l'outil détermine l'intérieur et refait une surface autour. Les détails plus fins que le réglage demandé sont perdus. Ouvrir Fondre pour elles ?"
   }
 }
