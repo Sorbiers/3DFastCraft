@@ -4,7 +4,7 @@
 - **Not released.** The next release is after 8 January 2027. Do not publish builds, pictures or this list.
 - **Version number:** the app has to say **5.1.0**, in About. If it says 5.0.1, the build is an old one: run `build.bat` again.
 - **Build:** close the app, run `build.bat`, start `build\3DFastCraft.exe`. Keep the `Languages` and `Step` folders beside it.
-- **Automated tests:** all 3,575 pass on `a170210`. After it only the version number and this file were changed.
+- **Automated tests:** all 3,585 pass on `f32340d`. After it only this file was changed.
 - **Not checked by hand:** most of what is new since 28 December has only been seen in pictures made by the tests. Please look at
   it in the running app: the mouse, dragging, the dark theme, 125 % and 150 % screen scaling.
 
