@@ -60,6 +60,35 @@ public sealed class PlanView : FrameworkElement
         }
     }
 
+    /// <summary>Each opening with its number, for a picture of a plan to be talked about.</summary>
+    private bool numbered;
+
+    /// <summary>A plan with its numbers as a picture, so many pixels on its longer side.</summary>
+    internal static byte[] Png(HousePlan plan, Io.PictureReader.Shown picture, int longer)
+    {
+        var copy = new BitmapImage();
+        copy.BeginInit();
+        copy.CacheOption = BitmapCacheOption.OnLoad;
+        copy.StreamSource = new System.IO.MemoryStream(picture.Png);
+        copy.EndInit();
+
+        double by = (double)longer / Math.Max(plan.Ink.Width, plan.Ink.Height);
+        var size = new Size(Math.Ceiling(plan.Ink.Width * by) + 24, Math.Ceiling(plan.Ink.Height * by) + 24);
+        var view = new PlanView { numbered = true };
+        view.Show(copy, plan);
+        view.Measure(size);
+        view.Arrange(new Rect(size));
+        view.UpdateLayout();
+
+        var drawn = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+        drawn.Render(view);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(drawn));
+        using var png = new System.IO.MemoryStream();
+        encoder.Save(png);
+        return png.ToArray();
+    }
+
     public static Brush BrushOf(OpeningKind kind) => new SolidColorBrush(ColorOf(kind));
 
     private static Color ColorOf(OpeningKind kind) => kind switch
@@ -120,6 +149,20 @@ public sealed class PlanView : FrameworkElement
                 var edge = new Pen(new SolidColorBrush(ColorOf(kind)), over ? 3 : 1.5);
                 if (kind == OpeningKind.Open) edge.DashStyle = DashStyles.Dash;
                 to.DrawGeometry(Clear(ColorOf(kind), (byte)(kind == OpeningKind.Open ? 0x30 : over ? 0xFF : 0xC0)), edge, shape);
+            }
+        }
+
+        if (numbered && plan.Now is not null)
+        {
+            int n = 0;
+            foreach (var (opening, kind) in plan.InOrder())
+            {
+                var number = new FormattedText($"{++n}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 17, Brushes.Black, 1);
+                var at = On(opening.Middle);
+                double round = Math.Max(13, number.Width / 2 + 6);
+                to.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(ColorOf(kind)), 3), at, round, round);
+                to.DrawText(number, new Point(at.X - number.Width / 2, at.Y - number.Height / 2));
             }
         }
 

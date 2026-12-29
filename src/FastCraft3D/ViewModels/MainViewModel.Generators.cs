@@ -33,16 +33,12 @@ public sealed partial class MainViewModel
 
     public IReadOnlyList<Generator> Generators => GeneratorRegistry.All;
 
-    /// <summary>The last of the Library's entries used that opens a tool of its own.</summary>
-    internal string? LastToolUsed { get; private set; }
-
     /// <summary>
     /// Puts an entry that opens a tool of its own under Recently used. Those do not come through InsertGenerated,
     /// which does it for all the others, and so were never there however often they were used.
     /// </summary>
     private void UsedFromLibrary(string id)
     {
-        LastToolUsed = id;
         if (!LeavesTheComputerAlone) LibraryMemory.Shared.Used(id);
     }
 
@@ -95,7 +91,7 @@ public sealed partial class MainViewModel
         EditGeneratedCommand.Execute(null);
     }
 
-    private Printer CurrentPrinter => printer ??= PrinterProfile.Load();
+    internal Printer CurrentPrinter => printer ??= PrinterProfile.Load();
 
     /// <summary>
     /// Shows the catalogue and leaves it open rather than waiting on it: it only lists things, so

@@ -22,6 +22,23 @@ public sealed record HouseOptions(HouseHeights Heights, float WidestDoor, float 
     public static HouseOptions Default { get; } = new(HouseHeights.Default, 1300f, 2f);
 }
 
+/// <summary>A house as it goes on the plate, with what it was made to.</summary>
+/// <param name="LeftOpen">How many openings were too small for a door or a window.</param>
+/// <param name="HasNoFloor">A floor was asked for and there is none, since the walls close round no room.</param>
+public sealed record HouseMade(Mesh House, IReadOnlyList<HouseFitting> Fittings, int LeftOpen, bool HasNoFloor, HouseOptions Options, float Scale, string Name)
+{
+    /// <summary>Takes a while. Throws a <see cref="Refusal"/> saying why where nothing can be made.</summary>
+    public static HouseMade Of(HousePlan plan, HouseOptions asked, float scale, Printer printer, string name)
+    {
+        int left = 0;
+        // The doors and windows first: the wall round an arched one is part of the house.
+        List<HouseFitting> fitted = asked.Filling == HouseFilling.None ? []
+            : plan.Fit(scale, asked.Heights, asked.Floor > 0f && plan.HasRooms ? asked.Floor : 0f, printer, asked.Glass, asked.Filling == HouseFilling.Flat, out left, asked.Styles);
+        var house = plan.Build(scale, asked.Heights, asked.Floor, out bool open, fitted);
+        return new HouseMade(house, fitted, left, open, asked, scale, name);
+    }
+}
+
 /// <summary>What has a type of its own in a house.</summary>
 public enum HousePart { Window, OutsideDoor, InsideDoor }
 
@@ -82,15 +99,9 @@ public partial class HousePlanDialog : Window
     }
 
     /// <summary>The house, once it has been added.</summary>
-    public Mesh? House { get; private set; }
+    public HouseMade? Made { get; private set; }
 
-    /// <summary>The doors and windows made for it, and how many openings were too small for one.</summary>
-    public IReadOnlyList<HouseFitting> Fittings { get; private set; } = [];
-    public int LeftOpen { get; private set; }
-
-    public HouseOptions Options { get; private set; } = HouseOptions.Default;
-    public float ModelScale { get; private set; } = 1f;
-    public string PlanName { get; private set; } = "";
+    private string name = "";
 
     /// <summary>The last search or the last build, to be waited on.</summary>
     internal Task Work { get; private set; } = Task.CompletedTask;
@@ -101,7 +112,7 @@ public partial class HousePlanDialog : Window
     private void Take(PictureReader.Shown picture)
     {
         plan = new HousePlan(picture.Ink) { WidestDoor = Length(WidestBox) ?? HouseOptions.Default.WidestDoor };
-        PlanName = Path.GetFileNameWithoutExtension(picture.Name);
+        name = Path.GetFileNameWithoutExtension(picture.Name);
         NameText.Text = picture.Name;
         MeasureCheck.IsChecked = false;
 
@@ -412,17 +423,8 @@ public partial class HousePlanDialog : Window
         FoundText.Text = "Building the house...";
         try
         {
-            bool open = false;
-            int left = 0;
-            (House, Fittings) = await Task.Run(() =>
-            {
-                // The doors and windows first: the wall round an arched one is part of the house.
-                List<HouseFitting> fitted = asked.Filling == HouseFilling.None ? []
-                    : plan.Fit(scale, asked.Heights, asked.Floor > 0f && plan.HasRooms ? asked.Floor : 0f, printer, asked.Glass, asked.Filling == HouseFilling.Flat, out left, styles);
-                return (plan.Build(scale, asked.Heights, asked.Floor, out open, fitted), fitted);
-            });
-            LeftOpen = left;
-            (Options, ModelScale, HasNoFloor) = (asked, scale, open);
+            var its = plan;
+            Made = await Task.Run(() => HouseMade.Of(its, asked, scale, printer, name));
             if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;
         }
         catch (Exception ex)
@@ -437,7 +439,4 @@ public partial class HousePlanDialog : Window
             IsEnabled = true;
         }
     }
-
-    /// <summary>A floor was asked for and there is none, since the walls close round no room.</summary>
-    public bool HasNoFloor { get; private set; }
 }

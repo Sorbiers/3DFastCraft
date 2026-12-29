@@ -124,6 +124,24 @@ public sealed partial class HousePlan(Greyscale ink)
         }
     }
 
+    /// <summary>The openings in the order they are read in on the picture, from the top and from the left, for each to have a number. What is told of one does not move the others.</summary>
+    public IReadOnlyList<(PlanOpening Opening, OpeningKind Kind)> InOrder()
+    {
+        float row = MathF.Max(1f, Ink.Height / 24f);
+        return Openings().OrderBy(o => MathF.Round(o.Opening.Middle.Y / row)).ThenBy(o => o.Opening.Middle.X).ToList();
+    }
+
+    /// <summary>Says what an opening is.</summary>
+    public void Tell(PlanOpening opening, OpeningKind kind) => told[opening] = kind;
+
+    /// <summary>How large the whole house is over its walls, across or down the picture; the first of the two that is known.</summary>
+    public void MeasureWhole(float? wide, float? deep)
+    {
+        var samples = Size / PerSample;
+        if (wide is { } w) Measure(Vector2.Zero, new(samples.X, 0), w);
+        else if (deep is { } d) Measure(Vector2.Zero, new(0, samples.Y), d);
+    }
+
     /// <summary>A click on an opening: a door becomes a window, a window an open passage, that a wall, and a wall a door.</summary>
     public OpeningKind Change(PlanOpening opening)
     {

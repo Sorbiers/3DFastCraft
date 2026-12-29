@@ -1926,6 +1926,23 @@ internal sealed class WebSession
         Unsaved();
     }
 
+    /// <summary>Puts a house made from a plan on the plate. False when a tool is open or somebody else holds the scene.</summary>
+    internal Task<bool> AddHouse(string? client, FastCraft3D.View.HouseMade house) => On(() =>
+    {
+        if (clients.FirstOrDefault(c => c.Id == client) is not { } by || !MayStart(by) || model.IsToolInHand) return false;
+
+        As(by, () => model.AddHouse(house));
+        Learn(by);
+        Changed();
+        return true;
+    });
+
+    /// <summary>A plan with what was found on it, each opening with its number. Drawn here since it is WPF that draws.</summary>
+    internal Task<byte[]> PlanPicture(Generators.Buildings.HousePlan plan, PictureReader.Shown picture) => On(() => FastCraft3D.View.PlanView.Png(plan, picture, 1200));
+
+    internal Task<(float Width, float Depth)> PlateSize() => On(() => (model.PlateWidth, model.PlateDepth));
+    internal Task<Generators.Printer> PrinterInUse() => On(() => model.CurrentPrinter);
+
     public Task Import(string? client, string path) => On(() =>
     {
         if (clients.FirstOrDefault(c => c.Id == client) is not { } by || !MayStart(by) || model.IsToolInHand) return false;

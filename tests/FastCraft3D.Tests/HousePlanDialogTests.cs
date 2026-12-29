@@ -74,8 +74,7 @@ public class HousePlanDialogTests
         add.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         SketchPictureTests.Finish(() => dialog.Work);
         var model = new MainViewModel { LeavesTheComputerAlone = true };
-        model.AddHouse(dialog);
-        Assert.Equal(new HouseFromPlan().Id, model.LastToolUsed); // so it is among the Recently used
+        model.AddHouse(dialog.Made!);
         var house = model.Scene.Objects[0];
         Assert.StartsWith("my flat", house.Name);
         // With it a door and three windows, each of those with its glass, all in the one assembly.
@@ -139,11 +138,11 @@ public class HousePlanDialogTests
         dialog.Take(HousePart.InsideDoor, ((Door.Settings)dialog.StyleDialog(HousePart.InsideDoor)!.Settings.Current) with { Leaf = DoorLeaf.Plain });
         ((Button)dialog.FindName("AddButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         SketchPictureTests.Finish(() => dialog.Work);
-        Assert.All(dialog.Fittings, f => Assert.True(f.Settings is FastCraft3D.Generators.Buildings.Window.Settings { Type: WindowType.Sliding, Glass: false }
+        Assert.All(dialog.Made!.Fittings, f => Assert.True(f.Settings is FastCraft3D.Generators.Buildings.Window.Settings { Type: WindowType.Sliding, Glass: false }
             || f.Settings is Door.Settings door && door.Leaf == (f.Outside ? DoorLeaf.Glazed : DoorLeaf.Plain)));
-        Assert.Equal(4, dialog.Fittings.Count);
-        Assert.NotNull(dialog.Options.Styles?.InsideDoors);
-        Assert.Equal([false, true], dialog.Fittings.Where(f => f.Kind == OpeningKind.Door).Select(f => f.Outside).Order());
+        Assert.Equal(4, dialog.Made!.Fittings.Count);
+        Assert.NotNull(dialog.Made!.Options.Styles?.InsideDoors);
+        Assert.Equal([false, true], dialog.Made!.Fittings.Where(f => f.Kind == OpeningKind.Door).Select(f => f.Outside).Order());
     });
 
     /// <summary>The front of it is drawn as its settings change, standing up however it is to be printed. FC_RIBBON names a folder for pictures.</summary>
@@ -192,7 +191,7 @@ public class HousePlanDialogTests
         ((Button)dialog.FindName("AddButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         SketchPictureTests.Finish(() => dialog.Work);
         var model = new MainViewModel { LeavesTheComputerAlone = true };
-        model.AddHouse(dialog);
+        model.AddHouse(dialog.Made!);
         Assert.Equal(5, model.Scene.Objects.Count);
         var house = model.Scene.Objects[0];
         var lying = model.Scene.Objects.Skip(1).ToList();

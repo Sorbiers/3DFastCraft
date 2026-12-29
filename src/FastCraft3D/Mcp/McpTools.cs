@@ -82,6 +82,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           roofs... - do not build it from cubes: library("box") to find the part, part_settings(id)
           to read what it takes, then make(id, {label: value, ...}, file) makes it, checks it and
           saves it in one call. Choices are given by their names. Settings left out are at their defaults.
+        - A house from a picture of its floor plan: read_plan(file) shows what it finds, with a number for every door
+          and window; make_house(file, openings, scale, ...) builds it with those put right. Do not build it wall by wall.
         - When something is refused, the reason is in the result's notices or status. Do not repeat
           the same call; change what it says is wrong, or undo.
         - save_file writes STL, 3MF or OBJ. photo makes a picture to show the person when the work is done.

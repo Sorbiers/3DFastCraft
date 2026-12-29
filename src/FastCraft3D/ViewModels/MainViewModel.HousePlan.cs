@@ -37,20 +37,20 @@ public sealed partial class MainViewModel
         }
 
         var dialog = new HousePlanDialog(picture, lastHouse, modelScale, ModelScales, (plateWidth, plateDepth), CurrentPrinter) { Owner = System.Windows.Application.Current?.MainWindow };
-        if (dialog.ShowDialog() == true) AddHouse(dialog);
-    }
-
-    internal void AddHouse(HousePlanDialog made)
-    {
-        if (made.House is not { } house) return;
+        if (dialog.ShowDialog() != true || dialog.Made is not { } made) return;
         lastHouse = made.Options;
         UsedFromLibrary("building.plan");
-        // Its sizes are read in metres from here on, as everything else drawn to go with it.
-        ModelScale = made.ModelScale;
+        AddHouse(made);
+    }
 
-        string name = made.PlanName.Length > 0 ? made.PlanName : "House";
+    internal void AddHouse(HouseMade made)
+    {
+        // Its sizes are read in metres from here on, as everything else drawn to go with it.
+        ModelScale = made.Scale;
+
+        string name = made.Name.Length > 0 ? made.Name : "House";
         // Where the house's own origin is, on the bottom of it: the fittings are placed from there.
-        var o = new SceneObject(Scene.UniqueName(name), house) { Colour = NextAutomaticColour() }.CentredOn(Vector3.Zero);
+        var o = new SceneObject(Scene.UniqueName(name), made.House) { Colour = NextAutomaticColour() }.CentredOn(Vector3.Zero);
         o.Position = Vector3.Zero;
 
         static string Called(HouseFitting f) => f.Kind == OpeningKind.Window ? "Window" : f.Outside ? "Outside door" : "Inside door";
@@ -76,7 +76,7 @@ public sealed partial class MainViewModel
         RefreshSelection();
 
         var size = o.WorldBounds.Size;
-        Status = $"Added {name}: {size.X:0} x {size.Y:0} x {size.Z:0} mm, at 1:{made.ModelScale:0.##}"
+        Status = $"Added {name}: {size.X:0} x {size.Y:0} x {size.Z:0} mm, at 1:{made.Scale:0.##}"
             + (made.HasNoFloor ? ". It has no floor: the walls do not close round any room."
                 : made.LeftOpen > 0 ? $". {made.LeftOpen} opening(s) are too small at this scale for a door or a window, and were left open." : "");
     }
