@@ -3654,7 +3654,6 @@
     ", cutter kept": ", outil gardé",
     ", {0} entirely inside it and dropped": ", {0} entièrement dedans et retiré",
     "{0} of {1} not watertight - Repair may mend them": "{0} sur {1} non étanches - Réparer peut les arranger",
-    "Subtract {0} from {1} object(s){2}{3}{4}: {5}": "{0} soustrait de {1} objet(s){2:t}{3:t}{4:t} : {5:t}",
     "Hollowing": "Évidement",
     "Not hollowed: {0}": "Non évidé : {0:t}",
     "Nothing to hollow - a {0} mm wall leaves no room in": "Rien à évider - une paroi de {0} mm ne laisse pas de place dans",
@@ -4977,6 +4976,14 @@
     "{0} (dolls' house)": "{0} (maison de poupée)",
     "{0} (military)": "{0} (militaire)",
     "{0} (aircraft)": "{0} (avions)",
-    "{0} (architectural)": "{0} (architecture)"
+    "{0} (architectural)": "{0} (architecture)",
+    "The {0} does not reach {1} - nothing was changed": "{0:t} n'atteint pas {1} - rien n'a été modifié",
+    "Nothing was cut: {0} and {1} do not touch. The gap is {2} mm.": "Rien n'a été coupé : {0} et {1} ne se touchent pas. L'écart est de {2} mm.",
+    "Nothing was cut: {0} and {1} do not overlap.": "Rien n'a été coupé : {0} et {1} ne se chevauchent pas.",
+    "Nothing was cut: {0} touches none of the {1} objects. The nearest is {2} mm away.": "Rien n'a été coupé : {0} ne touche aucun des {1} objets. Le plus proche est à {2} mm.",
+    "Nothing was cut: {0} overlaps none of the {1} objects.": "Rien n'a été coupé : {0} ne chevauche aucun des {1} objets.",
+    ", does not reach {0}": ", n'atteint pas {0}",
+    ", does not reach {0} others": ", n'en atteint pas {0} autres",
+    "Subtract {0} from {1} object(s){2}{3}{4}{5}: {6}": "{0} soustrait de {1} objet(s){2:t}{3:t}{4:t}{5:t} : {6:t}"
   }
 }

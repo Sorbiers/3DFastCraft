@@ -418,7 +418,17 @@ public sealed partial class MainViewModel
         {
             var world = target.ToWorldMesh();
             var cutterWorld = cutter.ToWorldMesh();
-            var result = await Task.Run(() => MeshHealer.Heal(LocalCsg.Subtract(world, cutterWorld, token), token: token).Mesh);
+            var result = await Task.Run(() =>
+            {
+                var made = LocalCsg.Subtract(world, cutterWorld, token);
+                return Joining.Missed(world, cutterWorld, made, token) ? null : MeshHealer.Heal(made, token: token).Mesh;
+            });
+
+            if (result is null)
+            {
+                Status = $"The {cutter.Name} does not reach {target.Name} - nothing was changed";
+                return;
+            }
 
             if (result.TriangleCount == 0 || !result.CheckHealth().IsWatertight)
             {
@@ -873,6 +883,10 @@ public sealed partial class MainViewModel
             : made.Parts.Select(p => members.FirstOrDefault(m => m.Recipe?.Role == p.Role)).FirstOrDefault(m => m is not null);
         Vector3? together = first is null ? null : Vector3.Transform(first.Recipe?.Origin ?? Vector3.Zero, first.Transform);
 
+        // What the set gains is printed where the set is. The glass of a door laid flat went to the first plate, off
+        // the door's own, and was left out when that plate was printed.
+        int plate = (first ?? members.FirstOrDefault())?.Plate ?? 1;
+
         for (int i = 0; i < made.Parts.Count; i++)
         {
             var part = made.Parts[i];
@@ -886,6 +900,7 @@ public sealed partial class MainViewModel
             var o = new SceneObject(old?.Name ?? part.Name, at is { } m ? MeshTransform.Transformed(part.Mesh, m) : part.Mesh)
             {
                 Colour = old?.Colour ?? part.Colour ?? nextColour(),
+                Plate = plate,
                 Filament = part.Filament > 0 ? part.Filament : 1,
                 Anchors = part.Anchors is not { Count: > 0 } marked ? []
                     : at is { } moved ? marked.Select(a => a.Through(moved)).ToList() : marked.ToList(),

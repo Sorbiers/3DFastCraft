@@ -3654,7 +3654,6 @@
     ", cutter kept": ", резец сохранён",
     ", {0} entirely inside it and dropped": ", целиком внутри и убрано: {0}",
     "{0} of {1} not watertight - Repair may mend them": "незамкнутых {0} из {1} - может помочь Починить",
-    "Subtract {0} from {1} object(s){2}{3}{4}: {5}": "Вычтено {0} из объектов: {1}{2:t}{3:t}{4:t}: {5:t}",
     "Hollowing": "Делаю полым",
     "Not hollowed: {0}": "Не сделано полым: {0:t}",
     "Nothing to hollow - a {0} mm wall leaves no room in": "Полым не сделать - стенка {0} мм не оставляет места:",
@@ -4977,6 +4976,14 @@
     "{0} (dolls' house)": "{0} (кукольный дом)",
     "{0} (military)": "{0} (военные модели)",
     "{0} (aircraft)": "{0} (авиамодели)",
-    "{0} (architectural)": "{0} (архитектурный)"
+    "{0} (architectural)": "{0} (архитектурный)",
+    "The {0} does not reach {1} - nothing was changed": "{0:t} не достаёт до {1} - ничего не изменено",
+    "Nothing was cut: {0} and {1} do not touch. The gap is {2} mm.": "Ничего не вырезано: {0} и {1} не касаются. Зазор {2} мм.",
+    "Nothing was cut: {0} and {1} do not overlap.": "Ничего не вырезано: {0} и {1} не пересекаются.",
+    "Nothing was cut: {0} touches none of the {1} objects. The nearest is {2} mm away.": "Ничего не вырезано: {0} не касается ни одного из объектов ({1}). До ближайшего {2} мм.",
+    "Nothing was cut: {0} overlaps none of the {1} objects.": "Ничего не вырезано: {0} не пересекается ни с одним из объектов ({1}).",
+    ", does not reach {0}": ", не достаёт до {0}",
+    ", does not reach {0} others": ", не достаёт ещё до {0}",
+    "Subtract {0} from {1} object(s){2}{3}{4}{5}: {6}": "Вычтено {0} из объектов: {1}{2:t}{3:t}{4:t}{5:t}: {6:t}"
   }
 }

@@ -68,7 +68,7 @@ internal sealed partial class McpTools
         [Description("From the floor to the bottom of the windows.")] string window_sill = "0.9 m",
         string window_height = "1.2 m",
         [Description("How thick the floor is on the model, in millimeters. 0: no floor.")] double floor = 2,
-        [Description("in_place: standing in their openings. flat: lying on a build plate of their own, which prints best. none: openings only.")] string doors_and_windows = "in_place",
+        [Description("in_place: standing in their openings. flat: lying on a build plate of their own, which prints best. none: openings only, plain rectangles whatever windows and doors are said to be like.")] string doors_and_windows = "in_place",
         [Description("Thin panes as parts of their own, on filament 2.")] bool glass = true,
         [Description("What the windows are like: settings of building.window by their labels, as part_settings lists them, and \"Preset\" for one of its presets. Not Width or Height: each takes its opening's.")] Dictionary<string, string>? windows = null,
         [Description("What the doors in the outside walls are like: settings of building.door, the same way.")] Dictionary<string, string>? outside_doors = null,
@@ -115,6 +115,16 @@ internal sealed partial class McpTools
             StyleOf(plan, OpeningKind.Door, true, outside_doors, nameof(outside_doors), at, heights, printer, true),
             StyleOf(plan, OpeningKind.Door, false, inside_doors, nameof(inside_doors), at, heights, printer, true));
 
+        // What was asked for and is in nothing that is made. Left unsaid, round windows were asked for and square holes came.
+        var unused = new JsonArray();
+        foreach (var (what, given, style) in new[] { (nameof(windows), windows, styles.Windows), (nameof(outside_doors), outside_doors, styles.OutsideDoors), (nameof(inside_doors), inside_doors, styles.InsideDoors) })
+        {
+            if (given is not { Count: > 0 }) continue;
+            if (style is null) unused.Add($"{what}: this plan has none, or none large enough at this scale.");
+            else if (filling == HouseFilling.None)
+                unused.Add($"{what}: with doors_and_windows none every opening is a plain rectangle. For openings in the shape of what goes in them, build it flat and delete the doors and windows.");
+        }
+
         var options = new HouseOptions(heights, plan.WidestDoor, (float)floor, filling, glass, styles);
         HouseMade house;
         try { house = await Task.Run(() => HouseMade.Of(plan, options, at, printer, name.Trim().Length > 0 ? name.Trim() : Path.GetFileNameWithoutExtension(file))); }
@@ -136,6 +146,7 @@ internal sealed partial class McpTools
                 + (MainViewModel.ScaleThatFits(MathF.Max(plan.Size.X / across, plan.Size.Y / deep)) is { } fits ? $"At 1:{fits:0} it fits; splitfit cuts it into pieces that do." : "splitfit cuts it into pieces that fit.");
         about["doors_and_windows_made"] = house.Fittings.Count;
         if (house.LeftOpen > 0) about["left_open"] = $"{house.LeftOpen} opening(s) are too small at this scale for a door or a window.";
+        if (unused.Count > 0) about["not_used"] = unused;
         if (house.HasNoFloor) about["no_floor"] = "The walls do not close round any room, so no floor could be laid.";
         answer["house"] = about;
         return answer;

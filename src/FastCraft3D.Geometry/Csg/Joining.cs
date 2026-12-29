@@ -154,6 +154,50 @@ public static class Joining
     public static Mesh Cut(Mesh solid, Mesh tool, CancellationToken token = default) =>
         LocalCsg.Apply(solid, Through(solid, tool), BooleanOp.Subtract, token);
 
+    /// <summary>The same, or null when the tool takes nothing out of the solid.</summary>
+    public static Mesh? CutIfReached(Mesh solid, Mesh tool, CancellationToken token = default)
+    {
+        if (Between(solid.ComputeBounds(), tool.ComputeBounds()) > Unprintable) return null;
+
+        var through = Through(solid, tool);
+        var cut = LocalCsg.Apply(solid, through, BooleanOp.Subtract, token);
+        return Missed(solid, through, cut, token) ? null : cut;
+    }
+
+    /// <summary>
+    /// Whether a cut took nothing away. The boolean does not say: it hands back the whole solid, closed and sound, and
+    /// a cutter a millimetre off its part was used up for nothing with "all watertight" said of it.
+    ///
+    /// Mostly told by the volume. Too small a change is as likely the rounding of a large solid as a small hole in it,
+    /// so then what the two share is measured.
+    /// </summary>
+    public static bool Missed(Mesh solid, Mesh tool, Mesh cut, CancellationToken token = default)
+    {
+        if (Between(solid.ComputeBounds(), tool.ComputeBounds()) > 0f) return true;
+
+        double whole = Math.Abs(solid.ComputeSignedVolume()), taken = whole - Math.Abs(cut.ComputeSignedVolume());
+        if (taken > Math.Max(0.01, whole * 1e-4)) return false;
+        if (ManifoldCsg.Intersect(solid, tool, token) is { } shared) return !shared.CheckHealth().HasMaterial;
+
+        // One of them is open, and has no inside to share: missed only if the surfaces do not meet and nothing went.
+        return Math.Abs(taken) <= Math.Max(1e-4, whole * 1e-6) && MeshDistance.Between(solid, tool) is { Distance: > 0f };
+    }
+
+    /// <summary>How far apart the nearest two of them are, one from each lot; null when there is nothing to measure.</summary>
+    public static float? Gap(IReadOnlyList<Mesh> ones, IReadOnlyList<Mesh> others, CancellationToken token = default)
+    {
+        float least = float.PositiveInfinity;
+        foreach (var one in ones)
+            foreach (var other in others)
+            {
+                token.ThrowIfCancellationRequested();
+                if (one.TriangleCount == 0 || other.TriangleCount == 0 || Between(one.ComputeBounds(), other.ComputeBounds()) >= least) continue;
+                if (MeshDistance.Between(one, other) is { } gap) least = MathF.Min(least, gap.Distance);
+            }
+
+        return float.IsFinite(least) ? least : null;
+    }
+
     /// <summary>
     /// The cutter with each flat end that stops just short of a face of the solid, or level with it, taken a little
     /// past it.

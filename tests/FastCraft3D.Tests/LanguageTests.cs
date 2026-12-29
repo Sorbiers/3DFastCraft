@@ -260,6 +260,28 @@ public class LanguageTests
         }
     }
 
+    [Theory]
+    [InlineData("fr")]
+    [InlineData("ru")]
+    [InlineData("de")]
+    [InlineData("es")]
+    public void WhatIsSaidOfACutterThatMissesIsInThePack(string code)
+    {
+        var pack = Phrases.Load(code)!;
+        foreach (string said in new[]
+        {
+            "Nothing was cut: Qx7 and Zb4 do not touch. The gap is 1.5 mm.", "Nothing was cut: Qx7 and Zb4 do not overlap.",
+            "Nothing was cut: Qx7 touches none of the 3 objects. The nearest is 1.5 mm away.", "Nothing was cut: Qx7 overlaps none of the 3 objects.",
+            "The Qx7 does not reach Zb4 - nothing was changed", "Subtract Qx7 from 2 object(s), does not reach Zb4: all watertight",
+            "Subtract Qx7 from 2 object(s), 0.2 mm tolerance, cutter kept, does not reach 4 others: all watertight"
+        })
+        {
+            string put = pack.Of(said);
+            foreach (string english in new[] { "Nothing", " touch ", "touches", "reach", "changed", "Subtract", "watertight", " kept", "overlap" }) Assert.DoesNotContain(english, put);
+            Assert.Contains("Qx7", put);
+        }
+    }
+
     [Fact]
     public void ThePacksComeWithTheAppAndSayWhatTheyAreCalled()
     {

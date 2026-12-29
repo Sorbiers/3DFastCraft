@@ -44,6 +44,20 @@ public class McpTogetherTests
         Assert.Equal(5, Keys(ring["created"]).Length);
     });
 
+    /// <summary>A model reads the answer and not the plate: "all watertight" for a cutter that never met the part had it go on.</summary>
+    [Fact]
+    public Task SubtractingWhatMissesSaysSoAndLeavesBoth() => McpAnswerTests.With(async tools =>
+    {
+        string cube = await Cube(tools), far = await Cube(tools);
+        await tools.SetObject(far, position: [60, 0, 10]);
+        string said;
+        try { said = (await tools.UseTool("subtract", ids: [cube, far]))!.ToJsonString(); }
+        catch (McpException refused) { said = refused.Message; }
+        Assert.Contains("Nothing was cut", said);
+        Assert.Contains("The gap is", said);
+        Assert.Equal(2, (await tools.GetScene())!["objects"]!.AsArray().Count);
+    });
+
     [Fact]
     public Task AToolThatWantsAFaceIsGivenOne() => McpAnswerTests.With(async tools =>
     {

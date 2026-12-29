@@ -246,6 +246,35 @@ public class RecipeTests
         Assert.NotNull(produced[0].Recipe!.Set);
         Assert.Equal(produced[0].Recipe!.Set, produced[1].Recipe!.Set);
     }
+
+    /// <summary>A door laid flat on the second plate, given glass: the pane went to the first, and out of the print.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhatASetGainsOnAnEditGoesOnThePlateTheSetIsOn(bool flat)
+    {
+        var door = new FastCraft3D.Generators.Buildings.Door();
+        var glazed = door.Default with { Leaf = FastCraft3D.Generators.Buildings.DoorLeaf.Glazed, Panels = 2, Flat = flat };
+        var lone = Assert.Single(door.Make(glazed with { Glass = false }, Printer.Default).Parts);
+        var old = new SceneObject("Front door", lone.Mesh) { Plate = 2, Recipe = Recipes.For(door, glazed with { Glass = false }, lone.Role) }.CentredOn(lone.Pivot);
+
+        var produced = MainViewModel.Remade([old], door, glazed, door.Make(glazed, Printer.Default), () => Vector3.One);
+
+        Assert.Equal(2, produced.Count);
+        Assert.All(produced, o => Assert.Equal(2, o.Plate));
+    }
+
+    /// <summary>The same for a set that comes laid out to print, where the new part stands beside the rest.</summary>
+    [Fact]
+    public void APartGainedBesideTheRestIsOnTheirPlateToo()
+    {
+        var lidded = new LiddedBox();
+        var made = lidded.Make(lidded.Default, Printer.Default);
+        Assert.True(made.Parts.Count > 1);
+        var body = new SceneObject("Box", made.Parts[0].Mesh) { Plate = 3, Recipe = Recipes.For(lidded, lidded.Default, made.Parts[0].Role, "set") }.CentredOn(made.Parts[0].Pivot);
+
+        Assert.All(MainViewModel.Remade([body], lidded, lidded.Default, made, () => Vector3.One), o => Assert.Equal(3, o.Plate));
+    }
 }
 
 /// <summary>The panel's printer section, and the settings that follow it.</summary>

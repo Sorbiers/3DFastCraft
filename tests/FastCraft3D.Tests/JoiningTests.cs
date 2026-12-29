@@ -151,6 +151,68 @@ public class JoiningTests
         Assert.Contains("1.5 mm", model.Status);
     });
 
+    // --- A cutter that misses ------------------------------------------------------------------------
+
+    private static void Subtract(MainViewModel model, params Mesh[] parts) => Do(model, m => m.ApplySubtractCommand.Execute(null), parts);
+
+    /// <summary>It was used up, the part marked as changed, and all of it called watertight.</summary>
+    [Theory]
+    [InlineData(26f, "The gap is 1 mm")]
+    [InlineData(27f, "The gap is 2 mm")]
+    [InlineData(35f, "The gap is 10 mm")]
+    [InlineData(25f, "do not overlap")]
+    public void ACutterThatMissesStaysAndTheGapIsSaid(float x, string said) => WithModel(model =>
+    {
+        Subtract(model, Primitives.Box(40, 30, 20), At(Primitives.Box(10, 10, 10), x));
+        Assert.Contains("Nothing was cut", model.Status);
+        Assert.Contains(said, model.Status);
+        Assert.Equal(["Part 1", "Part 2"], model.Scene.Objects.Select(o => o.Name));
+        Assert.False(model.Undo.CanUndo);
+    });
+
+    /// <summary>In the hole of a ring their boxes overlap, and there is still nothing to cut.</summary>
+    [Fact]
+    public void ACutterInAHoleItDoesNotFillMissesToo() => WithModel(model =>
+    {
+        var ring = LocalCsg.Apply(Primitives.Box(40, 40, 10), Primitives.Prism(10, 20, 96), BooleanOp.Subtract);
+        Subtract(model, ring, Primitives.Prism(7, 20, 96));
+        Assert.Contains("The gap is 3", model.Status);
+        Assert.Equal(2, model.Scene.Objects.Count);
+    });
+
+    [Fact]
+    public void OfSeveralPartsThoseTheCutterMissesAreLeftAsTheyAreAndNamed() => WithModel(model =>
+    {
+        Subtract(model, Primitives.Box(20, 20, 20), At(Primitives.Box(20, 20, 20), 60), Primitives.Prism(4, 30, 48));
+        var far = model.Scene.Objects.Single(o => o.Name == "Part 2");
+        Assert.Contains("does not reach Part 2", model.Status);
+        Assert.Equal(12, far.Mesh.TriangleCount);
+        Assert.True(model.Scene.Objects.Single(o => o.Name == "Part 1").Mesh.TriangleCount > 12);
+        Assert.Equal(2, model.Scene.Objects.Count);
+        model.UndoCommand.Execute(null);
+        Assert.Equal(["Part 1", "Part 2", "Part 3"], model.Scene.Objects.Select(o => o.Name));
+        Assert.Contains(far, model.Scene.Objects);
+    });
+
+    /// <summary>Told from a miss by what the two share, not by a volume that hardly changes.</summary>
+    [Fact]
+    public void ASmallHoleInALargePartIsNoMiss()
+    {
+        var block = Primitives.Box(400, 400, 100);
+        var pin = At(Primitives.Prism(0.3f, 1, 24), 30, 40, 50);
+        Assert.NotNull(Joining.CutIfReached(block, pin));
+        Assert.Null(Joining.CutIfReached(block, At(pin, 0, 0, 0.6f)));
+    }
+
+    /// <summary>With no inside to measure there is still a surface: off it nothing is cut, and through it something is.</summary>
+    [Fact]
+    public void AnOpenPartIsMissedOnlyWhereTheCutterDoesNotMeetIt()
+    {
+        var ragged = Ragged();
+        Assert.Null(Joining.CutIfReached(ragged, At(Primitives.Box(2, 2, 2), 14)));
+        Assert.NotNull(Joining.CutIfReached(ragged, At(Primitives.Box(6, 6, 6), 9)));
+    }
+
     /// <summary>Every third triangle gone: no small hole to fill, and nothing to say what is inside.</summary>
     private static Mesh Ragged()
     {

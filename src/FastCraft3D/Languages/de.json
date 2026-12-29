@@ -3654,7 +3654,7 @@
     ", cutter kept": ", Schneider behalten",
     ", {0} entirely inside it and dropped": ", {0} ganz darin und weggefallen",
     "{0} of {1} not watertight - Repair may mend them": "{0} von {1} nicht dicht - Reparieren hilft vielleicht",
-    "Subtract {0} from {1} object(s){2}{3}{4}: {5}": "{0} von {1} Objekt(en) abgezogen{2:t}{3:t}{4:t}: {5:t}",
+    "Subtract {0} from {1} object(s){2}{3}{4}{5}: {6}": "{0} von {1} Objekt(en) abgezogen{2:t}{3:t}{4:t}{5:t}: {6:t}",
     "Hollowing": "Wird ausgehöhlt",
     "Not hollowed: {0}": "Nicht ausgehöhlt: {0:t}",
     "Nothing to hollow - a {0} mm wall leaves no room in": "Nichts auszuhöhlen - eine Wand von {0} mm lässt keinen Platz in",
@@ -4977,6 +4977,13 @@
     "{0} (dolls' house)": "{0} (Puppenhaus)",
     "{0} (military)": "{0} (Militärmodelle)",
     "{0} (aircraft)": "{0} (Flugzeugmodelle)",
-    "{0} (architectural)": "{0} (Architektur)"
+    "{0} (architectural)": "{0} (Architektur)",
+    "The {0} does not reach {1} - nothing was changed": "{0:t} erreicht {1} nicht - nichts wurde geändert",
+    "Nothing was cut: {0} and {1} do not touch. The gap is {2} mm.": "Nichts wurde geschnitten: {0} und {1} berühren sich nicht. Der Spalt ist {2} mm.",
+    "Nothing was cut: {0} and {1} do not overlap.": "Nichts wurde geschnitten: {0} und {1} überschneiden sich nicht.",
+    "Nothing was cut: {0} touches none of the {1} objects. The nearest is {2} mm away.": "Nichts wurde geschnitten: {0} berührt keines der {1} Objekte. Das nächste ist {2} mm entfernt.",
+    "Nothing was cut: {0} overlaps none of the {1} objects.": "Nichts wurde geschnitten: {0} überschneidet keines der {1} Objekte.",
+    ", does not reach {0}": ", erreicht {0} nicht",
+    ", does not reach {0} others": ", erreicht {0} weitere nicht"
   }
 }

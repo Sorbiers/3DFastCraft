@@ -3654,7 +3654,7 @@
     ", cutter kept": ", herramienta conservada",
     ", {0} entirely inside it and dropped": ", {0} completamente dentro y descartados",
     "{0} of {1} not watertight - Repair may mend them": "{0} de {1} no son estancos - Reparar puede arreglarlos",
-    "Subtract {0} from {1} object(s){2}{3}{4}: {5}": "{0} restado de {1} objeto(s){2:t}{3:t}{4:t}: {5:t}",
+    "Subtract {0} from {1} object(s){2}{3}{4}{5}: {6}": "{0} restado de {1} objeto(s){2:t}{3:t}{4:t}{5:t}: {6:t}",
     "Hollowing": "Vaciando",
     "Not hollowed: {0}": "No se vació: {0:t}",
     "Nothing to hollow - a {0} mm wall leaves no room in": "Nada que vaciar - una pared de {0} mm no deja sitio en",
@@ -4977,6 +4977,13 @@
     "{0} (dolls' house)": "{0} (casa de muñecas)",
     "{0} (military)": "{0} (militar)",
     "{0} (aircraft)": "{0} (aviones)",
-    "{0} (architectural)": "{0} (arquitectura)"
+    "{0} (architectural)": "{0} (arquitectura)",
+    "The {0} does not reach {1} - nothing was changed": "{0:t} no llega a {1} - no se cambió nada",
+    "Nothing was cut: {0} and {1} do not touch. The gap is {2} mm.": "No se cortó nada: {0} y {1} no se tocan. El hueco es de {2} mm.",
+    "Nothing was cut: {0} and {1} do not overlap.": "No se cortó nada: {0} y {1} no se solapan.",
+    "Nothing was cut: {0} touches none of the {1} objects. The nearest is {2} mm away.": "No se cortó nada: {0} no toca ninguno de los {1} objetos. El más cercano está a {2} mm.",
+    "Nothing was cut: {0} overlaps none of the {1} objects.": "No se cortó nada: {0} no se solapa con ninguno de los {1} objetos.",
+    ", does not reach {0}": ", no llega a {0}",
+    ", does not reach {0} others": ", no llega a otros {0}"
   }
 }

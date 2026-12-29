@@ -8870,8 +8870,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 if (into.Count == 0) return (Mesh?)null;
 
                 var part = p.World;
-                foreach (var cutter in into) part = LocalCsg.Subtract(part, cutter, token);
-                return MeshHealer.Heal(part, token: token).Mesh;
+                bool reached = false;
+                foreach (var cutter in into)
+                {
+                    var cut = LocalCsg.Subtract(part, cutter, token);
+                    if (Joining.Missed(part, cutter, cut, token)) continue;
+                    (part, reached) = (cut, true);
+                }
+
+                return reached ? MeshHealer.Heal(part, token: token).Mesh : null;
             }).ToList());
 
             var cutParts = new List<SceneObject>();
@@ -10115,10 +10122,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             var tools = grown.Select(m => Joining.Mended(m, token)).ToList();
             var subjects = whole.Select(m => Joining.Mended(m, token)).ToList();
-            var cut = new List<Mesh>(subjects.Count);
+            var cut = new List<Mesh?>(subjects.Count);
             foreach (var subject in subjects)
             {
                 var worked = subject;
+                bool reached = false;
                 foreach (var tool in tools)
                 {
                     token.ThrowIfCancellationRequested();
@@ -10127,28 +10135,49 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     // Locally where the cutter is small: a pin against a scan is a thousandth of
                     // it, and the whole engine would build a tree over the other nine hundred and
                     // ninety.
-                    worked = Joining.Cut(worked, tool, token);
+                    if (Joining.CutIfReached(worked, tool, token) is not { } made) continue;
+                    reached = true;
 
                     // Mended before it is handed on. A boolean splits one polygon without always
                     // splitting the one beside it, which leaves the two sides of an edge
                     // disagreeing about where their corners are - closed to look at, torn as a
                     // list of triangles - and the next cut is the one that would trip on it.
-                    worked = MeshHealer.Heal(worked, token: token).Mesh;
+                    worked = MeshHealer.Heal(made, token: token).Mesh;
                 }
 
-                cut.Add(worked);
+                cut.Add(reached ? worked : null);
             }
 
             return cut;
         });
 
+        // The cutter is used up by a cut, so where there was none it stays, and how far off it is gets said.
+        if (results.All(r => r is null))
+        {
+            var from = cutters.Select(c => c.ToWorldMesh()).ToList();
+            float? apart = await Task.Run(() => Joining.Gap(whole, from, token));
+            string by = NameOfPick(cutters);
+            Status = (targets.Count, apart) switch
+            {
+                (1, > 0.005f) => $"Nothing was cut: {by} and {targets[0].Name} do not touch. The gap is {apart:0.##} mm.",
+                (1, _) => $"Nothing was cut: {by} and {targets[0].Name} do not overlap.",
+                (_, > 0.005f) => $"Nothing was cut: {by} touches none of the {targets.Count} objects. The nearest is {apart:0.##} mm away.",
+                _ => $"Nothing was cut: {by} overlaps none of the {targets.Count} objects."
+            };
+            return;
+        }
+
+        var missed = targets.Where((_, i) => results[i] is null).ToList();
         var kept = new List<SceneObject>();
         var swallowed = new List<string>();
         var successors = new List<(SceneObject From, SceneObject To)>();
 
         for (int i = 0; i < targets.Count; i++)
         {
-            if (!results[i].CheckHealth().HasMaterial)
+            // Left as it is, the object itself: made again it would be a change to a part nothing was done to.
+            if (results[i] is not { } result) continue;
+
+            if (!result.CheckHealth().HasMaterial)
             {
                 // All of it was inside the cutter. Dropped rather than left as an empty object,
                 // and named in the status line so it is not a part that quietly went missing.
@@ -10156,7 +10185,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            var made = new SceneObject(targets[i].Name, results[i])
+            var made = new SceneObject(targets[i].Name, result)
             {
                 Colour = targets[i].Colour,
                 Origin = targets[i].Origin,
@@ -10167,7 +10196,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             successors.Add((targets[i], made));
         }
 
-        if (kept.Count == 0)
+        if (kept.Count == 0 && missed.Count == 0)
         {
             Status = "Subtract removed everything - nothing left to keep";
             Prompt.Show(
@@ -10181,7 +10210,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         // The cutter is taken off and put back after the results, so it ends up below them in the
         // list. Putting it back without taking it off first listed the same object twice.
         List<SceneObject> added = subtractKeepsCutter ? [.. kept, .. cutters] : [.. kept];
-        List<SceneObject> removed = [.. targets, .. cutters];
+        List<SceneObject> removed = [.. targets.Except(missed), .. cutters];
 
         // Each cut part in the place of the one it was cut from: the cutter can be in another
         // assembly, or in none, and a guess from the whole lot would then put nothing anywhere.
@@ -10194,12 +10223,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         string gone = swallowed.Count > 0
             ? $", {string.Join(", ", swallowed)} entirely inside it and dropped"
             : "";
+        string beyond = missed.Count switch
+        {
+            0 => "",
+            <= 3 => $", does not reach {string.Join(", ", missed.Select(o => o.Name))}",
+            _ => $", does not reach {missed.Count} others"
+        };
         string health = torn == 0
             ? "all watertight"
             : $"{torn} of {kept.Count} not watertight - Repair may mend them";
 
         Status = $"Subtract {NameOfPick(cutters)} from {kept.Count} object(s)"
-               + $"{tolerance}{keeping}{gone}: {health}";
+               + $"{tolerance}{keeping}{gone}{beyond}: {health}";
     }
 
     /// <summary>

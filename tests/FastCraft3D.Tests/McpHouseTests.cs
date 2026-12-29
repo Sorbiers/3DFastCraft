@@ -83,6 +83,19 @@ public class McpHouseTests
         Assert.Contains(" it fits", (string)large["larger_than_the_plate"]!);
     });
 
+    /// <summary>Round windows were asked for, rectangular holes came, and the answer did not mention it.</summary>
+    [Fact]
+    public Task AStyleThatIsInNothingMadeIsSaidToBeUnused() => WithPlan(async (tools, file) =>
+    {
+        async Task<JsonNode?> Unused(string filling, Dictionary<string, string>? inside = null, Dictionary<string, string>? openings = null) =>
+            (await tools.MakeHouse(file, openings, scale: 50, real_width: "8 m", doors_and_windows: filling, windows: new() { ["Shape"] = "Round" }, inside_doors: inside))!["house"]!["not_used"];
+
+        var said = Assert.Single((await Unused("none"))!.AsArray());
+        Assert.StartsWith("windows: with doors_and_windows none", (string)said!);
+        Assert.Null(await Unused("flat"));
+        Assert.Contains("inside_doors: this plan has none", (string)Assert.Single((await Unused("in_place", new() { ["Leaf"] = "Plain" }, new() { ["2"] = "passage" }))!.AsArray())!);
+    });
+
     /// <summary>What a model gets wrong is said so that it can put it right, and nothing goes on the plate.</summary>
     [Fact]
     public Task WhatIsWrongIsSaidAndNothingIsMade() => WithPlan(async (tools, file) =>
