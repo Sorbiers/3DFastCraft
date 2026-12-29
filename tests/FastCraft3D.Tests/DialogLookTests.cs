@@ -42,6 +42,7 @@ public class DialogLookTests
         [typeof(FilamentsDialog)] = () => new FilamentsDialog([new(new Vector3(1, 0, 0), "PLA red"), new(new Vector3(0, 0, 1), "PETG blue")]),
         [typeof(HousePlanDialog)] = () => HousePlanDialogTests.Open(HousePlanTests.House()),
         [typeof(ModeDialog)] = () => new ModeDialog(),
+        [typeof(PartStyleDialog)] = () => new PartStyleDialog(new FastCraft3D.Generators.Buildings.Window(), new FastCraft3D.Generators.Buildings.Window().Defaults(), GeneratorContext.Default, "For all the windows of the house."),
         [typeof(PictureImportDialog)] = () => PictureImportTests.Open(PictureTraceTests.Disc(20, 230)),
         [typeof(PlatesDialog)] = () => new PlatesDialog(PlateOverview.Of(PlatesTests.Several(), new(200, 200, 200)), new(200, 200, 200), 2, mm => $"{mm:0.#} mm"),
         [typeof(PrinterProfilesDialog)] = () => new PrinterProfilesDialog(new PrinterProfiles([Printer.Default with { Name = "PLA" }], "PLA")),

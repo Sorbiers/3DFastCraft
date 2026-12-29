@@ -83,6 +83,18 @@ public sealed partial class MainViewModel
         : SelectedAssembly is { } assembly ? MadeParts(assembly).FirstOrDefault(o => o.Recipe is not null)
         : null;
 
+    /// <summary>
+    /// The settings of one part, whatever it stands in. A click on a door picks the house it is in, and from there
+    /// the door itself was only to be had by finding it in the list.
+    /// </summary>
+    internal void EditSettingsOf(SceneObject part)
+    {
+        if (part.Recipe is null || IsBusy) return;
+        Scene.SelectOnly(part);
+        RefreshSelection();
+        EditGeneratedCommand.Execute(null);
+    }
+
     private Printer CurrentPrinter => printer ??= PrinterProfile.Load();
 
     /// <summary>
@@ -537,7 +549,7 @@ public sealed partial class MainViewModel
             // none, and the bar under the view goes with them rather than staying on to move nothing.
             if (!alone) HoldPreview(shown[0], panelView is { Resizable: true } && action == "Insert");
             else ReleasePreview();
-        }, action, notice);
+        }, action, notice, keepsSize: action == "Apply");
         panelView = view;
         sizing = view;
 

@@ -15,10 +15,15 @@ namespace FastCraft3D.View;
 
 /// <summary>What the last house was made to, for the next to start from. Lengths of the house in its own millimetres.</summary>
 /// <param name="Floor">On the model; nought for none.</param>
-public sealed record HouseOptions(HouseHeights Heights, float WidestDoor, float Floor, HouseFilling Filling = HouseFilling.InPlace, bool Glass = true)
+/// <param name="Styles">What the windows and the doors are like; null for plain ones.</param>
+public sealed record HouseOptions(HouseHeights Heights, float WidestDoor, float Floor, HouseFilling Filling = HouseFilling.InPlace, bool Glass = true,
+    HouseStyles? Styles = null)
 {
     public static HouseOptions Default { get; } = new(HouseHeights.Default, 1300f, 2f);
 }
+
+/// <summary>What has a type of its own in a house.</summary>
+public enum HousePart { Window, OutsideDoor, InsideDoor }
 
 /// <summary>
 /// A floor plan made into a house: the plan with the walls, doors and windows found on it, each of which a click
@@ -30,6 +35,8 @@ public partial class HousePlanDialog : Window
     private readonly IReadOnlyList<string> scales;
     private readonly Printer printer;
     private HousePlan plan;
+    private HouseStyles styles;
+    private int drawing;
     private CancellationTokenSource? work;
     private bool loading = true, ownScale, building;
 
@@ -51,7 +58,9 @@ public partial class HousePlanDialog : Window
         FloorCheck.IsChecked = start.Floor > 0f;
         FloorBox.Put(start.Floor > 0f ? start.Floor : HouseOptions.Default.Floor);
         FloorRow.Visibility = start.Floor > 0f ? Visibility.Visible : Visibility.Collapsed;
+        styles = start.Styles ?? HouseStyles.Plain;
         FillBox.SelectedIndex = (int)start.Filling;
+        StylePart.Visibility = start.Filling == HouseFilling.None ? Visibility.Collapsed : Visibility.Visible;
         GlassCheck.IsChecked = start.Glass;
         GlassCheck.Visibility = start.Filling == HouseFilling.None ? Visibility.Collapsed : Visibility.Visible;
         ScaleBox.ItemsSource = scales;
@@ -245,7 +254,7 @@ public partial class HousePlanDialog : Window
     private void OnFill(object sender, SelectionChangedEventArgs e)
     {
         if (loading) return;
-        GlassCheck.Visibility = FillBox.SelectedIndex == (int)HouseFilling.None ? Visibility.Collapsed : Visibility.Visible;
+        GlassCheck.Visibility = StylePart.Visibility = FillBox.SelectedIndex == (int)HouseFilling.None ? Visibility.Collapsed : Visibility.Visible;
         Tell();
     }
 
@@ -256,7 +265,7 @@ public partial class HousePlanDialog : Window
             || Length(WindowBox) is not (> 0f and var window) || Length(WidestBox) is not { } widest) return null;
         float floor = 0f;
         if (FloorCheck.IsChecked == true && (!FloorBox.TryRead(out floor) || floor is < 0.1f or > 50f)) return null;
-        return new HouseOptions(new HouseHeights(wall, door, sill, window), widest, floor, (HouseFilling)Math.Max(0, FillBox.SelectedIndex), GlassCheck.IsChecked == true);
+        return new HouseOptions(new HouseHeights(wall, door, sill, window), widest, floor, (HouseFilling)Math.Max(0, FillBox.SelectedIndex), GlassCheck.IsChecked == true, styles);
     }
 
     // --- What it comes to ------------------------------------------------------------------------------
@@ -301,6 +310,96 @@ public partial class HousePlanDialog : Window
         if (over > by + 0.001f && MainViewModel.ScaleThatFits(over) is { } fits) notes.Add(Lang.Of($"That is larger than the plate; at 1:{fits:0} it would fit."));
         if (!plan.IsMeasured) notes.Add(Lang.Of(plan.IsGuessed ? "The size is guessed from the width of the doors. Measure something on the plan to be sure." : "The size is not known. Measure something on the plan."));
         NoteText.Text = string.Join(Environment.NewLine, notes);
+        Styles = DrawStyles(by, asked);
+    }
+
+    // --- What the doors and windows are like -----------------------------------------------------------
+
+    /// <summary>The last drawing of them, to be waited on.</summary>
+    internal Task Styles { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Draws a window and the two doors, each of the size most of them here are, once the numbers have stopped moving.</summary>
+    private async Task DrawStyles(float scale, HouseOptions asked)
+    {
+        int mine = ++drawing;
+        if (asked.Filling == HouseFilling.None) return;
+        var its = plan;
+        try
+        {
+            await Task.Delay(120);
+            if (mine != drawing || !ReferenceEquals(its, plan)) return;
+            var kinds = Enum.GetValues<HousePart>().Select(p => (Part: p, Settings: Typical(p, scale, asked))).ToList();
+            var fronts = await Task.Run(() => kinds.ConvertAll(k => k.Settings is null ? null : Front.Of(Of(k.Part), k.Settings, printer)));
+            if (mine != drawing) return;
+            for (int i = 0; i < kinds.Count; i++)
+            {
+                var (room, view) = kinds[i].Part switch
+                {
+                    HousePart.Window => (WindowPart, WindowFront),
+                    HousePart.OutsideDoor => (OutsidePart, OutsideFront),
+                    _ => (InsidePart, InsideFront)
+                };
+                view.Show(fronts[i], Units_, scale);
+                room.IsEnabled = kinds[i].Settings is not null;
+            }
+        }
+        catch (Exception)
+        {
+            // Pictures only: Add says what is wrong, if anything is.
+        }
+    }
+
+    private static DisplayUnit Units_ => new(LengthConverter.Unit.Label, LengthConverter.Unit.Millimetres);
+
+    private static Generator Of(HousePart part) => part == HousePart.Window ? new FastCraft3D.Generators.Buildings.Window() : new Door();
+
+    private object? Typical(HousePart part, float scale, HouseOptions asked) => part switch
+    {
+        HousePart.Window => plan.Typical(OpeningKind.Window, true, scale, asked.Heights, printer, asked.Glass, styles.Windows),
+        HousePart.OutsideDoor => plan.Typical(OpeningKind.Door, true, scale, asked.Heights, printer, true, styles.OutsideDoors),
+        _ => plan.Typical(OpeningKind.Door, false, scale, asked.Heights, printer, true, styles.InsideDoors)
+    };
+
+    private void OnWindowType(object sender, RoutedEventArgs e) => ChooseStyle(HousePart.Window);
+    private void OnOutsideDoorType(object sender, RoutedEventArgs e) => ChooseStyle(HousePart.OutsideDoor);
+    private void OnInsideDoorType(object sender, RoutedEventArgs e) => ChooseStyle(HousePart.InsideDoor);
+
+    private void ChooseStyle(HousePart part)
+    {
+        if (StyleDialog(part) is not { } dialog) return;
+        dialog.Owner = this;
+        if (dialog.ShowDialog() == true && dialog.Result is { } chosen) Take(part, chosen);
+    }
+
+    /// <summary>The Library's settings, opened on what one of them is now; null while there is none to open them on.</summary>
+    internal PartStyleDialog? StyleDialog(HousePart part)
+    {
+        if (Asked() is not { } asked || ScaleOf(ScaleBox.Text) is not { } scale || Typical(part, scale, asked) is not { } start) return null;
+        return new PartStyleDialog(Of(part), start, new GeneratorContext(printer, Units_, plate.Width, plate.Depth, LibraryMemory.Shared, scale), part switch
+        {
+            HousePart.Window => "For all the windows of the house. Each takes its width and height from its own opening.",
+            HousePart.OutsideDoor => "For the doors in the outside walls. Each takes its width and height from its own opening.",
+            _ => "For the doors inside the house. Each takes its width and height from its own opening."
+        });
+    }
+
+    internal void Take(HousePart part, object chosen)
+    {
+        if (ScaleOf(ScaleBox.Text) is not { } scale) return;
+        var style = new HouseStyle(chosen, scale);
+        styles = part switch
+        {
+            HousePart.Window => styles with { Windows = style },
+            HousePart.OutsideDoor => styles with { OutsideDoors = style },
+            _ => styles with { InsideDoors = style }
+        };
+        if (part == HousePart.Window)
+        {
+            loading = true;
+            GlassCheck.IsChecked = chosen is FastCraft3D.Generators.Buildings.Window.Settings { Glass: true };
+            loading = false;
+        }
+        Tell();
     }
 
     private void OnAccept(object sender, RoutedEventArgs e) => Work = Build();
@@ -315,8 +414,13 @@ public partial class HousePlanDialog : Window
         {
             bool open = false;
             int left = 0;
-            (House, Fittings) = await Task.Run(() => (plan.Build(scale, asked.Heights, asked.Floor, out open),
-                asked.Filling == HouseFilling.None ? [] : plan.Fit(scale, asked.Heights, open ? 0f : asked.Floor, printer, asked.Glass, asked.Filling == HouseFilling.Flat, out left)));
+            (House, Fittings) = await Task.Run(() =>
+            {
+                // The doors and windows first: the wall round an arched one is part of the house.
+                List<HouseFitting> fitted = asked.Filling == HouseFilling.None ? []
+                    : plan.Fit(scale, asked.Heights, asked.Floor > 0f && plan.HasRooms ? asked.Floor : 0f, printer, asked.Glass, asked.Filling == HouseFilling.Flat, out left, styles);
+                return (plan.Build(scale, asked.Heights, asked.Floor, out open, fitted), fitted);
+            });
             LeftOpen = left;
             (Options, ModelScale, HasNoFloor) = (asked, scale, open);
             if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;

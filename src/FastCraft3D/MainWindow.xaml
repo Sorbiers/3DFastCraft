@@ -815,6 +815,7 @@
             <MenuItem Header="Duplicate" InputGestureText="Ctrl+D" Command="{Binding DuplicateCommand}" />
             <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding DeleteCommand}" />
             <MenuItem Header="Rename" Tag="Rename" />
+            <MenuItem Header="Edit settings" Tag="EditPart" />
             <Separator />
             <MenuItem Header="Hide" InputGestureText="H" Command="{Binding HideSelectionCommand}" />
             <MenuItem Header="Show only this" Command="{Binding ShowOnlySelectionCommand}" />

@@ -252,6 +252,118 @@ public class HousePlanTests(ITestOutputHelper output)
         output.WriteLine(string.Join(Environment.NewLine, fitted.Select(f => f.Settings)));
     }
 
+    /// <summary>
+    /// Every window and door the Library ships, as the type of all of them in the house: each goes in, or on the wall
+    /// round its opening, without cutting into the wall; and the house is closed with the wall made round the ones
+    /// that are not square.
+    /// </summary>
+    [Fact]
+    public void WhateverTypeIsChosenGoesInItsOpening()
+    {
+        var printer = Printer.Default;
+        var wrong = new List<string>();
+        foreach (var (kind, generator) in new (OpeningKind, Generator)[] { (OpeningKind.Window, new Window()), (OpeningKind.Door, new Door()) })
+            Parallel.ForEach(generator.Presets.SelectMany(p => new[] { (Preset: p, Scale: 43f, Askew: 0f), (Preset: p, Scale: 60f, Askew: 2f) }), one =>
+            {
+                string name = $"{generator.Title} {one.Preset.Name} 1:{one.Scale}";
+                var plan = Read(one.Askew);
+                plan.Measure(new(40, 0), new(440, 0), 8000);
+                var style = new HouseStyle(generator.SettingsOf(one.Preset, printer), 50f);
+                var fitted = plan.Fit(one.Scale, HouseHeights.Default, 2f, printer, true, false, out int left, kind == OpeningKind.Window ? new(style) : new(null, style, style));
+                var house = plan.Build(one.Scale, HouseHeights.Default, 2f, out _, fitted);
+                lock (wrong)
+                {
+                    if (left > 0) wrong.Add($"{name}: {left} left open");
+                    if (!house.CheckHealth().IsPrintable) wrong.Add($"{name}: the house is open");
+                }
+                foreach (var f in fitted.Where(f => f.Kind == kind))
+                {
+                    // What was asked for, and not what is made when that does not fit.
+                    bool asked = (f.Settings, style.Settings) switch
+                    {
+                        (Window.Settings a, Window.Settings b) => (a.Type, a.Shape, a.Trim, a.Shutters) == (b.Type, b.Shape, b.Trim, b.Shutters),
+                        (Door.Settings a, Door.Settings b) => (a.Leaf, a.Shape, a.Sidelights) == (b.Leaf, b.Shape, b.Sidelights),
+                        _ => false
+                    };
+                    var place = Matrix4x4.CreateRotationZ(f.Turn * MathF.PI / 180f) * Matrix4x4.CreateTranslation(f.At);
+                    double shared = f.Made.Parts.Sum(p => FastCraft3D.Geometry.Csg.ManifoldCsg.Intersect(house, MeshTransform.Transformed(p.Mesh, place))?.ComputeSignedVolume() ?? 0);
+                    lock (wrong)
+                    {
+                        if (!asked) wrong.Add($"{name}: made as {f.Settings}");
+                        if (shared > 0.02) wrong.Add($"{name}, turned {f.Turn:0}: {shared:0.00} mm3 in the wall");
+                    }
+                }
+            });
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+
+    /// <summary>The wall round an arched window has its shape: less than a square hole takes out, and nothing across the glass.</summary>
+    [Fact]
+    public void TheWallFollowsAnArch()
+    {
+        var plan = Read();
+        plan.Measure(new(40, 0), new(440, 0), 8000);
+        var style = new HouseStyle(((Window.Settings)new Window().Defaults()) with { Shape = WindowShape.Round, Sill = false }, 50f);
+        var fitted = plan.Fit(50f, HouseHeights.Default, 0f, Printer.Default, true, false, out _, new(style));
+        var square = plan.Build(50f, HouseHeights.Default, 0f, out _);
+        var round = plan.Build(50f, HouseHeights.Default, 0f, out _, fitted);
+        // Two openings 32 and 48 by 24, in a wall 6 thick, filled round a circle of 24.
+        double filled = 6 * ((32 + 48) * 24 - 2 * Math.PI * 12 * 12);
+        Assert.InRange((round.ComputeSignedVolume() - square.ComputeSignedVolume()) / filled, 0.97, 1.03);
+        Assert.Null(plan.Fit(50f, HouseHeights.Default, 0f, Printer.Default, true, false, out _)[0].Round);
+    }
+
+    /// <summary>
+    /// A preset chosen for a door that stands in its wall: French doors are 18 x 25 mm, and one of 19 x 47 came out as
+    /// that, with a hole over it. Every preset, at the sizes doors and windows have in a house.
+    /// </summary>
+    [Fact]
+    public void APresetChosenForOneInPlaceKeepsItsSize()
+    {
+        var printer = Printer.Default;
+        var wrong = new List<string>();
+        foreach (var (generator, sizes) in new (Generator, (float Wide, float Tall, float Deep)[])[]
+                 {
+                     (new Door(), [(19.318f, 47.474f, 1.2f), (24, 48, 4), (14, 32, 1.2f), (40, 50, 3)]),
+                     (new Window(), [(26, 27.5f, 2.8f), (48, 24, 3), (14, 20, 1.6f), (18, 18, 1.2f)])
+                 })
+            foreach (var (wide, tall, deep) in sizes)
+            {
+                var shape = generator.Shape;
+                var now = shape.With(shape.With(shape.With(generator.Defaults(), "Width", wide), "Height", tall), "Depth", deep);
+                foreach (var preset in generator.Presets)
+                {
+                    var fitted = Looks.Fitted(generator, generator.SettingsOf(preset, printer), now, printer);
+                    foreach (var (name, size) in new[] { ("Width", wide), ("Height", tall), ("Depth", deep) })
+                        if ((float)shape.Read(fitted, name) != size) wrong.Add($"{preset.Name} at {wide} x {tall}: {name} is {shape.Read(fitted, name)}");
+                    var made = generator.Make(fitted, printer);
+                    // A round arch is half as tall as it is wide, and says so where there is no room for it.
+                    bool noRoom = preset.Name.StartsWith("Arched", StringComparison.Ordinal) && tall < wide / 2 + 2;
+                    if (made.IsRefused != noRoom) wrong.Add($"{preset.Name} at {wide} x {tall} x {deep}: {made.Refusal}");
+                }
+            }
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+
+        // In the panel: kept for one being edited, and the preset's own for a new one.
+        foreach (bool kept in new[] { true, false })
+        {
+            object? seen = null;
+            var thread = new Thread(() =>
+            {
+                var start = ((Door.Settings)new Door().Defaults()) with { Width = 15f, Height = 47f };
+                var view = new GeneratorView(new Door(), start, GeneratorContext.Default, (_, _) => { }, kept ? "Apply" : "Insert", live: false, keepsSize: kept);
+                view.ChoosePreset("French doors");
+                view.Choose("Type", DoorType.Double);
+                seen = view.Current;
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            var door = Assert.IsType<Door.Settings>(seen);
+            Assert.Equal((2, kept ? 15f : 18f, kept ? 47f : 25f), (door.Leaves, door.Width, door.Height));
+        }
+    }
+
     [Fact]
     public void AnOpeningTooSmallForOneIsLeftOpenAndCounted()
     {

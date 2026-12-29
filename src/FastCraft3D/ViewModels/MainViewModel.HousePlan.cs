@@ -53,7 +53,8 @@ public sealed partial class MainViewModel
         var o = new SceneObject(Scene.UniqueName(name), house) { Colour = NextAutomaticColour() }.CentredOn(Vector3.Zero);
         o.Position = Vector3.Zero;
 
-        var fitted = made.Fittings.Select((f, i) => Fitted(f, $"{(f.Kind == OpeningKind.Door ? "Door" : "Window")} {made.Fittings.Take(i + 1).Count(g => g.Kind == f.Kind)}")).ToList();
+        static string Called(HouseFitting f) => f.Kind == OpeningKind.Window ? "Window" : f.Outside ? "Outside door" : "Inside door";
+        var fitted = made.Fittings.Select((f, i) => Fitted(f, $"{Called(f)} {made.Fittings.Take(i + 1).Count(g => Called(g) == Called(f))}")).ToList();
         if (fitted.Count > 0)
         {
             if (made.Options.Filling == HouseFilling.Flat) LayInFront(fitted, o);

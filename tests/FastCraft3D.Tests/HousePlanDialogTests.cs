@@ -92,8 +92,27 @@ public class HousePlanDialogTests
         // One of them is a window as any from the Library: it can be made again with other settings.
         var window = model.Scene.Objects.First(o => o.Name.StartsWith("Window 1"));
         Assert.Equal("building.window", window.Recipe!.Generator);
+        // Picked whole, the house has no settings: they were those of whichever door came first.
+        model.Scene.SelectAssembly(house.Assembly!);
+        model.RefreshSelection();
+        Assert.Null(model.AssemblyRecipe);
+        Assert.False(model.EditGeneratedCommand.CanExecute(null));
         model.Scene.SelectOnly(window);
+        model.RefreshSelection();
         Assert.True(model.EditGeneratedCommand.CanExecute(null));
+
+        // Made again with other settings it stays where it is, turned as it was, and in the house.
+        var frameAndGlass = model.Scene.Objects.Where(o => o.Recipe?.Set == window.Recipe.Set).ToList();
+        var maker = new FastCraft3D.Generators.Buildings.Window();
+        var other = (FastCraft3D.Generators.Buildings.Window.Settings)FastCraft3D.Generators.Recipes.Read(maker, window.Recipe.Settings) with { Columns = 1, Rows = 1 };
+        var again = MainViewModel.Remade(frameAndGlass, maker, other, maker.Make(other, FastCraft3D.Generators.Printer.Default), () => default);
+        var (was, assembled) = (window.WorldBounds, window.Assembly);
+        model.Undo.Execute(new FastCraft3D.Model.Commands.ReplaceObjectsCommand("Edit window", frameAndGlass, again, carryFilament: false));
+        Assert.Equal(was.Center.X, again[0].WorldBounds.Center.X, 0.02f);
+        Assert.Equal(was.Center.Y, again[0].WorldBounds.Center.Y, 0.02f);
+        Assert.Equal(was.Size.X, again[0].WorldBounds.Size.X, 0.02f);
+        Assert.All(again, o => Assert.Same(assembled, o.Assembly));
+        model.UndoCommand.Execute(null);
         Assert.Equal(100f, model.ModelScale);
         Assert.Equal(28f, house.WorldBounds.Size.Z, 2);
         Assert.Equal(0f, house.WorldBounds.Min.Z, 3);
@@ -101,6 +120,67 @@ public class HousePlanDialogTests
         model.UndoCommand.Execute(null);
         Assert.Empty(model.Scene.Objects);
     });
+
+    /// <summary>The type of the windows chosen in the Library's own settings, on a window of the size most of them are, and kept for the next house.</summary>
+    [Fact]
+    public void ATypeChosenIsTheTypeOfAllOfThem() => Shown(() => Open(HousePlanTests.House(), 50f), dialog =>
+    {
+        SketchPictureTests.Finish(() => dialog.Work);
+        SketchPictureTests.Finish(() => dialog.Styles);
+        foreach (string name in new[] { "WindowFront", "OutsideFront", "InsideFront" }) Assert.False(((FastCraft3D.Generators.FrontView)dialog.FindName(name)).IsEmpty, name);
+
+        var settings = dialog.StyleDialog(HousePart.Window)!;
+        var start = (FastCraft3D.Generators.Buildings.Window.Settings)settings.Settings.Current;
+        // A sixth less than the 48 mm between the walls of the wider, by the doors' guess, and the gap.
+        Assert.InRange(start.Width, 25f, 48f);
+        dialog.Take(HousePart.Window, start with { Type = WindowType.Sliding, LightsAcross = 1, LightsUp = 1, Glass = false });
+        Assert.False(((CheckBox)dialog.FindName("GlassCheck")).IsChecked);
+        dialog.Take(HousePart.OutsideDoor, ((Door.Settings)dialog.StyleDialog(HousePart.OutsideDoor)!.Settings.Current) with { Leaf = DoorLeaf.Glazed, Panels = 2 });
+        dialog.Take(HousePart.InsideDoor, ((Door.Settings)dialog.StyleDialog(HousePart.InsideDoor)!.Settings.Current) with { Leaf = DoorLeaf.Plain });
+        ((Button)dialog.FindName("AddButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        SketchPictureTests.Finish(() => dialog.Work);
+        Assert.All(dialog.Fittings, f => Assert.True(f.Settings is FastCraft3D.Generators.Buildings.Window.Settings { Type: WindowType.Sliding, Glass: false }
+            || f.Settings is Door.Settings door && door.Leaf == (f.Outside ? DoorLeaf.Glazed : DoorLeaf.Plain)));
+        Assert.Equal(4, dialog.Fittings.Count);
+        Assert.NotNull(dialog.Options.Styles?.InsideDoors);
+        Assert.Equal([false, true], dialog.Fittings.Where(f => f.Kind == OpeningKind.Door).Select(f => f.Outside).Order());
+    });
+
+    /// <summary>The front of it is drawn as its settings change, standing up however it is to be printed. FC_RIBBON names a folder for pictures.</summary>
+    [Fact]
+    public void ItsSettingsDrawItFromTheFront() => Sta(() =>
+    {
+        FastCraft3D.Generators.Generator[] both = [new FastCraft3D.Generators.Buildings.Window(), new Door()];
+        foreach (var generator in both)
+        {
+            var dialog = new PartStyleDialog(generator, generator.SettingsOf(generator.Presets[^1], FastCraft3D.Generators.Printer.Default),
+                FastCraft3D.Generators.GeneratorContext.Default with { ModelScale = 43f }, "For all of them.");
+            (dialog.WindowStartupLocation, dialog.Left, dialog.Top, dialog.ShowActivated) = (WindowStartupLocation.Manual, -6000, -6000, false);
+            dialog.Show();
+            try
+            {
+                var end = DateTime.UtcNow.AddSeconds(10);
+                while (!dialog.Settings.FrontShown && DateTime.UtcNow < end) ViewportRevivalTests.Wait(() => dialog.Settings.FrontShown, 0.2);
+                Assert.True(dialog.Settings.FrontShown);
+                Settle();
+                if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder)
+                    Save(dialog, (FrameworkElement)dialog.Content, Path.Combine(folder, $"front-{generator.Title.ToLowerInvariant()}.png"));
+            }
+            finally { dialog.Close(); }
+            // Nothing that has no face has one drawn.
+            Assert.Null(FastCraft3D.Generators.Front.Of(new FastCraft3D.Generators.Buildings.Stair(), new FastCraft3D.Generators.Buildings.Stair().Defaults(), FastCraft3D.Generators.Printer.Default));
+        }
+    });
+
+    private static void Save(Visual what, FrameworkElement size, string file)
+    {
+        var bitmap = new RenderTargetBitmap((int)size.ActualWidth + 28, (int)size.ActualHeight + 28, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(what);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(file);
+        encoder.Save(stream);
+    }
 
     /// <summary>Laid flat they lie on the plate in front, on the next build plate, none on another.</summary>
     [Fact]
@@ -141,8 +221,9 @@ public class HousePlanDialogTests
         Shown(() => own is { Length: > 0 } ? Of(own) : Open(HousePlanTests.House()), dialog =>
         {
             SketchPictureTests.Finish(() => dialog.Work);
+            SketchPictureTests.Finish(() => dialog.Styles);
             ((FrameworkElement)dialog.FindName("LengthRow")).Visibility = Visibility.Visible;
-            ((FrameworkElement)dialog.FindName("TipsPart")).Visibility = Visibility.Visible;
+            ((FrameworkElement)dialog.FindName("TipsPart")).Visibility = Environment.GetEnvironmentVariable("FC_PLAN") is null ? Visibility.Visible : Visibility.Collapsed;
             foreach (string? language in new[] { null, "ru", "fr" })
             {
                 Lang.SetCurrent(dialog, language is null ? null : Phrases.Load(language));
@@ -175,20 +256,22 @@ public class HousePlanDialogTests
 
     private static void Settle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
 
-    private static void Shown(Func<HousePlanDialog> make, Action<HousePlanDialog> test)
+    private static void Shown(Func<HousePlanDialog> make, Action<HousePlanDialog> test) => Sta(() =>
+    {
+        var dialog = make();
+        (dialog.WindowStartupLocation, dialog.Left, dialog.Top, dialog.ShowActivated) = (WindowStartupLocation.Manual, -6000, -6000, false);
+        dialog.Show();
+        try { Settle(); test(dialog); }
+        finally { dialog.Close(); }
+    });
+
+    private static void Sta(Action test)
     {
         Exception? fault = null;
         var thread = new Thread(() =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-            try
-            {
-                var dialog = make();
-                (dialog.WindowStartupLocation, dialog.Left, dialog.Top, dialog.ShowActivated) = (WindowStartupLocation.Manual, -6000, -6000, false);
-                dialog.Show();
-                try { Settle(); test(dialog); }
-                finally { dialog.Close(); }
-            }
+            try { test(); }
             catch (Exception ex) { fault = ex; }
         });
         thread.SetApartmentState(ApartmentState.STA);

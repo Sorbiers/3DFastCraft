@@ -152,7 +152,8 @@ public sealed partial class HousePlan(Greyscale ink)
     /// <param name="scale">50 for 1:50.</param>
     /// <param name="floor">How thick its floor is on the model; nought for none.</param>
     /// <param name="open">The floor could not be laid, since the walls do not close round any room.</param>
-    public Mesh Build(float scale, HouseHeights heights, float floor, out bool open, CancellationToken token = default)
+    /// <param name="fittings">The doors and windows that go in it, for the wall round those that are not square.</param>
+    public Mesh Build(float scale, HouseHeights heights, float floor, out bool open, IReadOnlyList<HouseFitting>? fittings = null, CancellationToken token = default)
     {
         open = false;
         if (Now is not { Walls.Count: > 0 } found) throw new Refusal("There are no walls to build.");
@@ -168,8 +169,13 @@ public sealed partial class HousePlan(Greyscale ink)
         {
             Middle = new(o.Opening.Middle.X - middle.X, middle.Y - o.Opening.Middle.Y), Along = o.Opening.Along with { Y = -o.Opening.Along.Y }
         }, o.Kind));
-        return Raise(found.Walls.ConvertAll(Up), stood, rooms.ConvertAll(Up), per, heights * (1f / scale), rooms.Count > 0 ? floor : 0f, token);
+        return Raise(found.Walls.ConvertAll(Up), stood, rooms.ConvertAll(Up), per, heights * (1f / scale), rooms.Count > 0 ? floor : 0f, token,
+            fittings?.Select(f => f.Round).OfType<Mesh>().ToList());
     }
+
+    /// <summary>Whether the walls close round anything, for a floor to be laid in.</summary>
+    public bool HasRooms => Now is { Walls.Count: > 0 } found
+        && PlanOpenings.Rooms(found.Walls, Openings().Select(o => o.Opening).ToList(), Ink.Width, Ink.Height).Count > 0;
 
     /// <summary>
     /// Walls stood up, with what is over a door and over and under a window put between them, and the floor.
@@ -181,13 +187,13 @@ public sealed partial class HousePlan(Greyscale ink)
     /// <param name="per">Millimetres to one of the units the plan is in.</param>
     /// <param name="heights">In millimetres of the model.</param>
     internal static Mesh Raise(IReadOnlyList<List<Vector2>> walls, IReadOnlyList<(PlanOpening Opening, OpeningKind Kind)> openings,
-        IReadOnlyList<List<Vector2>> rooms, float per, HouseHeights heights, float floor, CancellationToken token = default)
+        IReadOnlyList<List<Vector2>> rooms, float per, HouseHeights heights, float floor, CancellationToken token = default, IReadOnlyList<Mesh>? more = null)
     {
         const float least = 0.05f;
         float top = floor + heights.Wall;
         List<Vector2> Sized(IEnumerable<Vector2> loop) => loop.Select(p => p * per).ToList();
 
-        var pieces = new List<Mesh>();
+        var pieces = new List<Mesh>(more ?? []);
         foreach (var (outline, holes) in Polygon2.Nest(walls.ToList())) pieces.Add(Shapes.Prism(Sized(outline), holes.ConvertAll(Sized), 0f, top));
 
         foreach (var (opening, kind) in openings)

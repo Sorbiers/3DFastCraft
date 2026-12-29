@@ -4963,6 +4963,15 @@
     "{0} x {1} x {2} mm with its base, as {3} objects.": "{0} x {1} x {2} мм с подложкой, объектов: {3}.",
     "The picture would not join its base. Try another width, or a thicker line.": "Картинка не соединилась с подложкой. Попробуйте другую ширину или более толстую линию.",
     "Round|base": "Круг",
-    "Margin": "Поле"
+    "Margin": "Поле",
+    "What the windows are like: sashes, casements, arches, panes, shutters. Each takes its size from its opening.": "Какими будут окна: рамы, створки, арки, переплёт, ставни. Размер каждое берёт из своего проёма.",
+    "For all the windows of the house. Each takes its width and height from its own opening.": "Для всех окон дома. Ширину и высоту каждое берёт из своего проёма.",
+    "Windows...": "Окна...",
+    "Outside doors...": "Наружные двери...",
+    "Inside doors...": "Внутренние двери...",
+    "What the doors in the outside walls are like: panelled or glazed, single, double or arched, with sidelights. Each takes its size from its opening.": "Какими будут двери в наружных стенах: филёнчатые или остеклённые, одинарные, двойные или арочные, с боковыми окнами. Размер каждая берёт из своего проёма.",
+    "What the doors between the rooms are like: plain, panelled or glazed. Each takes its size from its opening.": "Какими будут двери между комнатами: гладкие, филёнчатые или остеклённые. Размер каждая берёт из своего проёма.",
+    "For the doors in the outside walls. Each takes its width and height from its own opening.": "Для дверей в наружных стенах. Ширину и высоту каждая берёт из своего проёма.",
+    "For the doors inside the house. Each takes its width and height from its own opening.": "Для дверей внутри дома. Ширину и высоту каждая берёт из своего проёма."
   }
 }

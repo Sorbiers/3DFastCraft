@@ -4963,6 +4963,15 @@
     "{0} x {1} x {2} mm with its base, as {3} objects.": "{0} x {1} x {2} mm avec sa base, en {3} objets.",
     "The picture would not join its base. Try another width, or a thicker line.": "L'image ne s'est pas jointe à sa base. Essayez une autre largeur, ou un trait plus épais.",
     "Round|base": "Ronde",
-    "Margin": "Marge"
+    "Margin": "Marge",
+    "What the windows are like: sashes, casements, arches, panes, shutters. Each takes its size from its opening.": "Comment sont les fenêtres : châssis, battants, arcs, carreaux, volets. Chacune prend sa taille de son ouverture.",
+    "For all the windows of the house. Each takes its width and height from its own opening.": "Pour toutes les fenêtres de la maison. Chacune prend sa largeur et sa hauteur de sa propre ouverture.",
+    "Windows...": "Fenêtres...",
+    "Outside doors...": "Portes extérieures...",
+    "Inside doors...": "Portes intérieures...",
+    "What the doors in the outside walls are like: panelled or glazed, single, double or arched, with sidelights. Each takes its size from its opening.": "Comment sont les portes des murs extérieurs : à panneaux ou vitrées, simples, doubles ou cintrées, avec vitrages latéraux. Chacune prend sa taille de son ouverture.",
+    "What the doors between the rooms are like: plain, panelled or glazed. Each takes its size from its opening.": "Comment sont les portes entre les pièces : pleines, à panneaux ou vitrées. Chacune prend sa taille de son ouverture.",
+    "For the doors in the outside walls. Each takes its width and height from its own opening.": "Pour les portes des murs extérieurs. Chacune prend sa largeur et sa hauteur de sa propre ouverture.",
+    "For the doors inside the house. Each takes its width and height from its own opening.": "Pour les portes à l'intérieur de la maison. Chacune prend sa largeur et sa hauteur de sa propre ouverture."
   }
 }

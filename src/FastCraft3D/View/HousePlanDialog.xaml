@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:view="clr-namespace:FastCraft3D.View"
-        Title="House from a plan" Width="1160" Height="840" MinWidth="760" MinHeight="520"
+        xmlns:gen="clr-namespace:FastCraft3D.Generators;assembly=FastCraft3D.Generators"
+        Title="House from a plan" Width="1160" Height="900" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
         ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
     <Window.Resources>
@@ -152,6 +153,43 @@
                         <ComboBoxItem Content="Standing in their places" />
                         <ComboBoxItem Content="Laid flat on a plate of their own" />
                     </ComboBox>
+                    <!-- What they are like: each drawn as most of them here will be, over the button that changes it. -->
+                    <Grid x:Name="StylePart" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel x:Name="WindowPart" Grid.Column="0">
+                            <Button DockPanel.Dock="Bottom" Click="OnWindowType" Padding="4,4" MinHeight="44" AutomationProperties.AutomationId="PlanWindowType"
+                                    ToolTip="What the windows are like: sashes, casements, arches, panes, shutters. Each takes its size from its opening.">
+                                <TextBlock Text="Windows..." TextWrapping="Wrap" TextAlignment="Center" />
+                            </Button>
+                            <Border Height="104" CornerRadius="3" Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1" Margin="0,0,0,6">
+                                <gen:FrontView x:Name="WindowFront" Sizes="False" Margin="3" />
+                            </Border>
+                        </DockPanel>
+                        <DockPanel x:Name="OutsidePart" Grid.Column="2">
+                            <Button DockPanel.Dock="Bottom" Click="OnOutsideDoorType" Padding="4,4" MinHeight="44" AutomationProperties.AutomationId="PlanOutsideDoorType"
+                                    ToolTip="What the doors in the outside walls are like: panelled or glazed, single, double or arched, with sidelights. Each takes its size from its opening.">
+                                <TextBlock Text="Outside doors..." TextWrapping="Wrap" TextAlignment="Center" />
+                            </Button>
+                            <Border Height="104" CornerRadius="3" Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1" Margin="0,0,0,6">
+                                <gen:FrontView x:Name="OutsideFront" Sizes="False" Margin="3" />
+                            </Border>
+                        </DockPanel>
+                        <DockPanel x:Name="InsidePart" Grid.Column="4">
+                            <Button DockPanel.Dock="Bottom" Click="OnInsideDoorType" Padding="4,4" MinHeight="44" AutomationProperties.AutomationId="PlanInsideDoorType"
+                                    ToolTip="What the doors between the rooms are like: plain, panelled or glazed. Each takes its size from its opening.">
+                                <TextBlock Text="Inside doors..." TextWrapping="Wrap" TextAlignment="Center" />
+                            </Button>
+                            <Border Height="104" CornerRadius="3" Background="{DynamicResource Card}" BorderBrush="{DynamicResource EdgeCard}" BorderThickness="1" Margin="0,0,0,6">
+                                <gen:FrontView x:Name="InsideFront" Sizes="False" Margin="3" />
+                            </Border>
+                        </DockPanel>
+                    </Grid>
                     <CheckBox x:Name="GlassCheck" Content="Glass in the windows" Margin="0,0,0,8" Checked="OnFloor" Unchecked="OnFloor" AutomationProperties.AutomationId="PlanGlass"
                               ToolTip="Thin panes of their own, on filament 2: print them in a clear one" />
 

@@ -3212,7 +3212,7 @@ public partial class MainWindow : Window
             }
 
             menu = (ContextMenu)FindResource("ObjectMenu");
-            PrepareObjectMenu(menu);
+            PrepareObjectMenu(menu, target);
         }
         else
         {
@@ -3225,8 +3225,13 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private void PrepareObjectMenu(ContextMenu menu)
+    /// <summary>The part the menu was opened on, which may be one of an assembly picked whole.</summary>
+    private SceneObject? menuPart;
+
+    /// <param name="under">The part under the pointer; null for the list, where the one selected is meant.</param>
+    private void PrepareObjectMenu(ContextMenu menu, SceneObject? under = null)
     {
+        menuPart = under ?? viewModel.Selected;
         menu.DataContext = viewModel;
         bool one = viewModel.Scene.Selection.Count == 1;
 
@@ -3236,9 +3241,11 @@ public partial class MainWindow : Window
         {
             menu.Tag = true;
             Tagged(menu, "Rename").Click += OnRenameFromMenu;
+            Tagged(menu, "EditPart").Click += (_, _) => { if (menuPart is { } part) viewModel.EditSettingsOf(part); };
         }
 
         Tagged(menu, "Rename").IsEnabled = one;
+        Tagged(menu, "EditPart").Visibility = menuPart?.Recipe is null ? Visibility.Collapsed : Visibility.Visible;
         Tagged(menu, "History").Visibility = one ? Visibility.Visible : Visibility.Collapsed;
         FillPutInto(Tagged(menu, "PutInto"));
         FillAssign(Tagged(menu, "Plate"), viewModel.ObjectPlate, viewModel.PlatesInUse, SceneObject.MostPlates, viewModel.SetPlateCommand, "Plate");
