@@ -171,6 +171,32 @@ public class SketchPictureTests
     });
 
     [Fact]
+    public void ACutOutIsTracedByItsDarkPartsOrAsOneShape() => Sta(() =>
+    {
+        var model = Sketching();
+        Load(model, WallTraceTests.Plan());
+        Assert.False(model.TraceHasShape);
+
+        string file = Path.Combine(Path.GetTempPath(), $"face-{Guid.NewGuid():N}.png");
+        try
+        {
+            PictureTraceTests.SaveCutOut(PictureTraceTests.Disc(20, 230), file);
+            model.LoadSketchPicture(file);
+            Finish(() => model.PictureRead);
+        }
+        finally { File.Delete(file); }
+        Assert.True(model.TraceHasShape);
+        Assert.False(model.TraceShapeOnly);
+        model.TraceCurved = true;
+        model.SketchTraceCommand.Execute(null);
+        Finish(() => model.Traced);
+        Assert.Equal(2, model.CurrentSketch.Loops.Count);
+        model.TraceShapeOnly = true;
+        Finish(() => model.Traced);
+        Assert.Single(model.CurrentSketch.Loops);
+    });
+
+    [Fact]
     public void TheWallsStandUpClosed() => Sta(() =>
     {
         var model = Sketching();

@@ -20,8 +20,11 @@ public sealed partial class MainViewModel
 
     private void InsertHousePlan()
     {
-        if (IsBusy || FilePicker.Ask(PictureReader.Filter, "A picture of a floor plan") is not [var file, ..]) return;
+        if (!IsBusy && FilePicker.Ask(PictureReader.Filter, "A picture of a floor plan") is [var file, ..]) InsertHousePlan(file);
+    }
 
+    private void InsertHousePlan(string file)
+    {
         PictureReader.Shown picture;
         try
         {

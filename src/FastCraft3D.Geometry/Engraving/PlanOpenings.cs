@@ -302,7 +302,7 @@ public static class PlanOpenings
     }
 
     /// <summary>The samples whose middles are inside the outlines, those inside two of them being out again.</summary>
-    private static bool[] Filled(IReadOnlyList<List<Vector2>> loops, int w, int h)
+    internal static bool[] Filled(IReadOnlyList<List<Vector2>> loops, int w, int h)
     {
         var filled = new bool[w * h];
         if (loops.Count == 0) return filled;

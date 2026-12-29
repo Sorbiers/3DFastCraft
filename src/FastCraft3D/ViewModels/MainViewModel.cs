@@ -117,7 +117,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private string svgFile = "";
 
     // A picture stamped in place of a drawing: its ink, read once, and where to split ink from none.
-    private Greyscale? embossInk;
+    private PictureReader.Inks? embossInk;
+    private bool embossShapeOnly;
     private string embossInkFile = "";
     private float embossThreshold = 0.5f;
     private bool embossInvert;
@@ -4189,7 +4190,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// mouse move, and asking the font system to lay a word out again each time - only to move
     /// the result a millimetre - is the one thing here expensive enough to be felt.
     /// </summary>
-    private List<TextShape> Lettering()
+    internal List<TextShape> Lettering()
     {
         // Read without a face: the preview in the panel is how anyone sees the file came in right,
         // or which font is being used, and that is wanted before a face has been picked. Waiting
@@ -4233,16 +4234,20 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void LoadDrawing()
     {
         if (FilePicker.Ask(
-                "Drawings and pictures (*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff"
+                "Drawings and pictures (*.svg;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff)|*.svg;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff"
                 + "|Drawing (*.svg)|*.svg|" + PictureReader.Filter,
-                "Stamp a drawing, or the dark parts of a picture") is not [var chosen, ..]) return;
+                "Stamp a drawing, or the dark parts of a picture") is [var chosen, ..]) LoadDrawing(chosen);
+    }
 
+    private void LoadDrawing(string chosen)
+    {
         svgFile = chosen;
 
         // A picture is split into ink and none where it best divides, and can be moved from there.
         if (PictureReader.Reads(svgFile))
         {
             embossInvert = false;
+            embossInk = null;
             try
             {
                 embossThreshold = PictureTrace.Threshold(EmbossInk());
@@ -4254,6 +4259,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
             Raise(nameof(EmbossThreshold));
             Raise(nameof(EmbossInvert));
+            Raise(nameof(EmbossShapeOnly));
         }
 
         // A drawing and a texture are two answers to the same question, and the texture is asked
@@ -4273,6 +4279,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         letteringCache = null;
         Raise(nameof(HasDrawing));
         Raise(nameof(IsPictureDrawing));
+        Raise(nameof(EmbossHasShape));
         Raise(nameof(UsesText));
         Raise(nameof(SvgName));
         Raise(nameof(DrawingShapes));
@@ -4727,13 +4734,29 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (embossInk is null || embossInkFile != svgFile)
         {
-            embossInk = PictureReader.ReadInk(svgFile);
+            embossInk = PictureReader.ReadInks(svgFile);
             embossInkFile = svgFile;
+            embossShapeOnly = embossInk.ShapeFirst;
         }
 
-        return embossInvert
-            ? embossInk with { Samples = embossInk.Samples.Select(v => 1f - v).ToArray() }
-            : embossInk;
+        return embossInk.Take(embossShapeOnly, embossInvert);
+    }
+
+    /// <summary>The picture has a see-through background, so there is a shape to take.</summary>
+    public bool EmbossHasShape => IsPictureDrawing && embossInk?.Shape is not null;
+
+    /// <summary>Stamp all that is drawn in a cut-out picture as one shape, light and dark alike.</summary>
+    public bool EmbossShapeOnly
+    {
+        get => embossShapeOnly;
+        set
+        {
+            if (embossShapeOnly == value) return;
+            embossShapeOnly = value;
+            Raise(nameof(EmbossShapeOnly));
+            // Another picture to all purposes, and divided somewhere else.
+            if (EmbossHasShape) EmbossThreshold = PictureTrace.Threshold(EmbossInk());
+        }
     }
 
     /// <summary>How much ink counts as ink, from nothing to one. Lower takes in the paler parts.</summary>
@@ -8070,7 +8093,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (IsBusy) return;
 
-        if (FilePicker.Ask(PictureReader.Filter, "A picture for the lithophane, or several for a lamp", several: true) is not { Length: > 0 } chosen) return;
+        if (FilePicker.Ask(PictureReader.Filter, "A picture for the lithophane, or several for a lamp", several: true) is { Length: > 0 } chosen) await InsertLithophane(chosen);
+    }
+
+    private async Task InsertLithophane(string[] chosen)
+    {
 
         var colour = NextAutomaticColour();
         SceneObject? shown = null;
@@ -11713,10 +11740,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.step;*.glb;*.ply;*.svg;*.las;*.laz;*.3dfc)|*.stl;*.obj;*.3mf;*.step;*.stp;*.glb;*.gltf;*.ply;*.svg;*.las;*.laz;*.3dfc"
+            Filter = "Models, drawings, pictures and point clouds (*.stl;*.obj;*.3mf;*.step;*.glb;*.ply;*.svg;*.png;*.jpg;*.las;*.laz;*.3dfc)|*.stl;*.obj;*.3mf;*.step;*.stp;*.glb;*.gltf;*.ply;*.svg;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.las;*.laz;*.3dfc"
                    + "|STL (*.stl)|*.stl|Wavefront OBJ (*.obj)|*.obj|3MF, a project too (*.3mf)|*.3mf"
                    + "|STEP, from a CAD program (*.step;*.stp)|*.step;*.stp"
                    + "|glTF, as AI model makers give (*.glb;*.gltf)|*.glb;*.gltf|PLY, as 3D scanners give (*.ply)|*.ply|SVG drawing (*.svg)|*.svg"
+                   + "|Picture (*.png;*.jpg;*.webp;*.bmp;*.gif;*.tif)|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff"
                    + "|LiDAR point cloud, made into terrain (*.las;*.laz)|*.las;*.laz"
                    + $"|3DFastCraft project, before 4.3 (*{SceneSerializer.LegacyExtension})|*{SceneSerializer.LegacyExtension}",
             Title = "Import model",
@@ -11796,6 +11824,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             var naming = Namer();
             var foreign = new List<SceneObject>();
             bool fromMetres = false;
+            Action? next = null;
+            bool pictures = false;
 
             foreach (string path in paths)
             {
@@ -11839,6 +11869,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 {
                     imported.AddRange(ImportDrawing(path, naming));
                 }
+                else if (PictureReader.Reads(path))
+                {
+                    pictures = true;
+                    imported.AddRange(ImportPicture(path, naming, out var then));
+                    // One at a time: a second picture for another tool would only take the place of the first.
+                    next ??= then;
+                }
                 else if (extension.Equals(".las", StringComparison.OrdinalIgnoreCase)
                          || extension.Equals(".laz", StringComparison.OrdinalIgnoreCase))
                 {
@@ -11877,7 +11914,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             imported.RemoveAll(o => o.Mesh.TriangleCount == 0);
             if (imported.Count == 0)
             {
-                Status = "Nothing to import - the file contained no triangles";
+                if (next is not null) next();
+                else Status = pictures ? "Import stopped - nothing was added" : "Nothing to import - the file contained no triangles";
                 return;
             }
 
@@ -11895,6 +11933,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 : $"Imported {imported.Count} {what}, {triangles:N0} triangles";
             Status += placed + terrainNote;
             terrainNote = "";
+            next?.Invoke();
         }
         catch (Exception ex)
         {

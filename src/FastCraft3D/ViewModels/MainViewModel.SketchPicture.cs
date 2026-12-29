@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
 
     /// <summary>The thinnest line kept, in samples: with straight lines, and with curves, where it starts at keeping all.</summary>
     private float thinnestStraight = 4f, thinnestCurved = 1f;
-    private bool traceCurved;
+    private bool traceCurved, traceShapeOnly;
     private bool traceGuessed;
 
     /// <summary>The outlines traced from the picture, as they are in the sketch, and as they were put there.</summary>
@@ -118,6 +118,7 @@ public sealed partial class MainViewModel
         traceGuessed = traceRefused = false;
 
         sketchPicture = picture;
+        traceShapeOnly = picture?.Inks.ShapeFirst ?? false;
         sketchPictureAt = Vector2.Zero;
         if (picture is not null)
             sketchPicturePer = 0.9f * MathF.Min(plateWidth / picture.Ink.Width, plateDepth / picture.Ink.Height);
@@ -305,9 +306,6 @@ public sealed partial class MainViewModel
 
     // --- Traced ------------------------------------------------------------------------------------
 
-    /// <summary>More than this and it is a photo, not a drawing: it held the window up for minutes, and nobody extrudes it.</summary>
-    private const int MostOutlines = 1000, MostPoints = 15000;
-
     public bool HasSketchTrace => traced.Any(IsInSketch);
 
     /// <summary>
@@ -323,6 +321,26 @@ public sealed partial class MainViewModel
 
     /// <summary>By the edge as it is, for logos, letters and round shapes.</summary>
     public bool TraceCurved { get => traceCurved; set { if (value) TraceAs(curved: true); } }
+
+    /// <summary>The picture has a see-through background, so there is a shape to take.</summary>
+    public bool TraceHasShape => sketchPicture?.Inks.Shape is not null;
+
+    /// <summary>All that is drawn in a cut-out picture as one shape, light and dark alike.</summary>
+    public bool TraceShapeOnly
+    {
+        get => traceShapeOnly;
+        set
+        {
+            if (traceShapeOnly == value) return;
+            traceShapeOnly = value;
+            // Another picture to all purposes: how dark a line is and how thin are guessed again.
+            traceGuessed = false;
+            RaiseTrace();
+            TraceMeantOtherwise();
+        }
+    }
+
+    private static Greyscale InkToTrace(PictureReader.Shown picture, bool shape) => shape && picture.Inks.Shape is { } whole ? whole : picture.Inks.Dark;
 
     private void TraceAs(bool curved)
     {
@@ -368,6 +386,8 @@ public sealed partial class MainViewModel
     {
         Raise(nameof(HasSketchTrace));
         Raise(nameof(HasTraceSettings));
+        Raise(nameof(TraceHasShape));
+        Raise(nameof(TraceShapeOnly));
         Raise(nameof(TraceStraight));
         Raise(nameof(TraceCurved));
         Raise(nameof(TraceDarkness));
@@ -393,6 +413,7 @@ public sealed partial class MainViewModel
         var work = traceWork = new CancellationTokenSource();
         SketchSizing = SketchMovesPicture = false;
         if (after == TimeSpan.Zero) SayOfSketch("Tracing the picture...");
+        var ink = InkToTrace(picture, traceShapeOnly);
         try
         {
             if (after > TimeSpan.Zero) await Task.Delay(after, work.Token);
@@ -400,8 +421,8 @@ public sealed partial class MainViewModel
             {
                 var (dark, thin) = await Task.Run(() =>
                 {
-                    float level = PictureTrace.Threshold(picture.Ink);
-                    return (level, WallTrace.ThinnestLine(picture.Ink, level, work.Token));
+                    float level = PictureTrace.Threshold(ink);
+                    return (level, WallTrace.ThinnestLine(ink, level, work.Token));
                 }, work.Token);
                 if (work.IsCancellationRequested) return;
                 (traceDarkness, thinnestStraight, thinnestCurved, traceThickest, traceGuessed) = (dark, thin, 1f, MathF.Max(24f, thin * 4f), true);
@@ -409,8 +430,8 @@ public sealed partial class MainViewModel
             }
 
             var (darkness, thinnest, curved) = (traceDarkness, TraceThinnest, traceCurved);
-            var outlines = await Task.Run(() => curved ? WallTrace.Curves(picture.Ink, darkness, thinnest, work.Token)
-                : WallTrace.Find(picture.Ink, darkness, thinnest, work.Token), work.Token);
+            var outlines = await Task.Run(() => curved ? WallTrace.Curves(ink, darkness, thinnest, work.Token)
+                : WallTrace.Find(ink, darkness, thinnest, work.Token), work.Token);
             if (!work.IsCancellationRequested) DrawTrace(picture, outlines);
         }
         catch (OperationCanceledException) { }
@@ -423,7 +444,7 @@ public sealed partial class MainViewModel
     private void DrawTrace(PictureReader.Shown picture, List<List<Vector2>> outlines)
     {
         // What was traced before stays then, and its sliders with it, to be moved to where it can be done.
-        if (outlines.Count > MostOutlines || outlines.Sum(l => l.Count) > MostPoints)
+        if (outlines.Count > PictureImport.MostOutlines || outlines.Sum(l => l.Count) > PictureImport.MostPoints)
         {
             const string much = "There is too much detail in it to trace. Raise Thinnest line, or use a cleaner picture.";
             traceRefused = true;

@@ -2567,6 +2567,9 @@
                                                      IsChecked="{Binding TraceCurved, Mode=TwoWay}" AutomationProperties.AutomationId="TraceCurved"
                                                      ToolTip="Trace the edges as they are: a logo, letters, a round shape" />
                                     </view:Choices>
+                                    <CheckBox Content="Shape only" Margin="0,0,0,8" IsChecked="{Binding TraceShapeOnly, Mode=TwoWay}" AutomationProperties.AutomationId="TraceShapeOnly"
+                                              Visibility="{Binding TraceHasShape, Converter={StaticResource BoolToVisibility}}"
+                                              ToolTip="The picture has a see-through background. On, all that is drawn in it is one shape. Off, its dark parts are taken and its light ones left out." />
                                     <Button Content="Trace" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding SketchTraceCommand}"
                                             AutomationProperties.AutomationId="SketchTrace"
                                             ToolTip="Draw what is dark in the picture as outlines. For a whole house with its doors and windows, take House from a plan in the Library." />
@@ -3070,6 +3073,9 @@
                                       IsChecked="{Binding EmbossInvert, Mode=TwoWay}"
                                       ToolTip="Stamp the light parts instead - for a pale logo on a dark ground" />
                         </StackPanel>
+                        <CheckBox Content="Shape only" Margin="0,0,0,8" IsChecked="{Binding EmbossShapeOnly, Mode=TwoWay}" AutomationProperties.AutomationId="EmbossShapeOnly"
+                                  Visibility="{Binding EmbossHasShape, Converter={StaticResource BoolToVisibility}}"
+                                  ToolTip="The picture has a see-through background. On, all that is drawn in it is one shape. Off, its dark parts are taken and its light ones left out." />
 
                         <!-- A texture instead of a stamp. It is not placed and not repeated: it is
                              the field itself, cut to whatever room it is given, so the rows below

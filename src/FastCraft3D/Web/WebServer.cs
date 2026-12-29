@@ -478,12 +478,13 @@ public sealed class WebServer : IAsyncDisposable
     {
         if (Find(http) is not { } session) return;
 
-        // Only the last part of the name, and only what is read without asking: a drawing or a survey
+        // Only the last part of the name, and only what is read without asking: a drawing, a picture or a survey
         // opens a dialog about its size, which would come up on the server's screen. STEP is read by a
         // program of its own after this has answered, by when the file is gone.
         string name = Path.GetFileName((string?)http.Request.Query["name"] ?? "");
         foreach (char bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
-        if (!IncomingFiles.Understood(name) || Path.GetExtension(name).ToLowerInvariant() is ".svg" or ".las" or ".laz" or ".step" or ".stp")
+        if (!IncomingFiles.Understood(name) || PictureReader.Reads(name)
+            || Path.GetExtension(name).ToLowerInvariant() is ".svg" or ".las" or ".laz" or ".step" or ".stp")
         {
             await Refuse(http, StatusCodes.Status415UnsupportedMediaType, "Only STL, OBJ, 3MF, GLB and PLY files can be added here.");
             return;

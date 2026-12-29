@@ -376,6 +376,7 @@ internal static class WebTools
         {
             fields.Add(Number("threshold", "Threshold", model.EmbossThreshold, v => model.EmbossThreshold = v) with { Row = 4 });
             fields.Add(Check("ink", "Invert", model.EmbossInvert, v => model.EmbossInvert = v) with { Row = 4 });
+            if (model.EmbossHasShape) fields.Add(Check("shape", "Shape only", model.EmbossShapeOnly, v => model.EmbossShapeOnly = v) with { Row = 4 });
         }
         if (model.ChoosesTexture)
             fields.Add(Choice("texture", "Texture", model.EmbossTexture, model.EmbossTextures, TextureOptions.NameOf, v => model.EmbossTexture = v));

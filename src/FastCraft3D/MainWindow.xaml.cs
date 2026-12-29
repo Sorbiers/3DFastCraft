@@ -620,7 +620,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Which of the dropped files this app has anything to say about.
     ///
-    /// Everything else is ignored rather than refused: a folder or a photograph dragged over by
+    /// Everything else is ignored rather than refused: a folder or a text dragged over by
     /// accident should do nothing, not raise a dialog about itself.
     /// </summary>
     private static List<string> Droppable(IDataObject data)
@@ -648,7 +648,7 @@ public partial class MainWindow : Window
         var files = Droppable(e.Data);
         e.Handled = true;
 
-        if (files.Count == 0 || viewModel.IsBusy || viewModel.IsToolInHand) return;
+        if (files.Count == 0 || viewModel.IsBusy || viewModel.TakeInOpenTool(files) || viewModel.IsToolInHand) return;
 
         if (!IncomingFiles.NeedsAsking(files))
         {
