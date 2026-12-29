@@ -218,7 +218,7 @@ public partial class SessionDialog : Window
         if (Selected is not { } row) return;
 
         int older = StepList.Items.Count - 1 - StepList.SelectedIndex;
-        var answer = MessageBox.Show(this,
+        var answer = Prompt.Show(
             $"Forget the {older} step(s) before step {row.Number}?\n\nThe project file gets smaller. This cannot be undone.",
             "Forget older steps", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.OK) return;
@@ -230,7 +230,7 @@ public partial class SessionDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Could not forget the steps", MessageBoxButton.OK, MessageBoxImage.Error);
+            Prompt.Show(ex.Message, "Could not forget the steps", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

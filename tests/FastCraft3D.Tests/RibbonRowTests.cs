@@ -176,6 +176,165 @@ public class RibbonRowTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The Sketch panel on a narrow side panel and a wide one, on a face and in the longest language: its sections
+    /// whole, none past the panel's edge, and room between them. Every row of it used to flow by itself, and on a
+    /// wide panel one column ended in the heading of what the next began with.
+    /// </summary>
+    [Fact]
+    public void TheSketchPanelKeepsItsSectionsWholeAndApart() => OnTheRibbon((ribbon, window, model) =>
+    {
+        ribbon.Visibility = Visibility.Collapsed;
+        var root = (Grid)window.Content;
+        var side = (Border)root.FindName("SidePanel");
+        window.Height = root.Height = side.Height = 1600;
+        root.Children.OfType<Border>().Single(b => b.Name == "ClassicToolBar").Visibility = Visibility.Collapsed;
+
+        var box = new FastCraft3D.Model.SceneObject("Box", FastCraft3D.Geometry.Primitives.Box(20, 20, 20));
+        model.Scene.Objects.Add(box);
+        model.BeginSurfaceInfoCommand.Execute(null);
+        model.PickSurfaceInfo(box, new(1, 2, 10), System.Numerics.Vector3.UnitZ);
+        model.SketchSurfaceCommand.Execute(null);
+
+        // With a picture under it and its walls found, where the panel is at its longest.
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        string file = Path.Combine(Path.GetTempPath(), $"plan-{Guid.NewGuid():N}.png");
+        try
+        {
+            SketchPictureTests.Save(WallTraceTests.Plan(), file);
+            model.LoadSketchPicture(file);
+            SketchPictureTests.Finish(() => model.PictureRead);
+            model.SketchTraceCommand.Execute(null);
+            SketchPictureTests.Finish(() => model.Traced);
+        }
+        finally { File.Delete(file); }
+        model.SketchSizing = true;
+        model.PlaceSizePoint(new(0, 0));
+        model.PlaceSizePoint(new(50, 0));
+        model.SketchRealLength = "23' 6\"";
+        Assert.True(model.HasSketchTrace);
+        Settle();
+
+        foreach (int width in new[] { 300, 700, 1080 })
+            foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
+            {
+                window.Width = root.Width = width + 100;
+                side.Width = width;
+                Lang.SetCurrent(side, language is null ? null : FastCraft3D.Io.Phrases.Load(language));
+                Settle();
+
+                var panel = Under<Border>(side).Single(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b) == "SketchPanel");
+                Assert.True(panel.IsVisible);
+                if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder) Save(panel, Path.Combine(folder, $"sketch-{width}-{language ?? "en"}.png"));
+
+                var flow = (Panel)panel.Child;
+                var sections = flow.Children.OfType<Border>().Where(b => b.IsVisible).ToList();
+                Assert.Equal(7, sections.Count);
+                var places = sections.Select(b => new Rect(b.TranslatePoint(new Point(), flow), b.RenderSize)).ToList();
+                for (int i = 0; i < places.Count; i++)
+                    for (int j = i + 1; j < places.Count; j++)
+                    {
+                        var shared = Rect.Intersect(places[i], places[j]);
+                        Assert.True(shared.IsEmpty || shared.Width < 1 || shared.Height < 1, $"{i} and {j} overlap");
+                    }
+
+                foreach (var control in Under<Control>(flow).Where(c => c.IsVisible))
+                    Assert.InRange(control.TranslatePoint(new Point(control.ActualWidth, 0), flow).X, 0, flow.ActualWidth + 1);
+            }
+    }, wholeSide: true);
+
+    /// <summary>The Surface panel shows the settings of what is chosen and of nothing else, and all of it fits in the three languages.</summary>
+    [Fact]
+    public void TheSurfacePanelShowsOnlyWhatIsChosen() => OnTheRibbon((ribbon, window, model) =>
+    {
+        ribbon.Visibility = Visibility.Collapsed;
+        var root = (Grid)window.Content;
+        var side = (Border)root.FindName("SidePanel");
+        window.Height = root.Height = side.Height = 1200;
+        root.Children.OfType<Border>().Single(b => b.Name == "ClassicToolBar").Visibility = Visibility.Collapsed;
+        string? folder = Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } wanted ? wanted : null;
+
+        var box = new FastCraft3D.Model.SceneObject("Box", FastCraft3D.Geometry.Primitives.Box(20, 30, 20)) { Rotation = new(0, 90, 0) };
+        model.Scene.Objects.Add(box);
+        model.BeginSurfaceInfoCommand.Execute(null);
+        Settle();
+
+        Border Panel() => Under<Border>(side).Single(b => Id(b) == "SurfacePanel");
+        List<string> Shown() => [.. Under<Control>(Panel()).Where(c => c.IsVisible).Select(Id).Where(id => id.Length > 0)];
+        Assert.DoesNotContain("SurfaceMoves", Shown());
+        if (folder is not null) Save(Panel(), Path.Combine(folder, "surface-none.png"));
+
+        model.PickSurfaceInfo(box, new(10, 1, 2), System.Numerics.Vector3.UnitX);
+        Settle();
+        (string Tile, string[] Its)[] jobs =
+        [
+            ("SurfaceMoves", ["MoveSurfaceBy", "MoveSurfaceGrow", "PullSurface", "PushSurface"]),
+            ("SurfaceSketches", ["SketchSurface"]),
+            ("SurfaceClones", ["CloneThickness", "CloneGrow", "CloneSurface"]),
+            ("SurfaceRebuilds", ["RebuildFace"])
+        ];
+        foreach (var (tile, its) in jobs)
+        {
+            Under<RadioButton>(Panel()).Single(r => Id(r) == tile).IsChecked = true;
+            Settle();
+            Assert.Equal(its.Order(), Shown().Intersect(jobs.SelectMany(j => j.Its)).Order());
+
+            foreach (int width in new[] { 300, 1080 })
+                foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
+                {
+                    model.ShowSurfaceDetails = tile == "SurfaceClones";
+                    window.Width = root.Width = width + 100;
+                    side.Width = width;
+                    Lang.SetCurrent(side, language is null ? null : FastCraft3D.Io.Phrases.Load(language));
+                    Settle();
+                    if (folder is not null) Save(Panel(), Path.Combine(folder, $"surface-{tile}-{width}-{language ?? "en"}.png"));
+                    var flow = (Panel)Panel().Child;
+
+                    // Under everything and at the left, however many columns there are above it.
+                    var close = Under<Button>(flow).Single(b => Id(b) == "CloseSurface");
+                    var corner = close.TranslatePoint(new Point(), flow);
+                    Assert.Equal(0, corner.X, 1.0);
+                    Assert.All(flow.Children.OfType<Border>().Where(b => b.IsVisible), b => Assert.True(b.TranslatePoint(new Point(0, b.ActualHeight), flow).Y <= corner.Y + 1));
+                    foreach (var control in Under<Control>(flow).Where(c => c.IsVisible))
+                        Assert.InRange(control.TranslatePoint(new Point(control.ActualWidth, 0), flow).X, 0, flow.ActualWidth + 1);
+                }
+        }
+    }, wholeSide: true);
+
+    /// <summary>Rebuild's three ways and Melt, on the narrowest side panel and in the longest language: nothing past the edge.</summary>
+    [Fact]
+    public void RebuildAndMeltFitTheirPanel() => OnTheRibbon((ribbon, window, model) =>
+    {
+        ribbon.Visibility = Visibility.Collapsed;
+        var root = (Grid)window.Content;
+        var side = (Border)root.FindName("SidePanel");
+        var stack = Under<StackPanel>(side).First();
+        window.Height = root.Height = side.Height = 1200;
+        (window.Width, root.Width, side.Width) = (400, 400, 300);
+        root.Children.OfType<Border>().Single(b => b.Name == "ClassicToolBar").Visibility = Visibility.Collapsed;
+
+        FastCraft3D.Model.SceneObject[] two = [new("Box", FastCraft3D.Geometry.Primitives.Box(20, 30, 20)), new("Ball", FastCraft3D.Geometry.Primitives.Sphere(8, 32, 16))];
+        var panels = Enum.GetValues<RebuildMode>().Select(m => (Name: $"rebuild-{m}", Panel: (ToolPanel)new RebuildDialog(two, m)))
+            // One after another: two not yet in a window share the group of their picture buttons.
+            .Concat(new[] { 1, 2 }.Select(n => (Name: $"melt-{n}", Panel: (ToolPanel)new MeltDialog(two[..n], FastCraft3D.ViewModels.MeasureUnit.Default, _ => { }))));
+        foreach (var (name, panel) in panels)
+        {
+            var box = new Border { Background = (Brush)new ThemeTones()["Panel"], Padding = new Thickness(10), Child = panel };
+            stack.Children.Insert(0, box);
+            foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
+            {
+                Lang.SetCurrent(side, language is null ? null : FastCraft3D.Io.Phrases.Load(language));
+                Settle();
+                if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder) Save(box, Path.Combine(folder, $"{name}-{language ?? "en"}.png"));
+                foreach (var control in Under<Control>(panel).Where(c => c.IsVisible))
+                    Assert.True(control.TranslatePoint(new Point(control.ActualWidth, 0), panel).X <= panel.ActualWidth + 1, $"{name} {language}: {control}");
+            }
+            stack.Children.Remove(box);
+        }
+    }, wholeSide: true);
+
+    private static string Id(DependencyObject d) => System.Windows.Automation.AutomationProperties.GetAutomationId(d);
+
+    /// <summary>
     /// With Overhangs and the grid's settings open, which take most of the window, a tool came up below
     /// them past its bottom edge, and nothing scrolled.
     /// </summary>

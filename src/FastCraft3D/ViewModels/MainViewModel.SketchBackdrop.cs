@@ -25,6 +25,7 @@ public sealed partial class MainViewModel
         {
             if (sketchOverParts == value) return;
             Set(ref sketchOverParts, value);
+            Raise(nameof(SketchFaceSurface));
             DrawnFromAbove = DrawFromAbove();
         }
     }

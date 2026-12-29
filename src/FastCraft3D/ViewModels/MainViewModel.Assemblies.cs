@@ -274,7 +274,13 @@ public sealed partial class MainViewModel
         SelectedAssembly is { } a ? MadeParts(a).Select(o => o.Recipe).FirstOrDefault(r => r is not null) : null;
 
     /// <summary>The parts a set's settings are asked of: those of this assembly itself. A room with a chest and a door in it is neither.</summary>
-    private IEnumerable<SceneObject> MadeParts(Assembly a) => Scene.Objects.Where(o => o.Assembly == a);
+    /// <remarks>Nor is a house with doors in it: picked as a whole, its settings were those of whichever door came first.</remarks>
+    private IEnumerable<SceneObject> MadeParts(Assembly a)
+    {
+        var parts = Scene.Objects.Where(o => o.Assembly == a).ToList();
+        var sets = parts.Where(o => o.Recipe is not null).Select(o => o.Recipe!.Set).Distinct().ToList();
+        return sets is [not null] || parts.Count == 1 ? parts : [];
+    }
 
     private void Assemble()
     {

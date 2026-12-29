@@ -145,7 +145,7 @@ internal sealed partial class McpTools
         given = given.Trim();
         switch (command)
         {
-            case "insert": return One(command, given, Enum.GetNames<PrimitiveKind>());
+            case "insert": return ReadyShapes.Find(given)?.ToString() ?? One(command, given, [.. Enum.GetNames<PrimitiveKind>(), .. Enum.GetNames<ReadyShape>()]);
             case "boolean": return One(command, given, Enum.GetNames<BooleanOp>());
             case "mirror": return One(command, given, Enum.GetNames<Axis>());
             case "duplicate": return given.Length == 0 ? "" : One(command, given, ["InPlace"], optional: true);

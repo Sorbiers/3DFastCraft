@@ -14,6 +14,9 @@
             <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicVoxels}" view:Pictogram.Lines="{DynamicResource PicVoxelsLines}" x:Name="ScratchChoice" GroupName="RebuildMode"
                          AutomationProperties.AutomationId="FromScratch" Checked="OnModeChanged"
                          Content="From scratch" />
+            <RadioButton Style="{DynamicResource PictureRadio}" view:Pictogram.Solid="{DynamicResource PicPrintable}" view:Pictogram.Lines="{DynamicResource PicPrintableLines}" x:Name="PrintableChoice" GroupName="RebuildMode"
+                         AutomationProperties.AutomationId="MakePrintable" Checked="OnModeChanged"
+                         Content="Make printable" />
         </view:Choices>
 
         <StackPanel x:Name="ShapePanel">
@@ -31,7 +34,7 @@
             <CheckBox x:Name="EvenBox" Content="Even triangles" Margin="0,4,0,8"
                       AutomationProperties.AutomationId="EvenTriangles" Checked="OnEvenChanged" Unchecked="OnEvenChanged" />
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                <TextBlock Text="About" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How long the sides of the triangles come out" />
+                <TextBlock Text="About" view:Lang.As="roughly" Style="{DynamicResource FieldLabel}" Width="62" ToolTip="How long the sides of the triangles come out" />
                 <TextBox x:Name="EvenSizeBox" Width="64" Style="{DynamicResource NumberBox}"
                          AutomationProperties.AutomationId="EvenSize" TextChanged="OnEvenChanged" />
                 <TextBlock Text="mm" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
@@ -40,16 +43,33 @@
         </StackPanel>
 
         <StackPanel x:Name="ScratchPanel">
-            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12">
-                Rebuilds the surface from scratch by working out what is inside the model and what is
-                outside, rather than by mending the triangles. It fixes anything - including a model
-                whose surface passes through itself, which nothing else here can touch.
-            </TextBlock>
+            <TextBlock x:Name="AboutText" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
+
+            <CheckBox x:Name="AsOneBox" Content="As one object" Margin="0,4,0,8" AutomationProperties.AutomationId="RebuildAsOne"
+                      Checked="OnAsOneChanged" Unchecked="OnAsOneChanged"
+                      ToolTip="Everything selected comes out as a single closed solid, for parts that Merge cannot join. Off, each object is rebuilt by itself." />
+
+            <StackPanel x:Name="PrintablePanel">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="Height" Style="{DynamicResource FieldLabel}" Width="86" TextWrapping="Wrap"
+                               ToolTip="How tall it comes out, all of it scaled alike. Leave it as it is to keep the size." />
+                    <TextBox x:Name="HeightBox" Width="64" Style="{DynamicResource NumberBox}"
+                             AutomationProperties.AutomationId="PrintableHeight" TextChanged="OnTyped" />
+                    <TextBlock Text="mm" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="Flat base" Style="{DynamicResource FieldLabel}" Width="86" TextWrapping="Wrap"
+                               ToolTip="How much of the bottom is cut away to leave a flat face to stand on. 0 leaves the bottom as it is." />
+                    <TextBox x:Name="BaseBox" Width="64" Style="{DynamicResource NumberBox}"
+                             AutomationProperties.AutomationId="PrintableBase" TextChanged="OnTyped" />
+                    <TextBlock Text="mm cut off" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
 
             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
-                <TextBlock Text="Detail" Style="{DynamicResource FieldLabel}" Width="62"
+                <TextBlock Text="Detail" Style="{DynamicResource FieldLabel}" Width="86" TextWrapping="Wrap"
                            ToolTip="Voxels across the model. The smallest feature that survives is one voxel." />
-                <TextBox x:Name="ResolutionBox" Width="64" Style="{DynamicResource NumberBox}"
+                <TextBox x:Name="ResolutionBox" Width="64" Style="{DynamicResource NumberBox}" AutomationProperties.AutomationId="RebuildResolution"
                          TextChanged="OnResolutionTyped" />
                 <TextBlock Text="voxels" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
             </StackPanel>
@@ -64,7 +84,7 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <Button Content="Rebuild" Style="{DynamicResource PanelButton}" Click="OnAccept"
+            <Button x:Name="AcceptButton" Content="Rebuild" Style="{DynamicResource PanelButton}" Click="OnAccept"
                     AutomationProperties.AutomationId="AcceptButton" />
             <Button Content="Cancel" Style="{DynamicResource PanelButton}" IsCancel="True" />
         </StackPanel>

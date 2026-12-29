@@ -15,7 +15,7 @@ public partial class ProjectDialog : Window
         InitializeComponent();
 
         NameText.Text = name;
-        SummaryText.Text = summary;
+        SummaryText.Text = Lang.Of(summary);
         NotesBox.Text = notes;
         KeepBox.Content = $"Keep a project file beside the .3mf ({projectFileName})";
         KeepBox.IsChecked = keepsProjectFile;

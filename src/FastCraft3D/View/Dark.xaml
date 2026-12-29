@@ -26,6 +26,12 @@
     <SolidColorBrush x:Key="Card" Color="#FF2C3036" />
     <SolidColorBrush x:Key="Ribbon" Color="#FF26292E" />
     <SolidColorBrush x:Key="Panel" Color="#FF25303D" />
+    <SolidColorBrush x:Key="SayGuide" Color="#FF1F5FBF" />
+    <SolidColorBrush x:Key="SayDone" Color="#FF1E7B45" />
+    <SolidColorBrush x:Key="SayWarning" Color="#FFB45309" />
+    <SolidColorBrush x:Key="SayError" Color="#FFB3261E" />
+    <SolidColorBrush x:Key="OnSayHover" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="OnSay" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="Strip" Color="#FF2B3C50" />
     <SolidColorBrush x:Key="Well" Color="#FF2B2F35" />
     <SolidColorBrush x:Key="Hover" Color="#FF39424E" />
@@ -38,7 +44,6 @@
     <SolidColorBrush x:Key="Desk" Color="#FF17191C" />
     <SolidColorBrush x:Key="Over" Color="#F52A2E34" />
     <SolidColorBrush x:Key="Note" Color="#FF3A3120" />
-    <SolidColorBrush x:Key="NoteOver" Color="#F23A3120" />
     <SolidColorBrush x:Key="Shade" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="Line" Color="#FF3A3F46" />
     <SolidColorBrush x:Key="LineStrong" Color="#FF4C535D" />

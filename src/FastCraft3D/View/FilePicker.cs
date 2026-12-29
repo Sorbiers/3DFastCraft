@@ -17,7 +17,7 @@ internal static class FilePicker
     {
         if (Elsewhere is { } answer) return answer(filter, several);
 
-        var dialog = new OpenFileDialog { Filter = filter, Title = title, Multiselect = several };
+        var dialog = new OpenFileDialog { Filter = filter, Title = Lang.Of(title), Multiselect = several };
         return dialog.ShowDialog() == true ? dialog.FileNames : null;
     }
 }

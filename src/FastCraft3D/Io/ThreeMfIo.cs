@@ -21,6 +21,10 @@ public static class ThreeMf
     private const string CoreNamespace = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02";
     private const string ProductionNamespace = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06";
     private const string DefaultModelPath = "3D/3dmodel.model";
+    private const string XmlLang = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>What every file this app has written says its language is, and what tells them from others'.</summary>
+    private const string OurLanguage = "en-GB";
 
     /// <summary>Where the package keeps its picture, by convention.</summary>
     private const string ThumbnailPath = "Metadata/thumbnail.png";
@@ -34,7 +38,10 @@ public static class ThreeMf
     {
         try
         {
-            using var zip = ZipFile.OpenRead(path);
+            // Shared even for deleting: a picture is read in the background, and a file somebody removes from their
+            // collection meanwhile could not be.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var zip = new ZipArchive(file, ZipArchiveMode.Read);
             if (zip.GetEntry(ThumbnailPath) is not { } entry) return null;
 
             using var stream = entry.Open();
@@ -71,7 +78,10 @@ public static class ThreeMf
     // --- reading ---------------------------------------------------------------------------------
 
     /// <summary>One part per item on the build plate, in millimetres, named, coloured and given its filament if the file says; the first filament otherwise.</summary>
-    public static List<(string Name, Mesh Mesh, Vector3? Colour, int Filament)> Read(string path)
+    public static List<(string Name, Mesh Mesh, Vector3? Colour, int Filament)> Read(string path) => Read(path, out _);
+
+    /// <param name="ours">Whether this app wrote it, and so placed its parts from the middle of the plate.</param>
+    public static List<(string Name, Mesh Mesh, Vector3? Colour, int Filament)> Read(string path, out bool ours)
     {
         using var zip = ZipFile.OpenRead(path);
 
@@ -93,6 +103,7 @@ public static class ThreeMf
         }
 
         var main = Load(root);
+        ours = main.IsOurs;
         var parts = new List<(string, Mesh, Vector3?, int)>();
         var filaments = Filaments(zip);
 
@@ -241,6 +252,7 @@ public static class ThreeMf
     private sealed class ModelPart
     {
         public float MillimetresPerUnit { get; private set; } = 1f;
+        public bool IsOurs { get; private set; }
         public Dictionary<string, ModelObject> Objects { get; } = new(StringComparer.Ordinal);
         public List<BuildItem> Build { get; } = [];
         private readonly Dictionary<string, List<Vector3>> materials = new(StringComparer.Ordinal);
@@ -288,6 +300,7 @@ public static class ThreeMf
                 {
                     case "model":
                         part.MillimetresPerUnit = UnitScale(reader.GetAttribute("unit"));
+                        part.IsOurs = reader.GetAttribute("lang", XmlLang) == OurLanguage;
                         break;
 
                     case "basematerials":
@@ -540,7 +553,7 @@ public static class ThreeMf
         {
             w.WriteStartElement("model", CoreNamespace);
             w.WriteAttributeString("unit", "millimeter");
-            w.WriteAttributeString("xml", "lang", null, "en-GB");
+            w.WriteAttributeString("xml", "lang", null, OurLanguage);
 
             w.WriteStartElement("resources", CoreNamespace);
 

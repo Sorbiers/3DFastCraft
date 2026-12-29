@@ -29,7 +29,7 @@ internal sealed partial class SceneTools : IAsyncDisposable
     /// view does already, or are for somebody who cannot see the window.
     /// </summary>
     private static readonly HashSet<string> LeftOut =
-        ["list_projects", "open_scene", "save_project", "save_file", "import_model", "picture", "photo"];
+        ["list_projects", "open_scene", "save_project", "save_file", "import_model", "read_plan", "make_house", "picture", "photo"];
 
     private readonly McpTools tools;
     private readonly McpServer server;

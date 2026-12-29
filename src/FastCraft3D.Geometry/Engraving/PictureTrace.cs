@@ -62,8 +62,39 @@ public static class PictureTrace
     /// </summary>
     public static List<TextShape> Outlines(Greyscale ink, float threshold, float heightMm)
     {
+        if (heightMm <= 0) return [];
+        var loops = Loops(ink, threshold).ConvertAll(l => Straightened(l, 0.35f));
+        loops.RemoveAll(l => l.Count < 3);
+        if (loops.Count == 0) return [];
+
+        // Y up, the whole lot the height asked for, its middle on the origin - as a drawing comes in.
+        var min = new Vector2(float.MaxValue);
+        var max = new Vector2(float.MinValue);
+        foreach (var loop in loops)
+            for (int k = 0; k < loop.Count; k++)
+            {
+                loop[k] = new Vector2(loop[k].X, -loop[k].Y);
+                min = Vector2.Min(min, loop[k]);
+                max = Vector2.Max(max, loop[k]);
+            }
+
+        float scale = heightMm / MathF.Max(max.Y - min.Y, 1e-3f);
+        var centre = (min + max) * 0.5f;
+        foreach (var loop in loops)
+            for (int k = 0; k < loop.Count; k++)
+                loop[k] = (loop[k] - centre) * scale;
+
+        return Polygon2.Nest(loops).Select(s => new TextShape(s.Outline, s.Holes)).ToList();
+    }
+
+    /// <summary>
+    /// The edges of the ink as they run between its samples, a point for each it passes and specks left out, in
+    /// samples from the upper left corner of the picture with Y down.
+    /// </summary>
+    internal static List<List<Vector2>> Loops(Greyscale ink, float threshold)
+    {
         int w = ink.Width, h = ink.Height;
-        if (w < 2 || h < 2 || heightMm <= 0) return [];
+        if (w < 2 || h < 2) return [];
 
         // A border of no ink all round, so ink running off the edge of the picture still closes.
         int pw = w + 2, ph = h + 2;
@@ -145,35 +176,20 @@ public static class PictureTrace
                 at = go;
             }
 
-            if (loop.Count >= 3 && MathF.Abs(Polygon2.SignedArea(loop)) >= 3f)
-                loops.Add(Straightened(loop, 0.35f));
+            if (loop.Count >= 3 && MathF.Abs(Polygon2.SignedArea(loop)) >= 3f) loops.Add(loop);
         }
-
-        loops.RemoveAll(l => l.Count < 3);
-        if (loops.Count == 0) return [];
-
-        // Y up, the whole lot the height asked for, its middle on the origin - as a drawing comes in.
-        var min = new Vector2(float.MaxValue);
-        var max = new Vector2(float.MinValue);
-        foreach (var loop in loops)
-            for (int k = 0; k < loop.Count; k++)
-            {
-                loop[k] = new Vector2(loop[k].X, -loop[k].Y);
-                min = Vector2.Min(min, loop[k]);
-                max = Vector2.Max(max, loop[k]);
-            }
-
-        float scale = heightMm / MathF.Max(max.Y - min.Y, 1e-3f);
-        var centre = (min + max) * 0.5f;
-        foreach (var loop in loops)
-            for (int k = 0; k < loop.Count; k++)
-                loop[k] = (loop[k] - centre) * scale;
-
-        return Polygon2.Nest(loops).Select(s => new TextShape(s.Outline, s.Holes)).ToList();
+        return loops;
     }
 
     /// <summary>A closed loop with the points that lie within <paramref name="tolerance"/> of a straight run taken out.</summary>
-    private static List<Vector2> Straightened(List<Vector2> loop, float tolerance)
+    internal static List<Vector2> Straightened(List<Vector2> loop, float tolerance)
+    {
+        var keep = Kept(loop, tolerance);
+        return loop.Where((_, i) => keep[i]).ToList();
+    }
+
+    /// <summary>Which points of a closed loop are left when it is straightened.</summary>
+    internal static bool[] Kept(List<Vector2> loop, float tolerance)
     {
         // Split at the point farthest from the first, and straighten each half as an open run.
         int far = 0;
@@ -184,11 +200,7 @@ public static class PictureTrace
         keep[0] = keep[far] = true;
         Run(0, far);
         Run(far, loop.Count);
-
-        var kept = new List<Vector2>();
-        for (int i = 0; i < loop.Count; i++)
-            if (keep[i]) kept.Add(loop[i]);
-        return kept;
+        return keep;
 
         void Run(int from, int to)
         {

@@ -584,6 +584,7 @@
         <view:RowIndent x:Key="RowIndent" />
         <view:OutlinesToGeometryConverter x:Key="OutlinesToGeometry" />
         <view:TextureNameConverter x:Key="TextureName" />
+        <view:SaidConverter x:Key="Said" />
 
         <!-- A palette swatch: the colour itself is the whole button, so the grid reads as paint
              rather than as a row of controls. -->
@@ -607,6 +608,17 @@
                     <Setter Property="BorderThickness" Value="2" />
                 </Trigger>
             </Style.Triggers>
+        </Style>
+
+        <!-- A part of a tool panel that stays whole, with a line over it: Sketch's and Surface's. -->
+        <Style x:Key="PanelSection" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource EdgePanel}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,14,0,18" />
+        </Style>
+        <Style x:Key="PanelHeading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,12" />
         </Style>
 
         <Style x:Key="ModeButton" TargetType="ToggleButton" BasedOn="{StaticResource PlainToggle}">
@@ -781,6 +793,22 @@
             <Setter Property="Margin" Value="2,1,2,3" />
             <Setter Property="CornerRadius" Value="1" />
         </Style>
+        <Style x:Key="SaidAgain" TargetType="Border">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <!-- Beside the title of a panel still being proved out. The same yellow in the dark. -->
+        <Style x:Key="BetaBadge" TargetType="Border">
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="#FFF3C969" />
+            <Setter Property="BorderBrush" Value="#FFC79A1E" />
+            <Setter Property="TextElement.Foreground" Value="#FF5C4708" />
+        </Style>
         <!-- Right-click on an object, in the view or the list: what is done to the selection most,
              not the ribbon again. A fresh one for each owner, since the list keeps its own. The
              Plate and Filament lists are filled as it opens; the items with a tag are found by it. -->
@@ -788,6 +816,7 @@
             <MenuItem Header="Duplicate" InputGestureText="Ctrl+D" Command="{Binding DuplicateCommand}" />
             <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding DeleteCommand}" />
             <MenuItem Header="Rename" Tag="Rename" />
+            <MenuItem Header="Edit settings" Tag="EditPart" />
             <Separator />
             <MenuItem Header="Hide" InputGestureText="H" Command="{Binding HideSelectionCommand}" />
             <MenuItem Header="Show only this" Command="{Binding ShowOnlySelectionCommand}" />
@@ -805,6 +834,8 @@
             <MenuItem Header="Repair" Command="{Binding RepairCommand}" />
             <Separator />
             <MenuItem Header="History of this object..." Tag="History" Command="{Binding SessionCommand}" />
+            <MenuItem Header="Add to collection" Command="{Binding AddToCollectionCommand}"
+                      ToolTip="Keeps it under Shape... on the Insert tab, to put on the plate in any project" />
             <MenuItem Header="Export selection..." Command="{Binding ExportSelectionCommand}" />
         </ContextMenu>
 
@@ -877,6 +908,9 @@
                                 Command="{Binding InsertCommand}" CommandParameter="Tetrahedron" />
                     </view:RibbonGroup>
                     <Separator Margin="8,0" />
+                    <Button Style="{StaticResource ToolButton}" Content="Shape..." Tag="{StaticResource IconShape}"
+                            Command="{Binding OpenShapesCommand}" MinWidth="64" AutomationProperties.AutomationId="Shapes"
+                            ToolTip="Shapes that are hard to put together by hand: star, heart, arrow, egg, cove, spring, tool handle, brilliant, crystals, knot, Möbius strip and more" />
                     <Button Style="{StaticResource ToolButton}" Content="Custom" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconCustom}"
                             Command="{Binding InsertCustomCommand}" MinWidth="70"
                             ToolTip="A cube, cylinder, cone, sphere or torus with its size, segments and roundness chosen before it is made - more segments for a smoother shape" />
@@ -934,7 +968,7 @@
                             ToolTip="Remove the selection (Del)" />
                     <Separator Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Margin="8,0" />
                     <view:RibbonGroup Header="More" Icon="{StaticResource IconMoreTools}"
-                                      Tip="Pivot, round, twist, taper, bend, simplify, smooth, grow, trim, hollow, extrude down, color">
+                                      Tip="Pivot, round, twist, taper, bend, simplify, grow, stretch, trim, hollow, extrude down, color">
                         <Button Style="{StaticResource ToolButton}" Content="Set pivot" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconPivot}"
                                 Command="{Binding SetPivotCommand}" MinWidth="80"
                                 ToolTip="Click a point to turn and measure about - a shaft hole, a corner, a hinge line. The position boxes then read that point. Saved with the project. Select one object." />
@@ -958,12 +992,12 @@
                         <Button Style="{StaticResource ToolButton}" Content="Simplify" Tag="{StaticResource IconSimplify}"
                                 Command="{Binding SimplifyCommand}" MinWidth="82"
                                 ToolTip="Cut the triangle count down while keeping the shape. The natural partner to Rebuild." />
-                        <Button Style="{StaticResource ToolButton}" Content="Smooth" Tag="{StaticResource IconSmooth}"
-                                Command="{Binding SmoothCommand}"
-                                ToolTip="Round the facets off, with the result shown as you set it" />
                         <Button Style="{StaticResource ToolButton}" Content="Grow / Shrink" Tag="{StaticResource IconGrowShrink}"
                                 Command="{Binding GrowShrinkCommand}" MinWidth="84" AutomationProperties.AutomationId="GrowShrink"
                                 ToolTip="Move every face out or in by the same amount, along the axes you pick - walls thicker or thinner, gaps narrower or wider. Not a scale. Leave Z out to keep the height." />
+                        <Button Style="{StaticResource ToolButton}" Content="Stretch" Tag="{StaticResource IconStretch}"
+                                Command="{Binding StretchCommand}" MinWidth="70" AutomationProperties.AutomationId="Stretch"
+                                ToolTip="Make a part longer or shorter at a plane through its straight walls - its corners, holes and wall thickness stay as they are. For a downloaded case that is just too small. Several parts go together." />
                         <Button Style="{StaticResource ToolButton}" Content="Trim" Tag="{StaticResource IconTrim}"
                                 Command="{Binding TrimCommand}" AutomationProperties.AutomationId="TrimEdges"
                                 ToolTip="Cut a part back round its outer edge by a distance, along the axes you pick, leaving everything inside the edge as it is" />
@@ -1004,7 +1038,7 @@
                             Command="{Binding BeginCentreFaceCommand}" MinWidth="96"
                             ToolTip="Pick a face on the selection, then one on another object; the selection moves so their middles line up - like centering a lid on an opening. Round faces line up by their axis." />
                     <Separator Margin="8,0" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Style="{StaticResource ToolButton}" Content="Fit" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFitBed}"
+                    <Button Style="{StaticResource ToolButton}" Content="Fit" view:Lang.As="tool" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFitBed}"
                             Command="{Binding FitToBedCommand}" MinWidth="58"
                             AutomationProperties.Name="Fit to bed"
                             ToolTip="Shrink the selection to fit the printable area, 20 mm from the edge, and center it on the plate. Never enlarges. The size is set in View, Grid." />
@@ -1110,9 +1144,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Repair" Tag="{StaticResource IconRepair}"
                             Command="{Binding RepairCommand}"
                             ToolTip="Mend objects that would not print: fill holes, drop slivers, turn faces the right way round" />
-                    <Button Style="{StaticResource ToolButton}" Content="Rebuild" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRebuild}"
+                    <Button Style="{StaticResource ToolButton}" Content="Rebuild" Tag="{StaticResource IconRebuild}"
                             Command="{Binding RebuildCommand}" MinWidth="82"
-                            ToolTip="Rebuild the surface. Keep the shape and drop the points that add nothing, or rebuild from scratch to mend anything, including a model that passes through itself - at the cost of fine detail." />
+                            ToolTip="Three ways to lay the surface again. Keep the shape: only the points that add nothing go. From scratch: one closed solid from anything, for when Repair or Merge fails. Make printable: for a model made by an AI or a scan, with a flat base, on the plate." />
                     <Separator Margin="8,0" />
                     <view:RibbonGroup Header="Emboss, measure" Icon="{StaticResource IconText}" Columns="3"
                                       Tip="Emboss, Texture, Surface, Fit check and Measure">
@@ -1138,7 +1172,7 @@
                     <Separator Margin="8,0" />
                     <!-- The tools for one job each, out of the way so the tab reads at a glance. -->
                     <view:RibbonGroup Header="More tools" Icon="{StaticResource IconMoreTools}" Columns="4" AlwaysMenu="True"
-                                      Tip="Tools for one job each: Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Split to fit, Kit sprue, Corner tabs">
+                                      Tip="Tools for one job each: Fill up, Convex hull, Voronoi, Cladding, Studs, Melt, Mold, Split to fit, Kit sprue, Corner tabs">
                         <Button Style="{StaticResource ToolButton}" Content="Fill up" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFillUp}"
                                 Command="{Binding FillUpCommand}" AutomationProperties.AutomationId="FillUp"
                                 ToolTip="Fill whatever the part would hold if liquid were poured in, up to a level - solid, or as a part of its own. Select one object." />
@@ -1154,12 +1188,9 @@
                         <Button Style="{StaticResource ToolButton}" Content="Studs" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconStuds}"
                                 Command="{Binding BeginEngraveCommand}"
                                 ToolTip="Legacy. One pattern - brick, tiles, planks, grain - on one flat face. Texture in Emboss does all this and more, and wraps around curves. Kept for older models." />
-                        <Button Style="{StaticResource ToolButton}" Content="Make printable" Tag="{StaticResource IconRebuild}"
-                                Command="{Binding PrintableCommand}"
-                                ToolTip="For a model made by an AI or a scan: scale it to a height, make it one closed solid, cut a flat base and stand it on the plate." />
-                        <Button Style="{StaticResource ToolButton}" Content="Fuse" Tag="{StaticResource IconMerge}"
-                                Command="{Binding FuseCommand}"
-                                ToolTip="One closed solid from what is inside the selection, for when Merge tears: holes, overlaps and faces through each other do not stop it. Edges round off by the detail chosen." />
+                        <Button Style="{StaticResource ToolButton}" Content="Melt" Tag="{StaticResource IconMelt}"
+                                Command="{Binding MeltCommand}" AutomationProperties.AutomationId="Melt"
+                                ToolTip="Soften a shape as if it were made of clay. One object: every edge and corner gets rounder, and a rough scan gets even. Two or more that touch or are close together: they become one and flow into each other - a nose on a head, a knob on a lid - and the rest stays as it is." />
                         <Button Style="{StaticResource ToolButton}" Content="Mold" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconMould}"
                                 Command="{Binding MouldCommand}"
                                 ToolTip="Make a silicone mold of the selected object: a block with the model taken out, cut to open, with a pour hole and air vents. Select one object." />
@@ -1236,7 +1267,7 @@
                                                     Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                                                 <Image Source="{Binding Picture}" Stretch="Uniform" Margin="2" />
                                             </Border>
-                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            <TextBlock view:Lang.Skip="True" Text="{Binding Name}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ContextMenu.Resources>
@@ -1364,10 +1395,10 @@
                              focus loss, which is right while someone is typing "160" and wrong
                              when they pick a row - the scale would sit unchanged until they
                              clicked somewhere else. -->
-                        <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales}"
+                        <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales, Converter={StaticResource Said}}"
                                   AutomationProperties.AutomationId="ModelScale"
                                   SelectionChanged="OnScaleChosen"
-                                  Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus}"
+                                  Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus, Converter={StaticResource Said}}"
                                   ToolTip="1:87 is HO, 1:160 is N, 1:12 a dolls' house, 1:1 life size. Select something to see the reading." />
                     </StackPanel>
                 </view:RibbonRow>
@@ -1376,7 +1407,7 @@
             <!-- Custom: whichever buttons are used most, gathered in one place. A button is added by
                  right-clicking it on its own tab, or from Add here; what is shown are copies that do
                  what the originals do, built in the code behind from the list the view model keeps. -->
-            <TabItem x:Name="CustomTabItem" Header="Custom">
+            <TabItem x:Name="CustomTabItem" Header="Custom" view:Lang.As="tab">
                 <WrapPanel x:Name="CustomPanel" Margin="4">
                     <TextBlock x:Name="CustomHint" VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource InkDim}"
                                Text="Right-click any ribbon button and choose Add to Custom tab, or press Add." />
@@ -1453,6 +1484,9 @@
                         <Button Style="{StaticResource ClassicButton}" Content="Add" Tag="{StaticResource IconPlus}"
                                 Command="{Binding ImportCommand}" ToolTip="Bring in an STL, an OBJ, a 3MF or another project - its objects join what is already on the plate (Ctrl+I)" />
                         <Separator />
+                        <Button Style="{StaticResource ClassicButton}" Content="Shape..." Tag="{StaticResource IconShape}"
+                                Command="{Binding OpenShapesCommand}"
+                                ToolTip="Shapes that are hard to put together by hand: star, heart, arrow, egg, cove, spring, tool handle, brilliant, crystals, knot, Möbius strip and more" />
                         <Button Style="{StaticResource ClassicButton}" Content="Custom" Tag="{StaticResource IconCustom}"
                                 Command="{Binding InsertCustomCommand}"
                                 ToolTip="A cube, cylinder, cone, sphere or torus with its size, segments and roundness chosen before it is made" />
@@ -1516,7 +1550,7 @@
                         <Button Style="{StaticResource ClassicButton}" Content="Split" Tag="{StaticResource IconSplit}"
                                 Command="{Binding BeginSplitCommand}" ToolTip="Cut the selected object in two with a plane" />
                         <Button Style="{StaticResource ClassicButton}" Content="Smooth" Tag="{StaticResource IconSmooth}"
-                                Command="{Binding SmoothCommand}" ToolTip="Round the facets off" />
+                                Command="{Binding MeltCommand}" ToolTip="Round off edges and corners, and even out a rough surface. Opens Melt." />
                         <Button Style="{StaticResource ClassicButton}" Content="Emboss" Tag="{StaticResource IconText}"
                                 Command="{Binding BeginEmbossCommand}" ToolTip="Raise lettering or a drawing off a face, or cut it in: click the face it goes on." />
                         <Button Style="{StaticResource ClassicButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
@@ -1863,7 +1897,7 @@
                                 </Button>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding MemberCount}" Foreground="{DynamicResource InkFaint}"
                                            Margin="4,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="AssemblyName" Text="{Binding Name}" FontWeight="SemiBold" Padding="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="AssemblyName" view:Lang.Skip="True" Text="{Binding Name}" FontWeight="SemiBold" Padding="2" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsExpanded}" Value="True">
@@ -1918,7 +1952,7 @@
                                     <Ellipse x:Name="ColourBubble" Width="11" Height="11" Stroke="{DynamicResource EdgeDot}" StrokeThickness="1"
                                              Fill="{Binding Colour, Converter={StaticResource ColourToBrush}}" />
                                 </Button>
-                                <TextBlock x:Name="NameText" Text="{Binding Name}" Padding="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="NameText" view:Lang.Skip="True" Text="{Binding Name}" Padding="2" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsHidden}" Value="True">
@@ -2032,7 +2066,7 @@
                                         Visibility="{Binding ConnectorsArePegs, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Peg shape" Style="{StaticResource FieldLabel}" Width="76" />
                                 <view:Choices>
-                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" GroupName="SplitPegShape"
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" view:Lang.As="shape" GroupName="SplitPegShape"
                                                  IsChecked="{Binding ConnectorPegRound, Mode=TwoWay}"
                                                  ToolTip="Round pegs in round sockets. Use two or more: one round peg lets the halves turn on it." />
                                     <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicSquare}" view:Pictogram.Lines="{StaticResource PicSquare}" Content="Square" GroupName="SplitPegShape"
@@ -2123,71 +2157,157 @@
                     </view:ColumnFlow>
                 </Border>
 
-                <!-- Surface info, shown while the tool is out. In the align-to-face row: no two
-                     tools run together. -->
-                <Border Margin="0,10,0,0" Padding="8" Background="{DynamicResource Panel}"
+                <!-- Surface, shown while the tool is out. In the align-to-face row: no two tools run together.
+                     The face in two lines, then the one thing chosen to do with it; the other numbers are folded. -->
+                <Border Margin="0,10,0,0" Padding="10,12" Background="{DynamicResource Panel}"
                         BorderBrush="{DynamicResource EdgePanel}" BorderThickness="1" CornerRadius="3"
+                        AutomationProperties.AutomationId="SurfacePanel"
                         Visibility="{Binding IsSurfaceInfoMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow>
-                        <TextBlock Text="Surface" FontWeight="SemiBold" Margin="0,0,0,6" />
-                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,8"
-                                   Text="Point at a face on any object to light it; click to read it. Click another to read that one. Rebuild face lays the face read again from its outline; Clone adds it as a thin solid of its own, standing on it." />
-                        <ItemsControl ItemsSource="{Binding SurfaceFacts}" Margin="0,0,0,8" AutomationProperties.AutomationId="SurfaceFacts"
-                                      Visibility="{Binding HasSurfaceInfo, Converter={StaticResource BoolToVisibility}}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,1">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="72" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource InkSoft}" />
-                                        <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                                 BorderThickness="0" Background="Transparent" Padding="0" Foreground="{DynamicResource InkStrong}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="Rebuild face" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,0,0,10"
-                                Command="{Binding RebuildFaceCommand}" AutomationProperties.AutomationId="RebuildFace"
-                                ToolTip="Lay this face again with as few triangles as its outline needs. The points inside it go; its outline and the shape stay exactly as they are."
-                                Visibility="{Binding HasSurfaceInfo, Converter={StaticResource BoolToVisibility}}" />
-                        <!-- Clone and the two settings only it reads, together under a title of their own. -->
-                        <Border Margin="0,0,0,10"
-                                Visibility="{Binding HasSurfaceInfo, Converter={StaticResource BoolToVisibility}}">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Clone the surface" FontWeight="SemiBold" Margin="0,0,0,8" Grid.ColumnSpan="2" />
-                                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
-                                    <TextBlock Text="Thickness" Style="{StaticResource FieldLabel}" Width="86"
-                                               ToolTip="How thick Clone makes the face" />
-                                    <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="CloneThickness"
-                                             Text="{Binding CloneThickness, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
-                                    <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
-                                </StackPanel>
-                                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,2">
-                                    <TextBlock Text="Grow outline" Style="{StaticResource FieldLabel}" Width="86"
-                                               ToolTip="Move the clone's outline out by this much - in, below zero - and its holes the other way: a frame round an opening, a gasket" />
-                                    <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="CloneGrow"
-                                             Text="{Binding CloneGrow, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
-                                    <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
-                                </StackPanel>
-                                <Button Grid.Row="2" Grid.Column="1" Content="Clone" Style="{StaticResource PanelButton}"
-                                        VerticalAlignment="Center" Margin="16,0,0,0"
-                                        Command="{Binding CloneSurfaceCommand}" AutomationProperties.AutomationId="CloneSurface"
-                                        ToolTip="Add the face read as an object of its own, as thick as set here, standing on the face - where it is, as copy and paste would put it - and select it" />
-                            </Grid>
+                    <view:ColumnFlow Gap="36">
+                        <TextBlock Text="Surface" FontWeight="SemiBold" Margin="0,0,0,12" />
+                        <TextBlock Text="Click a face on any object." TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,16">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSurfaceInfo}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <Border Style="{StaticResource PanelSection}" Visibility="{Binding HasSurfaceInfo, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,6"
+                                           ToolTip="The face last clicked. Click another to work on that one.">
+                                    <Run Text="Face of" /> <Run Text="{Binding SurfaceOf, Mode=OneWay}" FontWeight="SemiBold" view:Lang.Skip="True" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding SurfaceMeasure}" view:Lang.Skip="True" TextWrapping="Wrap" Foreground="{DynamicResource InkStrong}" Margin="0,0,0,2"
+                                           AutomationProperties.AutomationId="SurfaceMeasure" />
+                                <TextBlock Text="{Binding SurfaceFacing}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" />
+                            </StackPanel>
                         </Border>
-                        <Button Content="Close" Style="{StaticResource PanelButton}" HorizontalAlignment="Left"
-                                Command="{Binding CancelSurfaceInfoCommand}" />
+
+                        <Border Style="{StaticResource PanelSection}" Visibility="{Binding HasSurfaceInfo, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <view:Choices Margin="0,0,0,14">
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPullPush}" view:Pictogram.Lines="{StaticResource PicPullPushLines}" Content="Pull / Push" GroupName="SurfaceJob"
+                                                 IsChecked="{Binding SurfaceMoves, Mode=TwoWay}" AutomationProperties.AutomationId="SurfaceMoves"
+                                                 ToolTip="Move the face out of the part, or into it" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicPencil}" view:Pictogram.Lines="{StaticResource PicPencilLines}" Content="Sketch" GroupName="SurfaceJob"
+                                                 IsChecked="{Binding SurfaceSketches, Mode=TwoWay}" AutomationProperties.AutomationId="SurfaceSketches"
+                                                 ToolTip="Draw on the face" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicCloneFace}" view:Pictogram.Lines="{StaticResource PicCloneFaceLines}" Content="Clone" GroupName="SurfaceJob"
+                                                 IsChecked="{Binding SurfaceClones, Mode=TwoWay}" AutomationProperties.AutomationId="SurfaceClones"
+                                                 ToolTip="Copy the face as an object of its own" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicFewFaces}" view:Pictogram.Lines="{StaticResource PicFewFacesLines}" Content="Rebuild" GroupName="SurfaceJob"
+                                                 IsChecked="{Binding SurfaceRebuilds, Mode=TwoWay}" AutomationProperties.AutomationId="SurfaceRebuilds"
+                                                 ToolTip="Tidy the triangles of the face" />
+                                </view:Choices>
+
+                                <StackPanel Visibility="{Binding SurfaceMoves, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12"
+                                               Text="Pull moves the face out of the part, Push into it." />
+                                    <DockPanel Margin="0,0,0,8" HorizontalAlignment="Left">
+                                        <TextBlock Text="Distance" Style="{StaticResource FieldLabel}" Width="100" TextWrapping="Wrap"
+                                                   ToolTip="How far Pull and Push move the face" />
+                                        <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="MoveSurfaceBy"
+                                                 Text="{Binding MoveSurfaceBy, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                        <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,14" HorizontalAlignment="Left">
+                                        <TextBlock Text="Grow outline" Style="{StaticResource FieldLabel}" Width="100" TextWrapping="Wrap"
+                                                   ToolTip="0 keeps the outline of the face. Below zero it goes in: Pull makes a narrower block, Push a tray with walls that thick. Above zero it goes out." />
+                                        <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="MoveSurfaceGrow"
+                                                 Text="{Binding MoveSurfaceGrow, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                        <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </DockPanel>
+                                    <WrapPanel>
+                                        <Button Content="Pull" Style="{StaticResource PanelButton}" Margin="0,0,10,0" HorizontalAlignment="Left" Command="{Binding PullSurfaceCommand}" AutomationProperties.AutomationId="PullSurface"
+                                                ToolTip="Move the face out of the part: a box gets longer, a boss taller" />
+                                        <Button Content="Push" Style="{StaticResource PanelButton}" Margin="0,0,10,0" HorizontalAlignment="Left" Command="{Binding PushSurfaceCommand}" AutomationProperties.AutomationId="PushSurface"
+                                                ToolTip="Move the face into the part: a box gets shorter, and further than it stands out it leaves a pocket" />
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding SurfaceSketches, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12"
+                                               Text="Lays the face flat on the plate to draw on. What you extrude or revolve goes onto the part." />
+                                    <WrapPanel>
+                                        <Button Content="Sketch" Style="{StaticResource PanelButton}" Margin="0,0,10,0" HorizontalAlignment="Left" Command="{Binding SketchSurfaceCommand}" AutomationProperties.AutomationId="SketchSurface"
+                                                ToolTip="Lay the face flat on the plate and draw on it. What is extruded or revolved then goes onto the face of the part." />
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding SurfaceClones, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12"
+                                               Text="Makes a thin object in the shape of the face, standing on it." />
+                                    <DockPanel Margin="0,0,0,8" HorizontalAlignment="Left">
+                                        <TextBlock Text="Thickness" Style="{StaticResource FieldLabel}" Width="100" TextWrapping="Wrap"
+                                                   ToolTip="How thick Clone makes the face" />
+                                        <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="CloneThickness"
+                                                 Text="{Binding CloneThickness, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                        <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,14" HorizontalAlignment="Left">
+                                        <TextBlock Text="Grow outline" Style="{StaticResource FieldLabel}" Width="100" TextWrapping="Wrap"
+                                                   ToolTip="Move the clone's outline out by this much - in, below zero - and its holes the other way: a frame round an opening, a gasket" />
+                                        <TextBox Width="64" Style="{StaticResource NumberBox}" Tag="number" AutomationProperties.AutomationId="CloneGrow"
+                                                 Text="{Binding CloneGrow, StringFormat=N2, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                        <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </DockPanel>
+                                    <WrapPanel>
+                                        <Button Content="Clone" Style="{StaticResource PanelButton}" Margin="0,0,10,0" HorizontalAlignment="Left" Command="{Binding CloneSurfaceCommand}" AutomationProperties.AutomationId="CloneSurface"
+                                                ToolTip="Add the face read as an object of its own, as thick as set here, standing on the face - where it is, as copy and paste would put it - and select it" />
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding SurfaceRebuilds, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12"
+                                               Text="Lays the face again with as few triangles as its outline needs. The shape stays the same." />
+                                    <WrapPanel>
+                                        <Button Content="Rebuild face" Style="{StaticResource PanelButton}" Margin="0,0,10,0" HorizontalAlignment="Left" Command="{Binding RebuildFaceCommand}" AutomationProperties.AutomationId="RebuildFace"
+                                                ToolTip="Lay this face again with as few triangles as its outline needs. The points inside it go; its outline and the shape stay exactly as they are." />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelSection}" Visibility="{Binding HasSurfaceInfo, Converter={StaticResource BoolToVisibility}}">
+                            <Expander IsExpanded="{Binding ShowSurfaceDetails, Mode=TwoWay}" AutomationProperties.AutomationId="SurfaceDetails">
+                                <Expander.Header>
+                                    <TextBlock Text="Details" Foreground="{DynamicResource Ink}" />
+                                </Expander.Header>
+                                <ItemsControl ItemsSource="{Binding SurfaceDetails}" Margin="0,10,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource InkSoft}" />
+                                                <!-- Numbers to copy; which way it faces is words, and a box's are not translated. -->
+                                                <TextBox x:Name="Number" Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                                         BorderThickness="0" Background="Transparent" Padding="0" Foreground="{DynamicResource InkStrong}" />
+                                                <TextBlock x:Name="Words" Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" Margin="2,0,0,0"
+                                                           Foreground="{DynamicResource InkStrong}" Visibility="Collapsed" />
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Label}" Value="Faces">
+                                                    <Setter TargetName="Number" Property="Visibility" Value="Collapsed" />
+                                                    <Setter TargetName="Words" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </Border>
+
+                        <Button Content="Close" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" view:ColumnFlow.Span="True" Margin="0,4,0,0"
+                                Command="{Binding CancelSurfaceInfoCommand}" AutomationProperties.AutomationId="CloseSurface" />
                     </view:ColumnFlow>
                 </Border>
 
@@ -2215,7 +2335,7 @@
                                 <TextBlock Width="20" />
                                 <TextBlock Text="Don't move" Width="64" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Min" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
-                                <TextBlock Text="Center" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
+                                <TextBlock Text="Center" view:Lang.As="point" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Max" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -2249,7 +2369,7 @@
                                 <TextBlock Width="20" />
                                 <TextBlock Text="" Width="64" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Min" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
-                                <TextBlock Text="Center" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
+                                <TextBlock Text="Center" view:Lang.As="point" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                 <TextBlock Text="Max" Width="56" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
@@ -2319,109 +2439,243 @@
                 </Border>
 
                 <!-- Sketch panel, shown only while sketching. Shares a row with Measure: the two are
-                     never out at once. -->
-                <Border view:ToolStrip.IsSection="True" Margin="0,10,0,0" Padding="10" Background="{DynamicResource Panel}"
+                     never out at once. In sections that stay whole, so that on a wide panel a column is one
+                     thing after another and not the end of one beside the beginning of the next. In the side
+                     panel in Classic too: it is far too much for a bar. -->
+                <Border Margin="0,10,0,0" Padding="10,12" Background="{DynamicResource Panel}"
                         BorderBrush="{DynamicResource EdgePanel}" BorderThickness="1" CornerRadius="3"
                         AutomationProperties.AutomationId="SketchPanel"
                         Visibility="{Binding IsSketchMode, Converter={StaticResource BoolToVisibility}}">
-                    <view:ColumnFlow>
+                    <view:ColumnFlow Gap="36">
                         <TextBlock Text="Sketch" FontWeight="SemiBold" Margin="0,0,0,12" />
-                        <view:Choices Margin="0,0,0,12">
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicLine}" view:Pictogram.Lines="{StaticResource PicLineLines}" Content="Line" GroupName="SketchTool"
-                                         IsChecked="{Binding SketchLine, Mode=TwoWay}"
-                                         ToolTip="Straight lines, point after point" />
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicArc}" view:Pictogram.Lines="{StaticResource PicArcLines}" Content="Arc" GroupName="SketchTool"
-                                         IsChecked="{Binding SketchArc, Mode=TwoWay}"
-                                         ToolTip="On from the last point: click where it ends, then move to bend it and click. Lines and arcs join into one outline." />
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicCurve}" view:Pictogram.Lines="{StaticResource PicCurveLines}" Content="Curve" GroupName="SketchTool"
-                                         IsChecked="{Binding SketchCurve, Mode=TwoWay}"
-                                         ToolTip="A smooth closed curve through the points clicked" />
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicFreehand}" view:Pictogram.Lines="{StaticResource PicFreehandLines}" Content="Freehand" GroupName="SketchTool"
-                                         IsChecked="{Binding SketchFreehand, Mode=TwoWay}"
-                                         ToolTip="Press and drag round the shape; let go to close it" />
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicBox}" view:Pictogram.Lines="{StaticResource PicBox}" Content="Rectangle" GroupName="SketchTool"
-                                         IsChecked="{Binding SketchRectangle, Mode=TwoWay}" />
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Circle" GroupName="SketchTool"
-                                         IsChecked="{Binding SketchCircle, Mode=TwoWay}" />
-                        </view:Choices>
-                        <StackPanel Orientation="Horizontal" Margin="0,2,0,6">
-                            <TextBlock Text="Snap" Style="{StaticResource FieldLabel}" Width="62"
-                                       ToolTip="Points land on a grid this fine" />
-                            <ComboBox Width="80" SelectedIndex="{Binding SketchSnapIndex, Mode=TwoWay}"
-                                      AutomationProperties.AutomationId="SketchSnap">
-                                <ComboBoxItem Content="Off" />
-                                <ComboBoxItem Content="0.5 mm" />
-                                <ComboBoxItem Content="1 mm" />
-                                <ComboBoxItem Content="5 mm" />
-                            </ComboBox>
-                        </StackPanel>
-                        <CheckBox Content="Show parts from above" Margin="0,4,0,8" IsChecked="{Binding SketchOverParts, Mode=TwoWay}"
-                                  IsEnabled="{Binding HasPartsToSketchOver}" AutomationProperties.AutomationId="SketchOverParts"
-                                  ToolTip="Lay the outlines of what is on the plate under the sketch, as seen from straight above and to scale, to draw by. With Profile open, as it has cut them" />
-                        <TextBlock Text="{Binding SketchMessage}" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12" />
-                        <TextBlock Text="{Binding SketchReadout}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12" />
-                        <WrapPanel Margin="0,0,0,12">
-                            <Button Content="Close" Style="{StaticResource PanelButton}" Command="{Binding SketchCloseCommand}"
-                                    ToolTip="Close the line being drawn into an outline (Enter, or a right-click on the plate)" />
-                            <Button Content="Undo" Style="{StaticResource PanelButton}" Command="{Binding SketchUndoCommand}"
-                                    ToolTip="Take back the last point, or the last outline (Backspace)" />
-                            <Button Content="Clear" Style="{StaticResource PanelButton}" Command="{Binding SketchClearCommand}"
-                                    ToolTip="Throw the sketch away" />
-                        </WrapPanel>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <Button Content="Load SVG" Style="{StaticResource PanelButton}" Command="{Binding SketchLoadDrawingCommand}"
-                                    AutomationProperties.AutomationId="SketchLoadSvg"
-                                    ToolTip="Load the filled shapes of an SVG drawing into the sketch at this width, lower-left corner on the origin. Convert text to paths first." />
-                            <TextBlock Text="Width" Style="{StaticResource FieldLabel}" Margin="4,0,6,0"
-                                       ToolTip="How wide the drawing comes in: a drawing's own units are not worth trusting" />
-                            <TextBox Width="52" Style="{StaticResource NumberBox}" Tag="number"
-                                     AutomationProperties.AutomationId="SketchDrawingWidth"
-                                     Text="{Binding SketchDrawingWidth, StringFormat=0.##, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
-                            <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
-                        </StackPanel>
+                        <!-- The face being drawn on, where there is one, and the button that hands it to the bar under the view. -->
+                        <Border Style="{StaticResource PanelSection}" Visibility="{Binding HasSketchFace, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,12"
+                                           ToolTip="The face lies flat on the plate, outlined in green. What is extruded or revolved goes onto it.">
+                                    <Run Text="On a face of" /> <Run Text="{Binding SketchFaceName, Mode=OneWay}" FontWeight="SemiBold" view:Lang.Skip="True" />
+                                </TextBlock>
+                                <CheckBox Style="{StaticResource PictureCheck}" view:Pictogram.Solid="{StaticResource PicMoveFace}" view:Pictogram.Lines="{StaticResource PicMoveFaceLines}"
+                                          Content="Move the face" HorizontalAlignment="Left" MinWidth="110"
+                                          IsChecked="{Binding SketchMovesFace, Mode=TwoWay}" AutomationProperties.AutomationId="SketchMovesFace"
+                                          ToolTip="Move and turn the face under the sketch with the handles and the bar under the view, as you would an object. Press again to draw." />
+                            </StackPanel>
+                        </Border>
 
-                        <TextBlock Text="Extrude" FontWeight="SemiBold" Margin="0,8,0,8" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <TextBlock Text="Height" Style="{StaticResource FieldLabel}" Width="62" />
-                            <TextBox Width="60" Style="{StaticResource NumberBox}" Tag="number"
-                                     AutomationProperties.AutomationId="SketchHeight"
-                                     Text="{Binding SketchHeight, StringFormat=0.##, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
-                            <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <Button Content="Extrude" Style="{StaticResource PanelButton}" Command="{Binding SketchExtrudeCommand}" />
-                        </StackPanel>
+                        <Border Style="{StaticResource PanelSection}">
+                            <StackPanel>
+                                <TextBlock Text="Draw" Style="{StaticResource PanelHeading}" />
+                                <view:Choices Margin="0,0,0,14">
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicLine}" view:Pictogram.Lines="{StaticResource PicLineLines}" Content="Line" GroupName="SketchTool"
+                                                 IsChecked="{Binding SketchLine, Mode=TwoWay}"
+                                                 ToolTip="Straight lines, point after point" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicArc}" view:Pictogram.Lines="{StaticResource PicArcLines}" Content="Arc" GroupName="SketchTool"
+                                                 IsChecked="{Binding SketchArc, Mode=TwoWay}"
+                                                 ToolTip="On from the last point: click where it ends, then move to bend it and click. Lines and arcs join into one outline." />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicCurve}" view:Pictogram.Lines="{StaticResource PicCurveLines}" Content="Curve" GroupName="SketchTool"
+                                                 IsChecked="{Binding SketchCurve, Mode=TwoWay}"
+                                                 ToolTip="A smooth closed curve through the points clicked" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicFreehand}" view:Pictogram.Lines="{StaticResource PicFreehandLines}" Content="Freehand" GroupName="SketchTool"
+                                                 IsChecked="{Binding SketchFreehand, Mode=TwoWay}"
+                                                 ToolTip="Press and drag round the shape; let go to close it" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicBox}" view:Pictogram.Lines="{StaticResource PicBox}" Content="Rectangle" GroupName="SketchTool"
+                                                 IsChecked="{Binding SketchRectangle, Mode=TwoWay}" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Circle" GroupName="SketchTool"
+                                                 IsChecked="{Binding SketchCircle, Mode=TwoWay}" />
+                                </view:Choices>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <TextBlock Text="Snap" Style="{StaticResource FieldLabel}" Width="62"
+                                               ToolTip="Points land on a grid this fine" />
+                                    <ComboBox Width="80" SelectedIndex="{Binding SketchSnapIndex, Mode=TwoWay}"
+                                              AutomationProperties.AutomationId="SketchSnap">
+                                        <ComboBoxItem Content="Off" />
+                                        <ComboBoxItem Content="0.5 mm" />
+                                        <ComboBoxItem Content="1 mm" />
+                                        <ComboBoxItem Content="5 mm" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <CheckBox Content="Show parts from above" Margin="0,0,0,0" IsChecked="{Binding SketchOverParts, Mode=TwoWay}"
+                                          IsEnabled="{Binding HasPartsToSketchOver}" AutomationProperties.AutomationId="SketchOverParts"
+                                          ToolTip="Lay the outlines of what is on the plate under the sketch, as seen from straight above and to scale, to draw by. With Profile open, as it has cut them" />
+                            </StackPanel>
+                        </Border>
 
-                        <TextBlock Text="Revolve" FontWeight="SemiBold" Margin="0,8,0,8" />
-                        <TextBlock Text="Draw half the outline, to one side of the axis: it is turned round the axis to make the rest. About Y, the sketch's Y becomes Z in the scene. About X, X stays X."
-                                   TextWrapping="Wrap" Foreground="{DynamicResource InkDim}" Margin="0,0,0,12" />
-                        <view:Choices Margin="0,0,0,12">
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicAboutY}" view:Pictogram.Lines="{StaticResource PicAboutYLines}" Content="About Y" GroupName="RevolveAxis"
-                                         IsChecked="{Binding RevolveAboutY, Mode=TwoWay}"
-                                         ToolTip="Turned about the green Y axis, the sketch's Y becomes the height: draw to the right of the axis" />
-                            <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicAboutX}" view:Pictogram.Lines="{StaticResource PicAboutXLines}" Content="About X" GroupName="RevolveAxis"
-                                         IsChecked="{Binding RevolveAboutX, Mode=TwoWay}"
-                                         ToolTip="Turned about the red X axis: draw on the far side of the axis" />
-                        </view:Choices>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <TextBlock Text="Angle" Style="{StaticResource FieldLabel}" Width="62" ToolTip="360 for all the way round" />
-                            <TextBox Width="60" Style="{StaticResource NumberBox}" Tag="number"
-                                     AutomationProperties.AutomationId="RevolveAngle"
-                                     Text="{Binding RevolveAngle, StringFormat=0.#, UpdateSourceTrigger=LostFocus}" />
-                            <TextBlock Text="degrees" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <TextBlock Text="Segments" Style="{StaticResource FieldLabel}" Width="62"
-                                       ToolTip="How many flat sides make a full turn: more is smoother, and heavier to cut into" />
-                            <TextBox Width="60" Style="{StaticResource NumberBox}" Tag="number"
-                                     AutomationProperties.AutomationId="RevolveSegments"
-                                     Text="{Binding RevolveSegments, UpdateSourceTrigger=LostFocus}" />
-                        </StackPanel>
-                        <Button Content="Revolve" Style="{StaticResource PanelButton}" HorizontalAlignment="Left"
-                                Command="{Binding SketchRevolveCommand}" Margin="0,0,0,12" />
+                        <!-- A picture to draw over. What it can do comes with it: with none there is one button. -->
+                        <Border Style="{StaticResource PanelSection}" AutomationProperties.AutomationId="SketchPicturePart">
+                            <StackPanel>
+                                <TextBlock Text="Picture" Style="{StaticResource PanelHeading}" />
+                                <TextBlock Text="{Binding SketchPictureName}" view:Lang.Skip="True" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,8"
+                                           Visibility="{Binding HasSketchPicture, Converter={StaticResource BoolToVisibility}}" />
+                                <WrapPanel>
+                                    <Button Content="Load picture" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchLoadPictureCommand}"
+                                            AutomationProperties.AutomationId="SketchLoadPicture"
+                                            ToolTip="Lay a picture under the sketch to draw over: a floor plan, a logo, a photo of a part. It is not saved with the project." />
+                                    <Button Content="Remove" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchRemovePictureCommand}"
+                                            Visibility="{Binding HasSketchPicture, Converter={StaticResource BoolToVisibility}}"
+                                            ToolTip="Take the picture away. What was drawn over it stays." />
+                                </WrapPanel>
 
-                        <Button Margin="0,0,0,12" Content="Done" Style="{StaticResource PanelButton}" HorizontalAlignment="Left"
-                                Command="{Binding DoneSketchCommand}"
-                                ToolTip="Leave the sketch. It is kept, to extrude or revolve again later." />
+                                <StackPanel Visibility="{Binding HasSketchPicture, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel.Resources>
+                                        <Style TargetType="Slider">
+                                            <Setter Property="Template" Value="{DynamicResource SliderFace}" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                        </Style>
+                                    </StackPanel.Resources>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <TextBlock Text="Opacity" Style="{StaticResource FieldLabel}" Width="86" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SketchPictureOpacity, StringFormat={}{0:P0}}" Width="48" TextAlignment="Right" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
+                                        <Slider Minimum="0.05" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding SketchPictureOpacity, Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="SketchPictureOpacity" />
+                                    </DockPanel>
+                                    <WrapPanel>
+                                        <ToggleButton Style="{StaticResource PanelToggle}" Content="Move the picture" Margin="0,0,10,8"
+                                                      IsChecked="{Binding SketchMovesPicture, Mode=TwoWay}" AutomationProperties.AutomationId="SketchMovesPicture"
+                                                      ToolTip="Then drag on the plate. Off, the picture stays where it is while you draw." />
+                                        <ToggleButton Style="{StaticResource PanelToggle}" Content="Set the size" Margin="0,0,10,8"
+                                                      IsChecked="{Binding SketchSizing, Mode=TwoWay}" AutomationProperties.AutomationId="SketchSizing"
+                                                      ToolTip="Click both ends of something on the picture whose length you know - a dimension on a plan - and say how long it is" />
+                                    </WrapPanel>
+
+                                    <StackPanel Margin="0,4,0,6" Visibility="{Binding HasSizeLine, Converter={StaticResource BoolToVisibility}}">
+                                        <WrapPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                                <TextBlock Text="Real length" Style="{StaticResource FieldLabel}" Margin="0,0,8,0" ToolTip="How long it is in the world. With no unit it is in the unit the app is set to." />
+                                                <TextBox Width="96" Style="{StaticResource FieldBox}" AutomationProperties.AutomationId="SketchRealLength"
+                                                         Text="{Binding SketchRealLength, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Enter" Command="{Binding SketchApplySizeCommand}" />
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                                <TextBlock Text="Scale 1:" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" ToolTip="How many times smaller than the world the model is: 50 makes a 10 m house 200 mm long. It is the scale of the project, as on the View tab." />
+                                                <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales, Converter={StaticResource Said}}"
+                                                          AutomationProperties.AutomationId="SketchScale" SelectionChanged="OnScaleChosen"
+                                                          Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus, Converter={StaticResource Said}}" />
+                                            </StackPanel>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding SketchSizeSaid}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,8" />
+                                        <Button Content="Apply" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding SketchApplySizeCommand}"
+                                                AutomationProperties.AutomationId="SketchApplySize" />
+                                    </StackPanel>
+
+                                    <view:Choices Margin="0,0,0,10">
+                                        <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicLine}" view:Pictogram.Lines="{StaticResource PicLineLines}" Content="Straight" view:Lang.As="trace" GroupName="TraceAs"
+                                                     IsChecked="{Binding TraceStraight, Mode=TwoWay}" AutomationProperties.AutomationId="TraceStraight"
+                                                     ToolTip="Trace with straight sides and sharp corners: a floor plan, a bracket, a drawing made with a ruler" />
+                                        <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicCurve}" view:Pictogram.Lines="{StaticResource PicCurveLines}" Content="Curved" view:Lang.As="trace" GroupName="TraceAs"
+                                                     IsChecked="{Binding TraceCurved, Mode=TwoWay}" AutomationProperties.AutomationId="TraceCurved"
+                                                     ToolTip="Trace the edges as they are: a logo, letters, a round shape" />
+                                    </view:Choices>
+                                    <CheckBox Content="Shape only" Margin="0,0,0,8" IsChecked="{Binding TraceShapeOnly, Mode=TwoWay}" AutomationProperties.AutomationId="TraceShapeOnly"
+                                              Visibility="{Binding TraceHasShape, Converter={StaticResource BoolToVisibility}}"
+                                              ToolTip="The picture has a see-through background. On, all that is drawn in it is one shape. Off, its dark parts are taken and its light ones left out." />
+                                    <Button Content="Trace" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding SketchTraceCommand}"
+                                            AutomationProperties.AutomationId="SketchTrace"
+                                            ToolTip="Draw what is dark in the picture as outlines. For a whole house with its doors and windows, take House from a plan in the Library." />
+                                    <StackPanel Margin="0,4,0,0" Visibility="{Binding HasTraceSettings, Converter={StaticResource BoolToVisibility}}">
+                                        <DockPanel Margin="0,0,0,8" ToolTip="Thinner lines are left out. Up when lettering or thin lines come in, down when something is missing.">
+                                            <TextBlock Text="Thinnest line" Style="{StaticResource FieldLabel}" Width="86" TextWrapping="Wrap" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TraceThinnestSaid}" Width="56" TextAlignment="Right" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
+                                            <Slider Minimum="1" Maximum="{Binding TraceThickest}" SmallChange="0.5" LargeChange="2" Value="{Binding TraceThinnest, Mode=TwoWay}"
+                                                    AutomationProperties.AutomationId="TraceThinnest" />
+                                        </DockPanel>
+                                        <DockPanel ToolTip="How dark a line is. Down for gray lines, up when a colored background comes in.">
+                                            <TextBlock Text="Darkness" Style="{StaticResource FieldLabel}" Width="86" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TraceDarkness, StringFormat={}{0:P0}}" Width="56" TextAlignment="Right" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
+                                            <Slider Minimum="0.05" Maximum="0.95" SmallChange="0.02" LargeChange="0.1" Value="{Binding TraceDarkness, Mode=TwoWay}"
+                                                    AutomationProperties.AutomationId="TraceDarkness" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelSection}">
+                            <StackPanel>
+                                <TextBlock Text="Outline" Style="{StaticResource PanelHeading}" />
+                                <TextBlock Text="{Binding SketchMessage}" TextWrapping="Wrap" Foreground="{DynamicResource InkHeading}" Margin="0,0,0,8" MinHeight="48" />
+                                <TextBlock Text="{Binding SketchReadout}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,12" MinHeight="17" />
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button Content="Close" view:Lang.As="outline" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchCloseCommand}"
+                                            ToolTip="Close the line being drawn into an outline (Enter, or a right-click on the plate)" />
+                                    <Button Content="Undo" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchUndoCommand}"
+                                            ToolTip="Take back the last point, or the last outline (Backspace)" />
+                                    <Button Content="Clear" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchClearCommand}"
+                                            ToolTip="Throw the sketch away" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <Button Content="Load SVG" Style="{StaticResource PanelButton}" Margin="0,0,14,8" Command="{Binding SketchLoadDrawingCommand}"
+                                            AutomationProperties.AutomationId="SketchLoadSvg"
+                                            ToolTip="Load the filled shapes of an SVG drawing into the sketch at this width, lower-left corner on the origin. Convert text to paths first." />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock Text="Width" Style="{StaticResource FieldLabel}" Margin="0,0,8,0"
+                                                   ToolTip="How wide the drawing comes in: a drawing's own units are not worth trusting" />
+                                        <TextBox Width="52" Style="{StaticResource NumberBox}" Tag="number"
+                                                 AutomationProperties.AutomationId="SketchDrawingWidth"
+                                                 Text="{Binding SketchDrawingWidth, StringFormat=0.##, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                        <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelSection}">
+                            <StackPanel>
+                                <TextBlock Text="Extrude" Style="{StaticResource PanelHeading}" />
+                                <WrapPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                                        <TextBlock Text="Height" Style="{StaticResource FieldLabel}" Width="62"
+                                                   ToolTip="On a face, below zero goes into the part, for something to subtract" />
+                                        <TextBox Width="60" Style="{StaticResource NumberBox}" Tag="number"
+                                                 AutomationProperties.AutomationId="SketchHeight"
+                                                 Text="{Binding SketchHeight, StringFormat=0.##, UpdateSourceTrigger=LostFocus, Converter={StaticResource Length}}" />
+                                        <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </StackPanel>
+                                    <Button Content="Extrude" Style="{StaticResource PanelButton}" Margin="0,0,0,8" Command="{Binding SketchExtrudeCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelSection}">
+                            <StackPanel>
+                                <TextBlock Text="Revolve" Style="{StaticResource PanelHeading}" />
+                                <TextBlock Text="Draw half the outline, to one side of the axis: it is turned round the axis to make the rest. About Y, the sketch's Y becomes Z in the scene. About X, X stays X."
+                                           TextWrapping="Wrap" Foreground="{DynamicResource InkDim}" Margin="0,0,0,12" />
+                                <view:Choices Margin="0,0,0,14">
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicAboutY}" view:Pictogram.Lines="{StaticResource PicAboutYLines}" Content="About Y" GroupName="RevolveAxis"
+                                                 IsChecked="{Binding RevolveAboutY, Mode=TwoWay}"
+                                                 ToolTip="Turned about the green Y axis, the sketch's Y becomes the height: draw to the right of the axis" />
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicAboutX}" view:Pictogram.Lines="{StaticResource PicAboutXLines}" Content="About X" GroupName="RevolveAxis"
+                                                 IsChecked="{Binding RevolveAboutX, Mode=TwoWay}"
+                                                 ToolTip="Turned about the red X axis: draw on the far side of the axis" />
+                                </view:Choices>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="Angle" Style="{StaticResource FieldLabel}" Width="62" ToolTip="360 for all the way round" />
+                                    <TextBox Width="60" Style="{StaticResource NumberBox}" Tag="number"
+                                             AutomationProperties.AutomationId="RevolveAngle"
+                                             Text="{Binding RevolveAngle, StringFormat=0.#, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Text="degrees" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                    <TextBlock Text="Segments" Style="{StaticResource FieldLabel}" Width="62"
+                                               ToolTip="How many flat sides make a full turn: more is smoother, and heavier to cut into" />
+                                    <TextBox Width="60" Style="{StaticResource NumberBox}" Tag="number"
+                                             AutomationProperties.AutomationId="RevolveSegments"
+                                             Text="{Binding RevolveSegments, UpdateSourceTrigger=LostFocus}" />
+                                </StackPanel>
+                                <Button Content="Revolve" Style="{StaticResource PanelButton}" HorizontalAlignment="Left"
+                                        Command="{Binding SketchRevolveCommand}" Margin="0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelSection}" view:ColumnFlow.Span="True" Padding="0,8,0,0">
+                            <Button Margin="0,6,0,4" Content="Done" Style="{StaticResource PanelButton}" HorizontalAlignment="Left"
+                                    Command="{Binding DoneSketchCommand}"
+                                    ToolTip="Leave the sketch. It is kept, to extrude or revolve again later." />
+                        </Border>
                     </view:ColumnFlow>
                 </Border>
 
@@ -2817,10 +3071,13 @@
                                        ToolTip="How dark counts as ink, from 0 to 1. Lower takes in paler parts; higher only the darkest." />
                             <TextBox AutomationProperties.AutomationId="EmbossThreshold" Width="64" Style="{StaticResource NumberBox}" Tag="number"
                                      Text="{Binding EmbossThreshold, StringFormat=N2, UpdateSourceTrigger=LostFocus}" />
-                            <CheckBox MinWidth="0" Content="Invert" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <CheckBox MinWidth="0" Content="Invert" view:Lang.As="picture" Margin="10,0,0,0" VerticalAlignment="Center"
                                       IsChecked="{Binding EmbossInvert, Mode=TwoWay}"
                                       ToolTip="Stamp the light parts instead - for a pale logo on a dark ground" />
                         </StackPanel>
+                        <CheckBox Content="Shape only" Margin="0,0,0,8" IsChecked="{Binding EmbossShapeOnly, Mode=TwoWay}" AutomationProperties.AutomationId="EmbossShapeOnly"
+                                  Visibility="{Binding EmbossHasShape, Converter={StaticResource BoolToVisibility}}"
+                                  ToolTip="The picture has a see-through background. On, all that is drawn in it is one shape. Off, its dark parts are taken and its light ones left out." />
 
                         <!-- A texture instead of a stamp. It is not placed and not repeated: it is
                              the field itself, cut to whatever room it is given, so the rows below
@@ -2893,7 +3150,7 @@
                                 <TextBlock Text="Tilt" Style="{StaticResource FieldLabel}" Width="62"
                                            ToolTip="Roll lifts each piece's tail over the course below, as a roof is laid. Pitch lifts one end, like leaning shingles." />
                                 <ComboBox Width="90" AutomationProperties.AutomationId="EmbossTextureSlopeWay"
-                                          ItemsSource="{Binding EmbossTextureSlopeWays}"
+                                          view:Lang.As="tilt" ItemsSource="{Binding EmbossTextureSlopeWays}"
                                           SelectedItem="{Binding EmbossTextureSlopeWay, Mode=TwoWay}" />
                             </StackPanel>
 
@@ -3056,7 +3313,7 @@
                                         Visibility="{Binding ConnectorsArePegs, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="Peg shape" Style="{StaticResource FieldLabel}" Width="76" />
                                 <view:Choices>
-                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" GroupName="ConnectPegShape"
+                                    <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicRound}" view:Pictogram.Lines="{StaticResource PicRound}" Content="Round" view:Lang.As="shape" GroupName="ConnectPegShape"
                                                  IsChecked="{Binding ConnectorPegRound, Mode=TwoWay}"
                                                  ToolTip="Round pegs in round sockets. Use two or more: one round peg lets the halves turn on it." />
                                     <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicSquare}" view:Pictogram.Lines="{StaticResource PicSquare}" Content="Square" GroupName="ConnectPegShape"
@@ -3136,7 +3393,7 @@
                                 <TextBlock Text="{Binding DataContext.UnitLabel, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="5,0,0,0" />
                             </StackPanel>
                             </StackPanel>
-                            <TextBlock Text="Both parts are kept, each as itself." Foreground="{DynamicResource InkDim}" Margin="0,0,0,12" />
+                            <TextBlock Text="Both parts are kept, each as itself." TextWrapping="Wrap" Foreground="{DynamicResource InkDim}" Margin="0,0,0,12" />
                         </StackPanel>
 
                         <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
@@ -3216,20 +3473,19 @@
                 <!-- A tool's settings: Custom, Stair, Repeat, Smooth, Round, Simplify, Hollow, Rebuild,
                      Mould, Twist, Taper and Bend. See View/ToolPanel. -->
                 <Border view:ToolStrip.IsSection="True" Padding="10" Margin="0,10,0,0" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}"
-                        Visibility="{Binding HasOpenPanel, Converter={StaticResource BoolToVisibility}}"
+                        Visibility="{Binding PanelHoldsScene, Converter={StaticResource BoolToVisibility}}"
                         BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
                     <view:ColumnFlow>
                         <StackPanel view:BarSkin.In="Hidden" Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock Text="{Binding OpenPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding HeldPanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <!-- Still being proved out. See ToolPanel.IsBeta. -->
-                            <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="8"
-                                    Background="#FFF3C969" BorderBrush="#FFC79A1E" BorderThickness="1"
-                                    Visibility="{Binding OpenPanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
+                            <Border Style="{StaticResource BetaBadge}"
+                                    Visibility="{Binding HeldPanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
                                     ToolTip="This tool is new and still being proved out. It works, and it is worth checking what it gives you before you print it.">
-                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" Foreground="#FF5C4708" />
+                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" />
                             </Border>
                         </StackPanel>
-                        <ContentControl Content="{Binding OpenPanel}" Focusable="False" view:ColumnFlow.Span="True" />
+                        <ContentControl Content="{Binding HeldPanel}" Focusable="False" view:ColumnFlow.Span="True" />
                     </view:ColumnFlow>
                 </Border>
 
@@ -3544,8 +3800,8 @@
                                             FollowsView="{Binding LightFollowsView}"
                                             AutomationProperties.AutomationId="LightDisc" />
                             <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Foreground="{DynamicResource InkSoft}"><Run Text="Round " /><Run Text="{Binding LightTurn, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
-                                <TextBlock Foreground="{DynamicResource InkSoft}"><Run Text="Up " /><Run Text="{Binding LightHeight, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
+                                <TextBlock view:Lang.As="light" Foreground="{DynamicResource InkSoft}"><Run Text="Round " /><Run Text="{Binding LightTurn, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
+                                <TextBlock view:Lang.As="light" Foreground="{DynamicResource InkSoft}"><Run Text="Up " /><Run Text="{Binding LightHeight, Mode=OneWay, StringFormat={}{0:0}°}" /></TextBlock>
                                 <TextBlock Text="Alt + right-drag in the view swings it" TextWrapping="Wrap" Width="120"
                                            Foreground="{DynamicResource InkFaint}" Margin="0,6,0,0" />
                             </StackPanel>
@@ -3871,6 +4127,26 @@
                     </StackPanel>
                 </Border>
 
+                <!-- The Library and Shape..., which only list what there is. Under the selection's properties and
+                     not instead of them: the plate is worked on beside these, and its numbers were out of reach
+                     until the list was closed. In the side panel in Classic too, since a page of pictures is no
+                     row of a tool bar. -->
+                <Border Padding="10" Margin="0,10,0,0" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource EdgePanel}"
+                        Visibility="{Binding IsBrowsing, Converter={StaticResource BoolToVisibility}}"
+                        BorderThickness="1" CornerRadius="3" VerticalAlignment="Top">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="{Binding BrowsePanel.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource BetaBadge}"
+                                    Visibility="{Binding BrowsePanel.IsBeta, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="This tool is new and still being proved out. It works, and it is worth checking what it gives you before you print it.">
+                                <TextBlock Text="beta" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                        <ContentControl Content="{Binding BrowsePanel}" Focusable="False" />
+                    </StackPanel>
+                </Border>
+
                 </StackPanel>
                 </ScrollViewer>
             </Grid>
@@ -3888,14 +4164,50 @@
 
         <!-- Viewport -->
         <Grid>
-            <!-- A warning from the status bar, repeated where it will be seen, for a few seconds. -->
-            <Border Panel.ZIndex="100" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0"
-                    MaxWidth="560" Padding="12,7" CornerRadius="4" Background="{DynamicResource NoteOver}"
-                    BorderBrush="#FFE0A030" BorderThickness="1" IsHitTestVisible="False"
-                    AutomationProperties.AutomationId="Notice"
-                    Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource InkNote}" />
-            </Border>
+            <!-- The status bar's messages said again: what the tool in hand asks for, and under it what came of the last
+                 things done. Under the words an empty plate has in the same corner. See MainViewModel.Messages. -->
+            <StackPanel Panel.ZIndex="100" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,44,0,0" MaxWidth="420">
+                <Border Style="{StaticResource SaidAgain}" Background="{DynamicResource SayGuide}" AutomationProperties.AutomationId="Guide" IsHitTestVisible="False"
+                        Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding Guide}" TextWrapping="Wrap" Foreground="{DynamicResource OnSay}" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding Sayings}" Focusable="False" AutomationProperties.AutomationId="Sayings">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Box" Style="{StaticResource SaidAgain}" Padding="12,7,6,7" Background="{DynamicResource SayDone}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="&#x2715;" Command="{Binding CloseCommand}" ToolTip="Close this message"
+                                            AutomationProperties.Name="Close this message" Focusable="False" Cursor="Hand" Width="20" Height="18" Margin="8,-1,0,0" VerticalAlignment="Top">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Ground" Background="Transparent" CornerRadius="3">
+                                                    <TextBlock x:Name="Cross" Text="{TemplateBinding Content}" FontSize="11" Opacity="0.75" Foreground="{DynamicResource OnSay}"
+                                                               view:Lang.Skip="True" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Ground" Property="Background" Value="{DynamicResource OnSayHover}" />
+                                                        <Setter TargetName="Cross" Property="Opacity" Value="1" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource OnSay}" />
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="Warning">
+                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource SayWarning}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Error">
+                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource SayError}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
             <hx:Viewport3DX x:Name="View"
                             BackgroundColor="#FFB8BCC2"
                             MSAA="Four"

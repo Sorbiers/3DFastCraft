@@ -82,6 +82,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
           roofs... - do not build it from cubes: library("box") to find the part, part_settings(id)
           to read what it takes, then make(id, {label: value, ...}, file) makes it, checks it and
           saves it in one call. Choices are given by their names. Settings left out are at their defaults.
+        - A house from a picture of its floor plan: read_plan(file) shows what it finds, with a number for every door
+          and window; make_house(file, openings, scale, ...) builds it with those put right. Do not build it wall by wall.
         - When something is refused, the reason is in the result's notices or status. Do not repeat
           the same call; change what it says is wrong, or undo.
         - save_file writes STL, 3MF or OBJ. photo makes a picture to show the person when the work is done.
@@ -89,17 +91,19 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
 
     private const string Commands = """
         Runs one command; most work on the selection.
-        Insert: insert (Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon, Tetrahedron),
+        Insert: insert (Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon, Tetrahedron, or a ready-made
+          Star, Heart, Arrow, WavyRibbon, Egg, Cove, FlaredCone, Hourglass, SpinningTop, SodaBottle, SodaCan (355 ml, true size), Vase, ToolHandle, Spring, TwistedColumn, Brilliant, Crystals, Die,
+          Octahedron, Dodecahedron, Icosahedron, TrefoilKnot, MobiusStrip),
           custom, text, sketch, hole, library (a part's id from library()).
         Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
           colour (#RRGGBB), group, ungroup, selectall, deselect, invert, plate (number), filament (number).
-        Shape: simplify, smooth, round, twist, taper, bend, grow, trim, hollow, fillup (up to a height, for a cup or a mold; a hole is removed with edithole), repeat, hull,
-          repair, rebuild, mould, voronoi, sprue, cornertabs, extrude, editpart,
-          printable (opens a panel: height, flat base, detail - for a model from import_model).
+        Shape: simplify, melt (opens a panel: one object softened all over, or two or more made one and flowing into each other where they meet, like clay), round, twist, taper, bend, grow, stretch (longer or shorter at a plane, corners and holes kept), trim, hollow, fillup (up to a height, for a cup or a mold; a hole is removed with edithole), repeat, hull,
+          repair, rebuild (opens a panel: keep the shape, from scratch, or make printable), mould, voronoi, sprue, cornertabs, extrude, editpart,
+          printable (opens Rebuild at Make printable: height, flat base, detail - for a model from import_model).
         Combine: boolean (Union or Intersect, two or more selected), subtract (opens a panel), split,
           splitconnect, splitfit (a part too big for the printer cut into pieces that fit, with pins, each on a plate),
-          connect, fitcheck, fuse (opens a panel: one closed solid from what is inside the
-          selection, for parts that boolean refuses - holes, faces through each other; costs fine detail).
+          connect, fitcheck, melt (above), fuse (opens Rebuild from scratch: one closed solid from what is inside the selection, for parts that
+          boolean refuses - holes, faces through each other; costs fine detail).
         Surface: emboss, texture, cladding, studs, keyhole, edithole (move, resize or remove a hole already there), surface.
         Align: settle (drop to plate), dropdown, lay (place on face), bestface, alignface,
           centreface, fitbed, distribute, align (X:Minimum, Y:Centre, Z:Maximum, X:Distribute...),
@@ -113,7 +117,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     [
         "insert", "custom", "text", "sketch", "hole", "library", "copy", "cut", "paste", "duplicate", "delete", "undo", "redo",
         "colour", "group", "ungroup", "selectall", "deselect", "invert", "plate", "filament", "simplify", "smooth", "round",
-        "twist", "taper", "bend", "grow", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "fuse", "printable", "mould", "voronoi",
+        "twist", "taper", "bend", "grow", "stretch", "trim", "hollow", "fillup", "repeat", "hull", "repair", "rebuild", "melt", "fuse", "printable", "mould", "voronoi",
         "sprue", "cornertabs", "extrude", "editpart", "boolean", "subtract", "split", "splitconnect", "splitfit", "connect", "fitcheck",
         "emboss", "texture", "cladding", "studs", "keyhole", "edithole", "surface", "settle", "dropdown", "lay", "bestface",
         "alignface", "centreface", "fitbed", "distribute", "align", "mirror", "toaxes", "pivot", "pivotcentre", "measure",
@@ -665,7 +669,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     });
 
     [McpServerTool(Name = "import_model"), Description(
-        "Puts a model on the plate from an https address or a file on this computer: .glb, .obj, .stl or .3mf. " +
+        "Puts a model on the plate from an https address or a file on this computer: .glb, .obj, .stl, .3mf or .ply. " +
         "This is how a figure, an animal or anything organic gets in - make it with a text-to-3D service " +
         "(Meshy, Tripo, Rodin, Hunyuan3D, TRELLIS), import what it gives, then run printable on it to scale it, " +
         "close it and cut a flat base.")]
@@ -689,8 +693,8 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             else throw new McpException($"{source} is neither an https:// address nor a file on this computer.");
 
             string kind = Path.GetExtension(path).ToLowerInvariant();
-            if (kind is not (".glb" or ".gltf" or ".obj" or ".stl" or ".3mf"))
-                throw new McpException("Only .glb, .gltf, .obj, .stl and .3mf models are imported.");
+            if (kind is not (".glb" or ".gltf" or ".obj" or ".stl" or ".3mf" or ".ply"))
+                throw new McpException("Only .glb, .gltf, .obj, .stl, .3mf and .ply models are imported.");
 
             var before = state!["objects"]!.AsArray().Select(o => (string?)o!["id"]).ToHashSet();
             var waiting = changed.Task;
@@ -753,12 +757,12 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             }
         }
 
-        if (Path.GetExtension(name).ToLowerInvariant() is ".glb" or ".gltf" or ".obj" or ".stl" or ".3mf") return path;
+        if (Path.GetExtension(name).ToLowerInvariant() is ".glb" or ".gltf" or ".obj" or ".stl" or ".3mf" or ".ply") return path;
 
         var start = new byte[4];
         await using (var file = File.OpenRead(path)) _ = await file.ReadAsync(start);
         if (!FastCraft3D.Io.GltfReader.LooksLikeGlb(start))
-            throw new McpException("The address does not end in .glb, .obj, .stl or .3mf, and the file is not a .glb.");
+            throw new McpException("The address does not end in .glb, .obj, .stl, .3mf or .ply, and the file is not a .glb.");
         string glb = path + ".glb";
         File.Move(path, glb);
         return glb;
@@ -793,10 +797,15 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             ["about"] = WebSession.Library.FirstOrDefault(g => g.Id == part)?.Summary,
             ["settings"] = settings,
         };
+        if (Caution(part) is { } caution) answer["caution"] = caution;
         if (Later(part, settings.Select(s => (string)s!["label"]!)) is { Count: > 0 } later) answer["appear_later"] = later;
         await PutDown();
         return answer;
     });
+
+    /// <summary>What the part must not be used for, to be passed on to whoever asked for it.</summary>
+    private static string? Caution(string part) =>
+        FastCraft3D.Generators.GeneratorRegistry.Find(part)?.Caution is { } caution ? $"Tell the person: {caution}" : null;
 
     /// <summary>
     /// The settings a part has that its panel does not show as it opens, each with what it takes and
@@ -931,6 +940,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         var made = state!["picks"]!.AsArray().Select(p => (string)p!).ToList();
         var answer = Said();
         answer["made"] = Shorts(made);
+        if (Caution(part) is { } caution) answer["caution"] = caution;
         if (instead.Count > 0) answer["not_as_given"] = instead;
         var objects = state["objects"]!.AsArray().OfType<JsonObject>().Where(o => made.Contains((string)o["id"]!)).ToList();
         if (objects.Count > 0)

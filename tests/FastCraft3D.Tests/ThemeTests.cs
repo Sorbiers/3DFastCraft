@@ -68,7 +68,7 @@ public class ThemeTests
     private static readonly Dictionary<string, int> WrittenOut = new()
     {
         ["AboutDialog.xaml"] = 1, ["ChatPanel.xaml"] = 2, ["ColourDialog.xaml"] = 13, ["Controls.xaml"] = 1, ["Dialogs.xaml"] = 3,
-        ["DrawingWindow.xaml"] = 3, ["FilamentsDialog.xaml"] = 1, ["LithophaneDialog.xaml"] = 1, ["MainWindow.xaml"] = 67,
+        ["DrawingWindow.xaml"] = 3, ["FilamentsDialog.xaml"] = 1, ["LithophaneDialog.xaml"] = 1, ["MainWindow.xaml"] = 66,
         ["ModeDialog.xaml"] = 3, ["StartDialog.xaml"] = 2,
     };
 

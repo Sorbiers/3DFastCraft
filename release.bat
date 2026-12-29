@@ -176,6 +176,7 @@ if (Confirm-Step 'Build the exe' 'build.bat') {
 
 # --- 4. tag and push --------------------------------------------------------------------------
 $branch = (git rev-parse --abbrev-ref HEAD)
+if ($branch -ne 'main') { Fail "$branch is not to be pushed. tools\dev\release.ps1 releases from it without that." }
 if (Confirm-Step "Tag $tag and push $branch with the tag" "git push origin $branch; git push origin $tag") {
     git rev-parse -q --verify "refs/tags/$tag" | Out-Null
     if ($LASTEXITCODE -ne 0) {
@@ -232,8 +233,9 @@ if (Confirm-Step "Write the notes and publish the GitHub release $tag" 'the note
     Start-Process notepad.exe -ArgumentList "`"$notesPath`"" -Wait
     if ((Read-Text $notesPath) -match 'TODO') { Write-Host 'The notes still say TODO.' -ForegroundColor Yellow }
 
-    if (Confirm-Step "Publish $tag on GitHub" "build\3DFastCraft.exe with $notesPath") {
-        gh release create $tag $exe --title "3DFastCraft $version" --notes-file $notesPath
+    & (Join-Path $repo 'tools\dev\pack.ps1')
+    if (Confirm-Step "Publish $tag on GitHub" "build\3DFastCraft.zip and build\3DFastCraft.exe with $notesPath") {
+        gh release create $tag (Join-Path $repo 'build\3DFastCraft.zip') $exe --title "3DFastCraft $version" --notes-file $notesPath
         if ($LASTEXITCODE -ne 0) { Fail 'Publishing the release failed.' }
         gh release view $tag --json url --jq .url
     }
@@ -242,15 +244,17 @@ if (Confirm-Step "Write the notes and publish the GitHub release $tag" 'the note
 # --- 6. website -------------------------------------------------------------------------------
 if (Confirm-Step "Update the website to $version" 'version, download links, size, SHA-256, New in list, sitemap date') {
     if (-not (Test-Path $index)) { Fail "No website at $index - set RELEASE_SITE." }
-    if (-not (Test-Path $exe)) { Fail "No exe at $exe - build it first." }
+    # The site gives out the zip, which has everything; the exe alone is for GitHub.
+    $zip = Join-Path $repo 'build\3DFastCraft.zip'
+    if (-not (Test-Path $zip)) { Fail "No zip at $zip - run tools\dev\pack.ps1 first." }
 
     $html = Read-Text $index
     $nl = if ($html.Contains("`r`n")) { "`r`n" } else { "`n" }
     $old = [regex]::Match($html, '"softwareVersion": "([^"]+)"').Groups[1].Value
     if (-not $old) { Fail 'No softwareVersion in index.html to go by.' }
 
-    $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-    $mb = [math]::Round((Get-Item $exe).Length / 1MB)
+    $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+    $mb = [math]::Round((Get-Item $zip).Length / 1MB)
 
     $new = [regex]::Replace($html, '(?<![\d.])' + [regex]::Escape($old) + '(?![\d.])', $version)
     $new = [regex]::Replace($new, '(<span>SHA-256</span><code>)[0-9a-f]{64}(</code>)', '${1}' + $sha + '${2}')

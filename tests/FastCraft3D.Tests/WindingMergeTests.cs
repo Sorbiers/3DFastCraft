@@ -56,6 +56,40 @@ public class WindingMergeTests
                     || !rebuilt.Mesh.CheckHealth().IsWatertight);
     }
 
+    private static Mesh Flipped(Mesh mesh) { var turned = mesh.Clone(); turned.FlipWinding(); return turned; }
+
+    private static Mesh Soup(params Mesh[] parts)
+    {
+        var soup = new Mesh();
+        foreach (var p in parts)
+            for (int i = 0; i + 2 < p.Indices.Count; i += 3) soup.AddTriangle(p.Positions[p.Indices[i]], p.Positions[p.Indices[i + 1]], p.Positions[p.Indices[i + 2]]);
+        return soup;
+    }
+
+    /// <summary>
+    /// It took the place of Rebuild's ray, which never minded which way a face looks. This did: a solid inside out
+    /// was nothing to it, and one of two took itself away from the other.
+    /// </summary>
+    [Fact]
+    public void WhichWayTheFacesLookDoesNotMatter()
+    {
+        var box = Primitives.Box(20, 20, 20);
+        var ball = Primitives.Sphere(10, 48, 24);
+        var turnedHereAndThere = new Mesh(ball.Positions, ball.Indices.Chunk(3).SelectMany((t, i) => i % 5 == 0 ? new[] { t[1], t[0], t[2] } : t));
+        foreach (var (name, mesh, volume) in new (string, Mesh, double)[]
+        {
+            ("inside out", Flipped(box), 8000), ("one of two that overlap", Soup(box, Flipped(Moved(box, new Vector3(10, 0, 0)))), 12000),
+            ("one of two apart", Soup(box, Flipped(Moved(box, new Vector3(30, 0, 0)))), 16000), ("here and there", turnedHereAndThere, ball.ComputeSignedVolume()),
+            ("the wall of a hollow, which is meant", Soup(box, Flipped(Primitives.Box(12, 12, 12))), 8000 - 1728)
+        })
+        {
+            var made = WindingMerge.Union([mesh], 96);
+            Assert.True(made is not null, name);
+            Assert.True(made!.Mesh.CheckHealth().IsWatertight, name);
+            Assert.True(Math.Abs(made.Mesh.ComputeSignedVolume() - volume) < volume * 0.02, $"{name}: {made.Mesh.ComputeSignedVolume():0} of {volume:0}");
+        }
+    }
+
     [Fact]
     public void ACurvedSurfaceComesOutSmoothRatherThanInTerracesAVoxelApart()
     {

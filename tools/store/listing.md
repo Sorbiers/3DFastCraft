@@ -1,10 +1,10 @@
 # The Store listing
 
-What to paste into Partner Center for the first submission, section by section. Plain text only: the Store
+What to paste into Partner Center, section by section, as of 5.1.0. Plain text only: the Store
 takes no formatting and no web addresses in a description. `[...]` marks what to fill in or decide.
 
-Before submitting: 5.0.0 is released, and the site with it, because the privacy page that says what
-AI chat sends goes live then.
+Before submitting an update: the version is released on GitHub and the site is live with it. For an update, only
+the package, What's new, and what changed in the texts are needed; the rest stays as it was submitted.
 
 ## Pricing and availability
 
@@ -37,7 +37,7 @@ with an AI model they choose and connect themselves.
 ### Description
 
 <!-- description -->
-3DFastCraft is an easy way to make and change 3D models for 3D printing. Drop shapes on the plate, type exact sizes, cut and combine them, and save a closed model your slicer can print. No CAD to learn, no account, no ads, and your files stay on your PC.
+3DFastCraft is an easy way to make and change 3D models for 3D printing. Drop shapes on the plate, type exact sizes, cut and combine them, and save a closed model your slicer can print. No CAD to learn, no account, no ads, and your files stay on your PC. In English, French, German, Spanish and Russian.
 
 IT IS FOR YOU IF
 - you have a 3D printer and need a box, a hook or a spacer in just the right size
@@ -45,14 +45,17 @@ IT IS FOR YOU IF
 - you build model railroads or dollhouses, and want windows, doors and roofs in your scale
 - you would like to make your own models, but not to spend weeks learning how
 
+NEW: A HOUSE FROM A FLOOR PLAN
+Give it a picture of a floor plan. It finds the walls, doors and windows and stands them up to scale: a model of your home, a dollhouse, or a building for a model railroad. The plan needs thick, filled walls.
+
 CHANGE A MODEL YOU DOWNLOADED
-Open an STL, 3MF or OBJ. Move, resize or remove a hole that is already there. Cut a piece off, add one, hollow it, repair it. Too big for your printer? Split to fit cuts it into pieces that fit, with pins to line them up.
+Open an STL, 3MF, OBJ or STEP file. Move, resize or remove a hole that is already there. Cut a piece off, add one, make it longer without spoiling its corners, hollow it, repair it. Too big for your printer? Split to fit cuts it into pieces that fit, with pins to line them up.
 
 READY PARTS, MADE TO YOUR SIZES
-The Library holds more than forty parts: boxes with lids, Gridfinity bins, hinges, clips, screws and nuts, gears and working mechanisms, windows, doors and roofs, lamps and pictures made from photos, and prints that tune your printer. Pick one, type your sizes, and it is made. Change the sizes later and it is made again.
+The Library holds more than forty parts: boxes with lids, Gridfinity bins, hinges, clips, screws and nuts, gears and working mechanisms, windows, doors and roofs, road signs and street lamps for model railroads, lamps and pictures made from photos, and prints that tune your printer. Pick one, type your sizes, and it is made. Change the sizes later and it is made again.
 
 MAKE IT LOOK LIKE SOMETHING
-Lettering and pictures on any face, raised or cut in. Knurling, brick, stone, wood and bark that wrap round corners and curves. Silicone molds, openwork lamps, and landscapes from LiDAR surveys.
+Drop a logo on the window and it becomes a solid. Lettering and pictures on any face, raised or cut in. Knurling, brick, stone, wood and bark that wrap round corners and curves. Silicone molds, openwork lamps, and landscapes from LiDAR surveys.
 
 READY TO PRINT
 Pick your printer from a list of 85. Print check says whether the model is closed, stands on the plate, fits, and needs support, with a button to put each thing right. Then open it in your slicer in one step.
@@ -69,18 +72,30 @@ Some parts are marked beta: they have not been proved in enough real prints yet.
 ### Short description
 
 <!-- short -->
-Make and change 3D models for 3D printing, without learning CAD. Shapes at exact sizes, more than forty ready parts made to your numbers, and tools to fix a model you downloaded. No account, no ads.
+Make and change 3D models for 3D printing, without learning CAD. Shapes at exact sizes, more than forty ready parts made to your numbers, a house from a picture of its floor plan, and tools to fix a model you downloaded. No account, no ads.
 <!-- /short -->
 
 ### What's new in this version
 
-Leave it empty the first time.
+<!-- new -->
+- House from a plan: a picture of a floor plan becomes walls with their doors and windows, to scale.
+- Five languages: English, French, German, Spanish and Russian.
+- Pictures become flat solids: drop a logo on the window.
+- STEP, PLY and LAZ files open.
+- Sketch on a face of a part, or pull and push the face itself.
+- Melt lets parts flow into each other. Stretch makes a part longer and keeps its corners and holes.
+- More than twenty new shapes, a bottle, a can and a vase among them.
+- In the Library: poles, lamps and road signs for model railroads, a junction box for low voltage, and a cable organizer.
+- Subtract no longer uses up a cutter that missed the part, and says how far off it is.
+- The 3D view no longer stays black after somebody else has used the PC.
+<!-- /new -->
 
 ### Product features
 
 One to a line, without a bullet.
 
 <!-- features -->
+A house from a picture of its floor plan: walls, doors and windows, to scale
 Shapes at exact sizes, in millimeters or inches: cut, join, split, round, hollow, bend and repeat them
 Move, resize or remove a hole that is already in a model, in an STL you downloaded too
 More than forty ready parts made to your sizes: boxes, hinges, screws, gears, windows, roofs and more
@@ -94,7 +109,8 @@ Terrain from LiDAR surveys
 Print check: is it closed, on the plate, inside the printer, and does it need support
 Opens the model in your slicer in one step
 Versions and history kept with the project
-Opens STL, 3MF, OBJ, SVG, GLB and LAS; saves 3MF, STL and OBJ
+Opens STL, 3MF, OBJ, PLY, STEP, SVG, GLB, LAS, LAZ and pictures; saves 3MF, STL and OBJ
+In English, French, German, Spanish and Russian
 Optional AI chat about the open model, with a model on your PC or a service of your choice
 Works as an MCP server: AI programs such as Claude, ChatGPT or LM Studio can build and check parts with it
 <!-- /features -->
@@ -109,7 +125,7 @@ Seven at most. No prices, and no names of other products.
 STL editor
 3MF editor
 STL repair
-parametric parts
+floor plan to 3D
 lithophane maker
 <!-- /terms -->
 

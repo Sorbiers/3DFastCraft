@@ -102,7 +102,7 @@
                        Foreground="{DynamicResource InkFaint}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
             <StackPanel Margin="0,0,0,4" Orientation="Horizontal">
-                <TextBlock Text="Center" Style="{DynamicResource FieldLabel}" Width="48"
+                <TextBlock Text="Center" view:Lang.As="point" Style="{DynamicResource FieldLabel}" Width="48"
                            ToolTip="The point on the plate the ring turns about." />
                 <TextBlock x:Name="CentreXLabel" Text="X" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Width="12" />
                 <TextBox x:Name="CentreXBox" view:Units.Length="True" Width="56" Style="{DynamicResource NumberBox}" Text="0"

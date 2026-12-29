@@ -88,7 +88,7 @@ public class CustomTabTests
             CustomButtons = ["More tools/Fuse", "File/Open in slicer", "Tools/Print check", "File/Settings", "Tools/Hole"]
         });
 
-        Assert.Equal(["Tools/Fuse", "Print/Open in slicer", "Print/Print check", "Print/Printer profile", "Tools/Hole"], model.CustomButtons);
+        Assert.Equal(["Tools/Rebuild", "Print/Open in slicer", "Print/Print check", "Print/Printer profile", "Tools/Hole"], model.CustomButtons);
     });
 
     [Fact]

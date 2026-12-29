@@ -50,6 +50,57 @@ public static class ManifoldCsg
     public static Mesh? UnionAll(IReadOnlyList<Mesh> pieces, CancellationToken token = default) =>
         pieces.Count == 0 ? null : Batch(pieces, ManifoldOpType.Add, token);
 
+    /// <summary>
+    /// The parts and as much of the filling as lies within the skins - all of it, without any - as one solid, in one go.
+    ///
+    /// Handed out and in again between the two steps, points a rounding error apart were welded on the way, and a
+    /// filling as thin as a seam came back torn. What comes of this is joined by its corners' numbers and not welded:
+    /// points in it may lie as good as on each other, and it is for the caller to run them together.
+    /// </summary>
+    public static Mesh? Fill(IReadOnlyList<Mesh> parts, Mesh filling, IReadOnlyList<Mesh> skins, CancellationToken token = default)
+    {
+        if (unavailable) return null;
+
+        var held = new List<Manifold>();
+        Manifold Hold(Manifold one)
+        {
+            held.Add(one);
+            return one;
+        }
+        try
+        {
+            var cut = Hold(Import(filling));
+            if (skins.Count > 0)
+            {
+                var within = Hold(Manifold.BatchBoolean(skins.Select(s => Hold(Import(s.Welded()))).ToList(), ManifoldOpType.Add, token));
+                cut = Hold(Manifold.BatchBoolean(new[] { cut, within }, ManifoldOpType.Intersect, token));
+            }
+            var all = parts.Select(p => Hold(Import(p.Welded()))).Append(cut).ToList();
+            if (held.Exists(m => m.Status != ManifoldStatus.NoError)) return null;
+
+            var made = Hold(Manifold.BatchBoolean(all, ManifoldOpType.Add, token));
+            return made.Status == ManifoldStatus.NoError ? Export(made.GetMeshGL()) : null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException
+                                       or BadImageFormatException or TypeInitializationException)
+        {
+            unavailable = true;
+            return null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        finally
+        {
+            foreach (var one in held) one.Dispose();
+        }
+    }
+
     private static Mesh? Batch(IReadOnlyList<Mesh> meshes, ManifoldOpType op, CancellationToken token)
     {
         if (unavailable) return null;

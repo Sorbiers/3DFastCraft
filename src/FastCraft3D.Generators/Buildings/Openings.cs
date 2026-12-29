@@ -211,8 +211,18 @@ public enum WindowShape
 /// half round or round. Printed lying on its face's back, the glass on the plate; sizes as the
 /// model is drawn, with the real ones said beside them.
 /// </summary>
-public sealed partial class Window : Generator<Window.Settings>
+public sealed partial class Window : Generator<Window.Settings>, IHasFront
 {
+    public object Standing(object settings) => (Settings)settings with { Flat = false };
+
+    public object Settled(object settings)
+    {
+        var s = (Settings)settings;
+        s = s with { SetBack = MathF.Min(s.SetBack, s.Depth * 0.25f), Step = MathF.Min(s.Step, s.Depth * 0.25f) };
+        float room = s.Type == WindowType.Fixed ? s.Depth : s.Depth - s.SetBack - (s.Type == WindowType.Casement ? 0f : s.Step);
+        return s with { GlassThickness = MathF.Max(0.1f, MathF.Min(s.GlassThickness, room - 0.25f)) };
+    }
+
     public override string Id => "building.window";
     public override int Version => 1;
     public override string Category => "Buildings";
@@ -363,7 +373,7 @@ public sealed partial class Window : Generator<Window.Settings>
     }
 
     /// <summary>The outside of the frame, and the opening inside it, both convex.</summary>
-    private static (List<Vector2> Outside, List<Vector2> Opening) Outlines(Settings s)
+    internal static (List<Vector2> Outside, List<Vector2> Opening) Outlines(Settings s)
     {
         float w = s.Width / 2f, f = s.Frame;
         switch (s.Shape)
@@ -631,8 +641,19 @@ public enum DoorGlass
 /// panels if wanted, divided by glazing bars, and split across the middle for a Dutch door. The
 /// door and its glass an assembly, printed lying on its back as the window is.
 /// </summary>
-public sealed class Door : Generator<Door.Settings>
+public sealed class Door : Generator<Door.Settings>, IHasFront
 {
+    public object Standing(object settings) => (Settings)settings with { Flat = false };
+
+    public object Settled(object settings)
+    {
+        var s = (Settings)settings;
+        s = s with { SetBack = MathF.Min(s.SetBack, s.Depth * 0.3f) };
+        float leaf = s.Depth - s.SetBack, glass = MathF.Max(0.1f, MathF.Min(s.GlassThickness, leaf * 0.4f));
+        float under = s.GlassAs == DoorGlass.Sheet ? glass : 0f;
+        return s with { GlassThickness = glass, Recess = MathF.Max(0.1f, MathF.Min(s.Recess, (leaf - under) * 0.4f)) };
+    }
+
     public override string Id => "building.door";
     public override int Version => 1;
     public override string Category => "Buildings";
@@ -713,7 +734,7 @@ public sealed class Door : Generator<Door.Settings>
     }
 
     /// <summary>The outside of the frame, convex.</summary>
-    private static List<Vector2> Outside(Settings s)
+    internal static List<Vector2> Outside(Settings s)
     {
         float w = s.Width / 2f;
         if (s.Shape != DoorShape.Arched) return Shapes.Rect(-w, 0, w, s.Height);

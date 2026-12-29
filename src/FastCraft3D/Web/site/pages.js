@@ -1,5 +1,6 @@
 // The two pages that lie over the view: the folder of projects, and the Library.
 import { $, element, icon } from './elements.js';
+import { language, said } from './lang.js';
 
 const titleOf = name => name.slice(name.lastIndexOf('/') + 1);
 const folderOf = name => name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '';
@@ -78,14 +79,14 @@ export class Projects {
       const answer = await fetch('/api/scenes');
       if (answer.ok) open = await answer.json();
     } catch { /* the page says so itself when the server is gone */ }
-    const said = JSON.stringify(open);
-    if (said === this.said) return;
-    this.said = said;
+    const now = JSON.stringify([open, language()]);
+    if (now === this.listed) return;
+    this.listed = now;
 
     $('open-now').hidden = !open.length;
     $('scenes').replaceChildren(...open.map(scene => {
       const mine = scene.id === this.here().session;
-      const about = [mine && 'You are in it', scene.parts === 1 ? '1 part' : `${scene.parts} parts`, scene.people.join(', ') || 'nobody there'];
+      const about = [mine && said('You are in it'), said(scene.parts === 1 ? '1 part' : `${scene.parts} parts`), scene.people.join(', ') || said('nobody there')];
       return element('li', {}, element('button', { type: 'button', onclick: () => { if (mine) $('projects').hidden = true; else this.open(scene.id); } },
         icon(scene.window ? 'Plate' : 'Cube'), element('b', { textContent: scene.window ? 'The scene in the app’s window' : titleOf(scene.project) }),
         element('small', { textContent: about.filter(Boolean).join(' · ') })));
@@ -152,7 +153,7 @@ export class Library {
 
   list() {
     const words = $('library-search').value.toLowerCase().split(/\s+/).filter(Boolean);
-    const found = this.parts.filter(p => words.every(w => `${p.title} ${p.category} ${p.about}`.toLowerCase().includes(w)));
+    const found = this.parts.filter(p => words.every(w => `${p.title} ${p.category} ${p.about} ${said(p.title)} ${said(p.category)} ${said(p.about)}`.toLowerCase().includes(w)));
     const groups = new Map();
     for (const part of found) groups.set(part.category, [...(groups.get(part.category) ?? []), part]);
     $('library-list').replaceChildren(...[...groups].flatMap(([category, parts]) => [
@@ -164,6 +165,30 @@ export class Library {
           element('span', { className: 'picture' }, picture), element('b', { textContent: part.title })));
       }))]));
     if (!found.length) $('library-list').textContent = 'Nothing in the Library matches that.';
+  }
+}
+
+/** The ready-made shapes: a picture and a name for each, and the way on to the Library. */
+export class Shapes {
+  constructor(choose, toLibrary) {
+    this.choose = choose;
+    this.all = [];
+    $('shapes-close').onclick = () => this.close();
+    $('shapes-library').onclick = () => { this.close(); toLibrary(); };
+  }
+
+  get isOpen() { return !$('shapes').hidden; }
+  close() { $('shapes').hidden = true; }
+
+  show() {
+    $('shapes-list').replaceChildren(...this.all.map(shape => {
+      const picture = element('img', { src: `/api/shape/${encodeURIComponent(shape.id)}`, alt: '', loading: 'lazy' });
+      picture.onerror = () => picture.replaceWith(icon('Shape'));
+      return element('li', {}, element('button', { type: 'button', title: shape.about, onclick: () => { this.close(); this.choose(shape.id); } },
+        element('span', { className: 'picture' }, picture), element('b', { textContent: shape.title })));
+    }));
+    $('shapes').hidden = false;
+    $('shapes-close').focus();
   }
 }
 

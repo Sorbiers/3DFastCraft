@@ -37,6 +37,12 @@ public partial class MainWindow : Window
 
     private bool sketchDragging;
 
+    /// <summary>The picture under the sketch being dragged, the same way.</summary>
+    private (Vector2 Start, Vector2 From)? sketchPictureDrag;
+
+    /// <summary>The face under the sketch being dragged: where its middle was when the drag began, and the pointer.</summary>
+    private (Vector2 Start, Vector2 From)? sketchFaceDrag;
+
     /// <summary>Where the right button went down, to tell a click from the drag that pans.</summary>
     private Point rightPressScreen;
 
@@ -128,6 +134,7 @@ public partial class MainWindow : Window
         viewModel.SettingsChanged += () => LocalSettings.Save(viewModel.Remembered);
         viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsChatOpen)) ShowChat(); };
         WireTheme();
+        WireLanguage();
 
         toolStrip = new ToolStrip(SidePanel, ClassicToolHost, ClassicToolBar);
         toolStrip.Place(viewModel.IsClassicMode);
@@ -139,8 +146,9 @@ public partial class MainWindow : Window
         View.EffectsManager = EffectsManager;
         View.RenderExceptionOccurred += OnRenderFault;
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
-        revival = new ViewportRevival(View, EffectsManager);
-        Activated += (_, _) => revival.Retry();
+        revival = new ViewportRevival(View, EffectsManager) { Say = LogRevival };
+        Activated += (_, _) => revival.Used(cameToTheFront: true);
+        PreviewMouseMove += (_, _) => { if (revival.Away) revival.Used(cameToTheFront: false); };
         View.Camera = CreateCamera();
         ConfigureCameraGestures();
 
@@ -268,7 +276,7 @@ public partial class MainWindow : Window
         viewModel.RowsRebuilt += listSync.Release;
 
         gizmo = new GizmoController(GizmoLayer, new Viewport3DXProjector(View), viewModel.Scene, viewModel.Undo);
-        gizmo.Feedback += text => viewModel.Status = text;
+        gizmo.Feedback += text => viewModel.LiveStatus = text;
         gizmo.GroupRotated += viewModel.NoteGroupTurn;
         gizmo.Length = viewModel.InUnit;
         gizmo.ShowSizes = viewModel.ShowSizeLabels;
@@ -279,7 +287,7 @@ public partial class MainWindow : Window
         GizmoLayer.PreviewMouseLeftButtonUp += OnGizmoUp;
 
         splitGizmo = new SplitPlaneGizmo(SplitGizmoLayer, new Viewport3DXProjector(View));
-        splitGizmo.Feedback += text => viewModel.Status = text;
+        splitGizmo.Feedback += text => viewModel.LiveStatus = text;
         splitGizmo.Changed += (offset, normal) =>
         {
             // The same arrows slide Extrude down's plane, which only ever lies flat: the height is
@@ -287,6 +295,13 @@ public partial class MainWindow : Window
             if (viewModel.IsExtrudeMode)
             {
                 viewModel.ExtrudeHeightMillimetres = offset;
+                return;
+            }
+
+            // And Stretch's, which its panel keeps.
+            if (viewModel.StretchPlane is not null)
+            {
+                viewModel.SlideStretchPlane(offset);
                 return;
             }
 
@@ -301,7 +316,7 @@ public partial class MainWindow : Window
         SplitGizmoLayer.PreviewMouseLeftButtonUp += OnSplitGizmoUp;
 
         placeGizmo = new SurfacePlacementGizmo(PlacementGizmoLayer, new Viewport3DXProjector(View));
-        placeGizmo.Feedback += text => viewModel.Status = text;
+        placeGizmo.Feedback += text => viewModel.LiveStatus = text;
         placeGizmo.Changed += placement =>
         {
             if (viewModel.IsEmbossMode) viewModel.EmbossPlacement = placement;
@@ -547,7 +562,7 @@ public partial class MainWindow : Window
             ? $"{point.Objects} object(s) from a model that had never been saved"
             : $"{Path.GetFileName(point.ProjectPath)}, with {point.Objects} object(s)";
 
-        var answer = MessageBox.Show(
+        var answer = Prompt.Show(
             $"3DFastCraft stopped on {point.SavedUtc.ToLocalTime():d MMMM 'at' HH:mm} without closing, "
             + $"and kept what was on the plate: {what}."
             + Environment.NewLine + Environment.NewLine + "Open it again?",
@@ -605,7 +620,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Which of the dropped files this app has anything to say about.
     ///
-    /// Everything else is ignored rather than refused: a folder or a photograph dragged over by
+    /// Everything else is ignored rather than refused: a folder or a text dragged over by
     /// accident should do nothing, not raise a dialog about itself.
     /// </summary>
     private static List<string> Droppable(IDataObject data)
@@ -633,7 +648,7 @@ public partial class MainWindow : Window
         var files = Droppable(e.Data);
         e.Handled = true;
 
-        if (files.Count == 0 || viewModel.IsBusy || viewModel.IsToolInHand) return;
+        if (files.Count == 0 || viewModel.IsBusy || viewModel.TakeInOpenTool(files) || viewModel.IsToolInHand) return;
 
         if (!IncomingFiles.NeedsAsking(files))
         {
@@ -1154,17 +1169,19 @@ public partial class MainWindow : Window
 
         var selection = viewModel.PlaneSubjects;
         bool extrude = viewModel.IsExtrudeMode;
-        bool on = (viewModel.IsSplitMode || extrude || viewModel.ProfileHandles) && selection.Count > 0;
+        var stretch = viewModel.StretchPlane;
+        bool on = (viewModel.IsSplitMode || extrude || stretch is not null || viewModel.ProfileHandles) && selection.Count > 0;
 
         // Centred on everything the plane will cut, not on whichever object came first.
         var bounds = Bounds.Empty;
         if (on) foreach (var o in selection) bounds = bounds.Union(o.WorldBounds);
         Vector3 centre = bounds.IsEmpty ? Vector3.Zero : bounds.Center;
 
-        // Extrude down's plane only slides: arrows, never rings, and always flat.
-        splitGizmo.Mode = extrude ? GizmoMode.Move : viewModel.SplitGizmoMode;
+        // Extrude down's plane only slides: arrows, never rings, and always flat. Stretch's slides along its axis.
+        splitGizmo.Mode = extrude || stretch is not null ? GizmoMode.Move : viewModel.SplitGizmoMode;
 
         if (extrude) splitGizmo.Show(on, Vector3.UnitZ, viewModel.ExtrudeHeightMillimetres, centre);
+        else if (stretch is { } plane) splitGizmo.Show(on, plane.Normal, plane.Offset, centre);
         else splitGizmo.Show(on, viewModel.SplitNormal, viewModel.SplitOffset, centre);
     }
 
@@ -1180,7 +1197,7 @@ public partial class MainWindow : Window
 
         if (gizmo is null) return;
         if (gizmo.NeedsReposition || gizmo.IsStale()) gizmo.Reposition();
-        if (viewModel.IsSplitMode || viewModel.IsExtrudeMode || viewModel.ProfileHandles) splitGizmo?.Reposition();
+        if (viewModel.IsSplitMode || viewModel.IsExtrudeMode || viewModel.StretchPlane is not null || viewModel.ProfileHandles) splitGizmo?.Reposition();
         SettleSplitPreview();
         SettleConnectorMarks();
         if (viewModel.IsEmbossMode || viewModel.IsEngraveMode || viewModel.IsWallMountMode || viewModel.IsEditHoleMode) placeGizmo?.Reposition();
@@ -1234,13 +1251,25 @@ public partial class MainWindow : Window
     private void LogRenderFault(Exception? fault)
     {
         if (fault is null || renderFaultsLogged++ >= 5) return;
+        LogRender($"{viewModel.UiMode.Name}{Environment.NewLine}{fault}{Environment.NewLine}");
+    }
 
+    private int revivalsLogged;
+
+    /// <summary>What bringing the view back took, in the same log: it happens behind a lock, and only on some computers.</summary>
+    private void LogRevival(string what)
+    {
+        if (revivalsLogged++ < 200) LogRender(what);
+    }
+
+    private static void LogRender(string what)
+    {
         try
         {
             string log = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "3DFastCraft", "render.log");
             Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {viewModel.UiMode.Name}{Environment.NewLine}{fault}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {what}{Environment.NewLine}");
         }
         catch
         {
@@ -1250,6 +1279,7 @@ public partial class MainWindow : Window
 
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => LogRevival($"Windows: {e.Reason}"));
         switch (e.Reason)
         {
             case Microsoft.Win32.SessionSwitchReason.SessionLock:
@@ -1458,7 +1488,21 @@ public partial class MainWindow : Window
         {
             if (TryIntersectPlane(screen, 0f, out var onPlate))
             {
-                if (viewModel.CurrentSketchTool == FastCraft3D.Geometry.Sketches.SketchTool.Freehand)
+                if (viewModel.SketchSizing)
+                {
+                    viewModel.PlaceSizePoint(new Vector2(onPlate.X, onPlate.Y));
+                }
+                else if (viewModel.SketchMovesPicture)
+                {
+                    sketchPictureDrag = (viewModel.SketchPictureAt, new(onPlate.X, onPlate.Y));
+                    View.CaptureMouse();
+                }
+                else if (viewModel is { HasSketchFace: true, SketchMovesFace: true })
+                {
+                    sketchFaceDrag = (new(viewModel.SketchFaceX, viewModel.SketchFaceY), new(onPlate.X, onPlate.Y));
+                    View.CaptureMouse();
+                }
+                else if (viewModel.CurrentSketchTool == FastCraft3D.Geometry.Sketches.SketchTool.Freehand)
                 {
                     // Held, so the stroke still ends if the pointer is let go off the viewport.
                     viewModel.BeginSketchStroke(new Vector2(onPlate.X, onPlate.Y));
@@ -1907,7 +1951,11 @@ public partial class MainWindow : Window
         // Anywhere else a click, not a drag, is the menu: on an object, for the selection; on the plate, for the plate.
         if (!viewModel.IsSketchMode && viewModel.NothingInHand && IsClick(e.GetPosition(View), rightPressScreen))
         {
-            OpenViewMenu(e.GetPosition(View));
+            // Once the release has been all the way round. The camera's pan starts on the press and has the mouse,
+            // and an open menu takes it: opened from here, the camera never heard the button come up, and after the
+            // menu had closed the whole plate went about with the pointer.
+            var at = e.GetPosition(View);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => OpenViewMenu(at));
             return;
         }
 
@@ -2014,6 +2062,18 @@ public partial class MainWindow : Window
 
         if (viewModel.IsSketchMode && TryIntersectPlane(e.GetPosition(View), 0f, out var onPlate))
         {
+            if (sketchPictureDrag is { } pulled)
+            {
+                viewModel.DragSketchPicture(pulled.Start, pulled.From, new Vector2(onPlate.X, onPlate.Y));
+                return;
+            }
+
+            if (sketchFaceDrag is { } drag)
+            {
+                viewModel.DragSketchFace(drag.Start, drag.From, new Vector2(onPlate.X, onPlate.Y));
+                return;
+            }
+
             viewModel.MoveSketchCursor(new Vector2(onPlate.X, onPlate.Y));
 
             if (sketchGrab is { } grab && e.LeftButton == MouseButtonState.Pressed)
@@ -2082,7 +2142,7 @@ public partial class MainWindow : Window
         for (int i = 0; i < dragObjects.Count; i++)
             dragObjects[i].Position = dragBefore[i].Position + delta;
 
-        viewModel.Status = stopped
+        viewModel.LiveStatus = stopped
             ? $"Moved {delta.X:0.#}, {delta.Y:0.#} mm - stopped against another object"
             : $"Moved {delta.X:0.#}, {delta.Y:0.#} mm";
     }
@@ -2111,6 +2171,16 @@ public partial class MainWindow : Window
         if (viewModel.IsSketchMode)
         {
             if (View.IsMouseCaptured) View.ReleaseMouseCapture();
+            if (sketchPictureDrag is not null)
+            {
+                sketchPictureDrag = null;
+                return;
+            }
+            if (sketchFaceDrag is not null)
+            {
+                sketchFaceDrag = null;
+                return;
+            }
             if (viewModel.CurrentSketch.IsDrawingStroke) viewModel.EndSketchStroke();
 
             if (sketchGrab is { } grab)
@@ -2599,6 +2669,19 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The language put on as the window opens and whenever another is chosen: see <see cref="Lang"/>.</summary>
+    private void WireLanguage()
+    {
+        Speak();
+        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.LanguageName)) Speak(); };
+
+        void Speak()
+        {
+            Lang.Use(viewModel.SpokenPhrases);
+            viewModel.SayScalesAgain();
+        }
+    }
+
     private void ShowBackground()
     {
         View.BackgroundColor = viewModel.IsToolInHand ? ToolBackground : PlainBackground;
@@ -2647,8 +2730,9 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(MainViewModel.AroundSelectionCentre) && gizmo is not null)
             gizmo.AroundSelectionCentre = viewModel.AroundSelectionCentre;
 
-        if (e.PropertyName is nameof(MainViewModel.StopOnContact) && gizmo is not null)
-            gizmo.StopOnContact = viewModel.StopOnContact;
+        // Not for a face moved under a sketch: the parts it would stop at are not even shown.
+        if (e.PropertyName is nameof(MainViewModel.StopOnContact) or nameof(MainViewModel.SketchMovesFace) && gizmo is not null)
+            gizmo.StopOnContact = viewModel.StopOnContact && !viewModel.SketchMovesFace;
 
         if (e.PropertyName is nameof(MainViewModel.KeepOnBedMove) && gizmo is not null)
             gizmo.KeepOnBedMove = viewModel.KeepOnBedMove;
@@ -2710,7 +2794,11 @@ public partial class MainWindow : Window
             if (e.PropertyName != "ConnectorPoints") renderer?.ShowHandFace(viewModel.HandView?.Face);
         }
 
+        if (e.PropertyName is nameof(MainViewModel.SketchPicture)) renderer?.ShowSketchPicture(viewModel.SketchPicture);
+        if (e.PropertyName is nameof(MainViewModel.SketchSizeLines)) renderer?.ShowSketchSize(viewModel.SketchSizeLines);
         if (e.PropertyName is nameof(MainViewModel.SketchBackdrop)) renderer?.ShowSketchBackdrop(viewModel.SketchBackdrop);
+        if (e.PropertyName is nameof(MainViewModel.SketchFaceSurface))
+            renderer?.ShowSketchFace(viewModel.SketchFaceLines, viewModel.SketchFaceSurface, viewModel.SketchFaceColour);
 
         if (e.PropertyName is nameof(MainViewModel.SplitGizmoMode) && splitGizmo is not null)
             splitGizmo.Mode = viewModel.SplitGizmoMode;
@@ -2723,6 +2811,7 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.ExtrudeHeightMillimetres)
             or nameof(MainViewModel.ProfileCuts)
             or nameof(MainViewModel.ProfileHandles)
+            or nameof(MainViewModel.StretchPlane)
             or nameof(MainViewModel.Selected))
         {
             RefreshSplitGizmo();
@@ -2754,6 +2843,7 @@ public partial class MainWindow : Window
             or nameof(MainViewModel.SplitNormal)
             or nameof(MainViewModel.SplitOffset)
             or nameof(MainViewModel.SplitPlaneVisible)
+            or nameof(MainViewModel.StretchPlane)
             or nameof(MainViewModel.ProfileCuts)
             or nameof(MainViewModel.IsExtrudeMode)
             or nameof(MainViewModel.ExtrudeHeightMillimetres))
@@ -2773,7 +2863,7 @@ public partial class MainWindow : Window
             splitPlaneVisual = null;
         }
 
-        if (!viewModel.SplitPlaneVisible && !viewModel.IsExtrudeMode) return;
+        if (!viewModel.SplitPlaneVisible && !viewModel.IsExtrudeMode && viewModel.StretchPlane is null) return;
 
         var selection = viewModel.PlaneSubjects;
         if (selection.Count == 0) return;
@@ -2782,8 +2872,8 @@ public partial class MainWindow : Window
         var bounds = Bounds.Empty;
         foreach (var o in selection) bounds = bounds.Union(o.WorldBounds);
         // Extrude down shows the same plane, lying flat at the height it will cut.
-        Vector3 normal = viewModel.IsExtrudeMode ? Vector3.UnitZ : viewModel.SplitNormal;
-        float offset = viewModel.IsExtrudeMode ? viewModel.ExtrudeHeightMillimetres : viewModel.SplitOffset;
+        Vector3 normal = viewModel.IsExtrudeMode ? Vector3.UnitZ : viewModel.StretchPlane?.Normal ?? viewModel.SplitNormal;
+        float offset = viewModel.IsExtrudeMode ? viewModel.ExtrudeHeightMillimetres : viewModel.StretchPlane?.Offset ?? viewModel.SplitOffset;
 
         // Wide enough to overhang the solid whichever way the plane is tilted.
         float width = bounds.Diagonal + 12f;
@@ -3128,7 +3218,7 @@ public partial class MainWindow : Window
             }
 
             menu = (ContextMenu)FindResource("ObjectMenu");
-            PrepareObjectMenu(menu);
+            PrepareObjectMenu(menu, target);
         }
         else
         {
@@ -3141,8 +3231,13 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private void PrepareObjectMenu(ContextMenu menu)
+    /// <summary>The part the menu was opened on, which may be one of an assembly picked whole.</summary>
+    private SceneObject? menuPart;
+
+    /// <param name="under">The part under the pointer; null for the list, where the one selected is meant.</param>
+    private void PrepareObjectMenu(ContextMenu menu, SceneObject? under = null)
     {
+        menuPart = under ?? viewModel.Selected;
         menu.DataContext = viewModel;
         bool one = viewModel.Scene.Selection.Count == 1;
 
@@ -3152,9 +3247,11 @@ public partial class MainWindow : Window
         {
             menu.Tag = true;
             Tagged(menu, "Rename").Click += OnRenameFromMenu;
+            Tagged(menu, "EditPart").Click += (_, _) => { if (menuPart is { } part) viewModel.EditSettingsOf(part); };
         }
 
         Tagged(menu, "Rename").IsEnabled = one;
+        Tagged(menu, "EditPart").Visibility = menuPart?.Recipe is null ? Visibility.Collapsed : Visibility.Visible;
         Tagged(menu, "History").Visibility = one ? Visibility.Visible : Visibility.Collapsed;
         FillPutInto(Tagged(menu, "PutInto"));
         FillAssign(Tagged(menu, "Plate"), viewModel.ObjectPlate, viewModel.PlatesInUse, SceneObject.MostPlates, viewModel.SetPlateCommand, "Plate");

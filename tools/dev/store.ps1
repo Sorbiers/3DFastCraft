@@ -39,6 +39,8 @@ New-Item -ItemType Directory -Force "$app\Images" | Out-Null
 $said = dotnet publish src\FastCraft3D -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=none -o $app --nologo
 Check "publish" $said
 Get-ChildItem $app -Recurse -Filter *.pdb | Remove-Item -Force -Confirm:$false
+if (-not (Test-Path "$root\build\Step\StepConverter.exe")) { Write-Output "build\Step is not there: run tools\step\build.ps1 first, or the package would open no STEP files."; exit 1 }
+Copy-Item "$root\build\Step" "$app\Step" -Recurse
 
 Step "pictures"
 powershell -NoProfile -STA -File "$PSScriptRoot\make-icon.ps1" -Store "$app\Images"; Check "pictures" ""

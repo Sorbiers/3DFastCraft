@@ -1,4 +1,4 @@
-# Points the website at a new release: version everywhere on the home page, the exe's SHA-256 and
+# Points the website at a new release: version everywhere on the home page, the zip's SHA-256 and
 # size, the release-notes link, and the home page's date in the sitemap. The "New in" list is
 # writing, not bookkeeping, so it is left to be edited by hand - the script says where.
 #
@@ -10,7 +10,7 @@ param([Parameter(Mandatory)] [string]$Version, [switch]$Deploy, [string]$Site = 
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$exe = Get-Item (Join-Path $root "build\3DFastCraft.exe")
+$exe = Get-Item (Join-Path $root "build\3DFastCraft.zip")
 $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
 $mb = [math]::Round($exe.Length / 1MB)
 

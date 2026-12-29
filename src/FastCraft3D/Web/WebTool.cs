@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
+using FastCraft3D.Geometry.Drawings;
 using System.Windows.Input;
 using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
@@ -185,19 +186,59 @@ internal static class WebTools
     }
 
     private static WebTool Surface(MainViewModel model) => new("surface", "Surface", "",
-        model.HasSurfaceInfo ? "" : "Click a face on any object to read it.", "face", false, true,
+        model.HasSurfaceInfo ? $"Face of {model.SurfaceOf}: {model.SurfaceMeasure}. {model.SurfaceFacing}." : "Click a face on any object.", "face", false, true,
         !model.HasSurfaceInfo ? [] :
         [
-            .. model.SurfaceFacts.Select((f, i) => new WebField($"fact{i}", $"{f.Label}: {f.Value}", "note", null)),
-            Press("rebuild", "Rebuild face", model.RebuildFaceCommand),
-            new("clone", "Clone the surface", "note", "heading"),
+            Choice("job", "Do", model.SurfaceJob, Enum.GetValues<SurfaceJob>(), j => j == SurfaceJob.Move ? "Pull / Push" : $"{j}", v => model.SurfaceJob = v)
+                .With("PullPush PullPushLines", "Pencil PencilLines", "CloneFace CloneFaceLines", "FewFaces FewFacesLines"),
+            .. SurfaceSettings(model),
+            Check("details", "Details", model.ShowSurfaceDetails, v => model.ShowSurfaceDetails = v),
+            .. !model.ShowSurfaceDetails ? [] : model.SurfaceDetails.Select((f, i) => new WebField($"fact{i}", $"{f.Label}: {f.Value}", "note", null))
+        ]);
+
+    private static WebField[] SurfaceSettings(MainViewModel model) => model.SurfaceJob switch
+    {
+        SurfaceJob.Sketch =>
+        [
+            new("about", "Lays the face flat on the plate to draw on. What you extrude or revolve goes onto the part.", "note", null),
+            Press("sketch", "Sketch", model.SketchSurfaceCommand)
+        ],
+        SurfaceJob.Clone =>
+        [
+            new("about", "Makes a thin object in the shape of the face, standing on it.", "note", null),
             Length("thick", "Thickness", model.CloneThickness, v => model.CloneThickness = v),
             Length("grow", "Grow outline", model.CloneGrow, v => model.CloneGrow = v),
             Press("make", "Clone", model.CloneSurfaceCommand)
-        ]);
+        ],
+        SurfaceJob.Rebuild =>
+        [
+            new("about", "Lays the face again with as few triangles as its outline needs. The shape stays the same.", "note", null),
+            Press("rebuild", "Rebuild face", model.RebuildFaceCommand)
+        ],
+        _ =>
+        [
+            new("about", "Pull moves the face out of the part, Push into it.", "note", null),
+            Length("by", "Distance", model.MoveSurfaceBy, v => model.MoveSurfaceBy = v),
+            Length("grow", "Grow outline", model.MoveSurfaceGrow, v => model.MoveSurfaceGrow = v),
+            Press("pull", "Pull", model.PullSurfaceCommand) with { Row = 1 },
+            Press("push", "Push", model.PushSurfaceCommand) with { Row = 1 }
+        ]
+    };
+
+    /// <summary>The face a sketch is on, and where it lies under it.</summary>
+    private static IEnumerable<WebField> SketchFace(MainViewModel model) => !model.HasSketchFace ? [] :
+    [
+        new("on", $"On a face of {model.SketchFaceName}. The green outline is the face; what is extruded or revolved goes onto it.", "note", null),
+        Length("facex", "Face X", model.SketchFaceX, v => model.SketchFaceX = v),
+        Length("facey", "Face Y", model.SketchFaceY, v => model.SketchFaceY = v),
+        Angle("faceturn", "Turn", model.SketchFaceTurn, v => model.SketchFaceTurn = (float)v),
+        Press("face90", "Turn 90°", model.TurnSketchFaceCommand) with { Row = 2 },
+        Press("facecenter", "Back to center", model.CentreSketchFaceCommand) with { Row = 2 }
+    ];
 
     private static WebTool Sketch(MainViewModel model) => new("sketch", "Sketch", "", model.SketchMessage, "table", false, true,
     [
+        .. SketchFace(model),
         new("tool", "Draw", "choice", model.CurrentSketchTool.ToString(),
             new[] { SketchTool.Line, SketchTool.Arc, SketchTool.Curve, SketchTool.Freehand, SketchTool.Rectangle, SketchTool.Circle }
                 .Select(k => new WebChoice(k.ToString(), k.ToString(), k switch
@@ -249,6 +290,9 @@ internal static class WebTools
         {
             tool = model.CurrentSketchTool.ToString(),
             loops = sketch.Loops.Select(l => l.Select(At)),
+            face = model.SketchFaceLines?.Select(l => new[] { l.A.X, l.A.Y, l.B.X, l.B.Y }),
+            surface = model.SketchFaceSurface?.Select(At),
+            surfaceColour = Palette.ToHex(model.SketchFaceColour),
             chain = sketch.Chain.Select(At),
             pending = sketch.Pending(model.SketchCursor, model.CurrentSketchTool).Select(s => new[] { s.A.X, s.A.Y, s.B.X, s.B.Y }),
             handles = model.SketchHandles().Select(h => new[] { h.Loop, h.Index, h.At.X, h.At.Y }),
@@ -332,6 +376,7 @@ internal static class WebTools
         {
             fields.Add(Number("threshold", "Threshold", model.EmbossThreshold, v => model.EmbossThreshold = v) with { Row = 4 });
             fields.Add(Check("ink", "Invert", model.EmbossInvert, v => model.EmbossInvert = v) with { Row = 4 });
+            if (model.EmbossHasShape) fields.Add(Check("shape", "Shape only", model.EmbossShapeOnly, v => model.EmbossShapeOnly = v) with { Row = 4 });
         }
         if (model.ChoosesTexture)
             fields.Add(Choice("texture", "Texture", model.EmbossTexture, model.EmbossTextures, TextureOptions.NameOf, v => model.EmbossTexture = v));
@@ -509,4 +554,5 @@ internal static class WebTools
 
 /// <summary>What the Blueprint window offers, as a browser asks for it: the app's own options, one for one.</summary>
 internal sealed record WebBlueprint(bool Parts, string Title, int Paper, bool Landscape, bool ThirdAngle, bool Hidden, bool Dimensions, bool Every,
-    bool Isometric, bool Fill, bool HideSmall, bool HideOverlaps, string ScaleFormat, int Page, double Dpi);
+    bool Isometric, bool Fill, bool HideSmall, bool HideOverlaps, string ScaleFormat, int Page, double Dpi, string? Language = null,
+    bool Eskd = false, IReadOnlyDictionary<SheetField, string>? Texts = null);

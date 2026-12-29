@@ -29,6 +29,13 @@ public sealed class RibbonRow : Panel
         InvalidateMeasure();
     }
 
+    /// <summary>In another language the buttons are as wide as its words, and what a folded group remembers of its width was the last one's.</summary>
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == Lang.CurrentProperty) Reconsider();
+    }
+
     protected override Size MeasureOverride(Size available)
     {
         var groups = InternalChildren.OfType<RibbonGroup>().Where(g => !g.AlwaysMenu).ToList();

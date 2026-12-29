@@ -69,7 +69,6 @@ internal sealed class WebSession
         ["measure"] = m => m.BeginMeasureCommand,
         ["simplify"] = m => m.SimplifyCommand,
         ["split"] = m => m.BeginSplitCommand,
-        ["smooth"] = m => m.SmoothCommand,
         ["emboss"] = m => m.BeginEmbossCommand,
         ["extrude"] = m => m.BeginExtrudeCommand,
         ["boolean"] = m => m.BooleanCommand,
@@ -99,6 +98,7 @@ internal sealed class WebSession
         ["taper"] = m => m.TaperCommand,
         ["bend"] = m => m.BendCommand,
         ["grow"] = m => m.GrowShrinkCommand,
+        ["stretch"] = m => m.StretchCommand,
         ["trim"] = m => m.TrimCommand,
         ["fillup"] = m => m.FillUpCommand,
         ["hole"] = m => m.InsertHoleCommand,
@@ -106,6 +106,9 @@ internal sealed class WebSession
         ["keyhole"] = m => m.BeginWallMountCommand,
         ["repair"] = m => m.RepairCommand,
         ["rebuild"] = m => m.RebuildCommand,
+        ["melt"] = m => m.MeltCommand,
+        // What it took the place of, for a model that knows the app from before.
+        ["smooth"] = m => m.MeltCommand,
         ["fuse"] = m => m.FuseCommand,
         ["printable"] = m => m.PrintableCommand,
         ["repeat"] = m => m.RepeatCommand,
@@ -141,10 +144,11 @@ internal sealed class WebSession
 
     /// <remarks>
     /// Without terrain: it is read from a LiDAR file on this PC, gigabytes that a browser or a
-    /// model has no way to hand over, so offering it there only led to a refusal.
+    /// model has no way to hand over, so offering it there only led to a refusal. Without the house from a
+    /// plan as well: it is a window with a picture to click on, and a browser is shown panels of numbers.
     /// </remarks>
     internal static IReadOnlyList<Generator> Library { get; } = GeneratorRegistry.All
-        .Where(g => g.Listed && g is not Generators.Lithophanes.IOpensTool { Tool: "terrain" }).ToList();
+        .Where(g => g.Listed && g is not Generators.Lithophanes.IOpensTool { Tool: "terrain" or "house-plan" }).ToList();
 
     private static readonly string[] Colours =
         ["#E8813A", "#8E63D6", "#4FC79A", "#D6455C", "#45BFD6", "#E87BA8", "#7ACB4F", "#EFD34D"];
@@ -603,6 +607,7 @@ internal sealed class WebSession
             links,
             window = OfWindow,
             library = Library.Select(g => new { id = g.Id, title = g.Title, category = g.Category, about = g.Summary }),
+            shapes = ReadyShapes.All.Select(s => new { id = s.ToString(), title = ReadyShapes.Name(s), about = ReadyShapes.About(s) }),
             swatches = Palette.Swatches.Select(s => new { name = s.Name, colour = Palette.ToHex(s.Colour) }),
             version = MainViewModel.Version,
             printers = model.PrinterModels
@@ -859,7 +864,13 @@ internal sealed class WebSession
                 // A button on a panel can do anything its command can, waiting on another panel among them.
                 thread.BeginInvoke(() => Try(() => As(client, () =>
                 {
-                    For(client, () => WebTools.Set(ToolInHand(), field, value));
+                    // The arrows of a plane say where it is under one name, and Stretch's panel has boxes of its own.
+                    if (field == "offset" && model.StretchPlane is not null)
+                    {
+                        if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float to) && float.IsFinite(to))
+                            model.SlideStretchPlane(to);
+                    }
+                    else For(client, () => WebTools.Set(ToolInHand(), field, value));
                     // A button may have made something, and left it selected.
                     if (!OfWindow && !model.IsToolInHand) Learn(client);
                     Changed();
@@ -1787,9 +1798,15 @@ internal sealed class WebSession
         {
             drawn = known;
             var size = DrawingWindow.Papers[Math.Clamp(ask.Paper, 0, DrawingWindow.Papers.Length - 1)];
+            bool eskd = ask.Eskd && !ask.Parts;
+            if (eskd && !DrawingWindow.IsEskdPaper(size)) size = DrawingWindow.Papers[0];
             var paper = ask.Landscape ? new Vector2(size.Long, size.Short) : new Vector2(size.Short, size.Long);
+            var standard = eskd ? DrawingStandard.Eskd : DrawingStandard.Plain;
+            paper = DrawingSheet.PaperFor(standard, paper);
             var options = new DrawingOptions
             {
+                Standard = standard,
+                Texts = ask.Texts ?? new Dictionary<SheetField, string>(),
                 Projection = ask.ThirdAngle ? Projection.ThirdAngle : Projection.FirstAngle,
                 HiddenLines = ask.Hidden,
                 Dimensions = ask.Dimensions,
@@ -1805,6 +1822,7 @@ internal sealed class WebSession
                 ScaleFormat = Enum.TryParse<ScaleFormat>(ask.ScaleFormat, out var format) ? format : ScaleFormat.ModelWithReal
             };
 
+            var language = ask.Language is { Length: > 0 and < 12 } code ? Phrases.Load(code) : null;
             System.Windows.Media.Visual page;
             int pages = 1;
             string summary;
@@ -1813,14 +1831,14 @@ internal sealed class WebSession
                 var parts = known.Parts!;
                 int each = DrawingRenderer.PartsPerPage(paper);
                 pages = Math.Max(1, (parts.Count + each - 1) / each);
-                page = DrawingRenderer.RenderParts(parts, Math.Clamp(ask.Page, 0, pages - 1), paper, options, DateTime.Now);
+                page = DrawingRenderer.RenderParts(parts, Math.Clamp(ask.Page, 0, pages - 1), paper, options, DateTime.Now, language);
                 summary = $"{parts.Count} object{(parts.Count == 1 ? "" : "s")}, {each} to a page on {size.Name}.";
             }
             else
             {
                 var sheet = DrawingSheet.Layout(known.Views, paper, options);
-                page = DrawingRenderer.Render(sheet, options, DateTime.Now);
-                summary = $"Scale {sheet.ScaleText} on {size.Name} - the largest {(options.FillPage ? "" : "standard ")}scale the views fit at."
+                page = DrawingRenderer.Render(sheet, options, DateTime.Now, language);
+                summary = $"Scale {sheet.ScaleText} on {size.Name} - the largest {(options.Settled().FillPage ? "" : "standard ")}scale the views fit at."
                     + (sheet.Scale < 1f / 20f ? " A part this big is small on the page: a bigger sheet draws it larger." : "");
             }
 
@@ -1907,6 +1925,23 @@ internal sealed class WebSession
         }
         Unsaved();
     }
+
+    /// <summary>Puts a house made from a plan on the plate. False when a tool is open or somebody else holds the scene.</summary>
+    internal Task<bool> AddHouse(string? client, FastCraft3D.View.HouseMade house) => On(() =>
+    {
+        if (clients.FirstOrDefault(c => c.Id == client) is not { } by || !MayStart(by) || model.IsToolInHand) return false;
+
+        As(by, () => model.AddHouse(house));
+        Learn(by);
+        Changed();
+        return true;
+    });
+
+    /// <summary>A plan with what was found on it, each opening with its number. Drawn here since it is WPF that draws.</summary>
+    internal Task<byte[]> PlanPicture(Generators.Buildings.HousePlan plan, PictureReader.Shown picture) => On(() => FastCraft3D.View.PlanView.Png(plan, picture, 1200));
+
+    internal Task<(float Width, float Depth)> PlateSize() => On(() => (model.PlateWidth, model.PlateDepth));
+    internal Task<Generators.Printer> PrinterInUse() => On(() => model.CurrentPrinter);
 
     public Task Import(string? client, string path) => On(() =>
     {
@@ -2116,6 +2151,7 @@ internal sealed class WebSession
         var lines = WebTools.Lines(model);
         float[]? plane = model.IsSplitMode ? [.. Numbers(model.SplitNormal), model.SplitOffset]
             : model.IsExtrudeMode ? [0, 0, 1, model.ExtrudeHeightMillimetres]
+            : model.StretchPlane is { } across ? [.. Numbers(across.Normal), across.Offset]
             : null;
 
         foreach (var client in clients)

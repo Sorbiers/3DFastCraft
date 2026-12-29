@@ -22,7 +22,7 @@
     <SelfContained>false</SelfContained>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <!-- A beta: the generator library is new. The stable 3.3.0 stays the site's download. -->
-    <Version>5.0.1</Version>
+    <Version>5.1.0</Version>
     <Product>3DFastCraft</Product>
   </PropertyGroup>
 
@@ -51,9 +51,21 @@
     <EmbeddedResource Include="Web\site\**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The languages: inside the exe, for the download is that and nothing beside it, and beside it as
+       files that can be opened, corrected and added to. See Io/Phrases.cs. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Languages\*.json" LogicalName="lang/%(Filename)%(Extension)" />
+    <None Include="Languages\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\FastCraft3D.Geometry\FastCraft3D.Geometry.csproj" />
     <ProjectReference Include="..\FastCraft3D.Generators\FastCraft3D.Generators.csproj" />
+  </ItemGroup>
+
+  <!-- The STEP converter beside the app, once tools/step/build.ps1 has made it. build.bat's own folder is where it is made. -->
+  <ItemGroup Condition="Exists('..\..\build\Step\StepConverter.exe')">
+    <None Include="..\..\build\Step\*" Link="Step\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <!-- The Visual C++ runtime manifold_rs.dll links against. Self-contained .NET does not supply

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Numerics;
 using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
@@ -72,5 +73,107 @@ public class PictureTraceTests
         var ink = PictureReader.Ink(bgra, 4, 4, 4);
         Assert.Equal(1f, ink.Samples[0], 3);
         Assert.Equal(0f, ink.Samples[3], 3);
+    }
+
+    /// <summary>A picture 100 square: on nothing, a disc of 40 in one tone with a smaller one of 15 in the middle in another.</summary>
+    internal static byte[] Disc(byte outer, byte inner)
+    {
+        var bgra = new byte[100 * 100 * 4];
+        for (int y = 0; y < 100; y++)
+            for (int x = 0; x < 100; x++)
+            {
+                float r = System.Numerics.Vector2.Distance(new(x + 0.5f, y + 0.5f), new(50, 50));
+                int p = (y * 100 + x) * 4;
+                bgra[p] = bgra[p + 1] = bgra[p + 2] = r < 15 ? inner : outer;
+                bgra[p + 3] = (byte)(r < 40 ? 255 : 0);
+            }
+        return bgra;
+    }
+
+    /// <summary>
+    /// A portrait cut out of its background is drawn in light and dark, and came out as a shadow of itself. A logo in
+    /// one color, or a pale one, has nothing but its shape.
+    /// </summary>
+    [Theory]
+    [InlineData(20, 230, false)] // a dark ring round a light face
+    [InlineData(230, 20, false)]
+    [InlineData(255, 255, true)] // white
+    [InlineData(0, 0, true)]
+    [InlineData(255, 190, true)] // pale, and paler
+    [InlineData(60, 100, true)] // dark, and a little less
+    public void ACutOutIsItsShapeUnlessItIsDrawnInLightAndDark(byte outer, byte inner, bool shape)
+    {
+        var inks = PictureReader.InksOf(Disc(outer, inner), 100, 100, 100);
+        Assert.NotNull(inks.Shape);
+        Assert.Equal(shape, inks.ShapeFirst);
+
+        var traced = PictureTrace.Outlines(inks.Best, PictureTrace.Threshold(inks.Best), 40);
+        if (shape) Assert.Empty(Assert.Single(traced).Holes);
+        else Assert.True(traced.Sum(s => s.Holes.Count) == (outer < inner ? 1 : 0));
+        Assert.Single(PictureTrace.Outlines(inks.Shape!, 0.5f, 40));
+    }
+
+    [Fact]
+    public void AnEyeInABlackBirdStaysAHole()
+    {
+        var bird = Disc(0, 0);
+        for (int y = 40; y < 48; y++) for (int x = 40; x < 48; x++) bird[(y * 100 + x) * 4] = bird[(y * 100 + x) * 4 + 1] = bird[(y * 100 + x) * 4 + 2] = 255;
+        var inks = PictureReader.InksOf(bird, 100, 100, 100);
+        Assert.False(inks.ShapeFirst);
+        Assert.Single(Assert.Single(PictureTrace.Outlines(inks.Best, 0.5f, 40)).Holes);
+    }
+
+    [Fact]
+    public void APictureWithNothingSeeThroughHasNoShapeToTake()
+    {
+        var bgra = Disc(20, 230);
+        for (int p = 3; p < bgra.Length; p += 4) bgra[p] = 255;
+        Assert.Null(PictureReader.InksOf(bgra, 100, 100, 100).Shape);
+    }
+
+    /// <summary>In Emboss: the switch is there for a cut-out only, starts where the picture says, and what is light is stamped without the nothing round it.</summary>
+    [Fact]
+    public void EmbossTakesTheShapeOrTheDarkAsAsked()
+    {
+        Exception? fault = null;
+        var thread = new Thread(() =>
+        {
+            string file = Path.Combine(Path.GetTempPath(), $"face-{Guid.NewGuid():N}.png");
+            try
+            {
+                SaveCutOut(Disc(20, 230), file);
+                FastCraft3D.View.FilePicker.Elsewhere = (_, _) => [file];
+                var model = new FastCraft3D.ViewModels.MainViewModel { LeavesTheComputerAlone = true };
+                Assert.False(model.EmbossHasShape);
+                model.LoadDrawingCommand.Execute(null);
+                Assert.True(model.EmbossHasShape);
+                Assert.False(model.EmbossShapeOnly);
+                Assert.Single(Assert.Single(model.Lettering()).Holes);
+
+                model.EmbossShapeOnly = true;
+                Assert.Empty(Assert.Single(model.Lettering()).Holes);
+                model.EmbossShapeOnly = false;
+
+                // The light middle alone: 15 across to the 40 it had round it, and no frame of nothing.
+                model.EmbossInvert = true;
+                var light = Assert.Single(model.Lettering());
+                Assert.Empty(light.Holes);
+            }
+            catch (Exception ex) { fault = ex; }
+            finally { FastCraft3D.View.FilePicker.Elsewhere = null; File.Delete(file); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (fault is not null) throw new Xunit.Sdk.XunitException(fault.ToString());
+    }
+
+    internal static void SaveCutOut(byte[] bgra, string file)
+    {
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+            100, 100, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, bgra, 400)));
+        using var stream = File.Create(file);
+        encoder.Save(stream);
     }
 }

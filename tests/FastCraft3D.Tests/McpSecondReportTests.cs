@@ -175,7 +175,7 @@ public class McpSecondReportTests
     });
 
     [Fact]
-    public Task ARebuildThatWouldLeaveItWorseLeavesItAlone() => McpAnswerTests.With(async tools =>
+    public Task ABoxWithASideMissingIsRebuiltWhole() => McpAnswerTests.With(async tools =>
     {
         // A box with one side missing.
         var whole = Primitives.Box(10, 20, 8);
@@ -192,18 +192,10 @@ public class McpSecondReportTests
             StlWriter.Write(file, open);
             await tools.ImportModel(file);
             string id = Ids(await tools.GetScene())[0];
-            string said;
-            try { said = (await tools.UseTool("rebuild", new() { ["From scratch"] = "true" }, ids: [id]))!.ToJsonString(); }
-            catch (McpException refused) { said = refused.Message; }
-            Assert.Contains("worse than before", said);
+            // The ray it once went by leaked out through the hole and left a sliver of one wall.
+            await tools.UseTool("rebuild", new() { ["From scratch"] = "true" }, ids: [id]);
             var left = Assert.Single(await Objects(tools));
-            Assert.Equal(10, Of(left["size"])[0], 2);
-            Assert.Equal(10, (int)left["triangles"]!);
-
-            await tools.Run("repair");
-            await tools.UseTool("rebuild", new() { ["From scratch"] = "true" }, ids: Ids(await tools.GetScene()));
-            left = Assert.Single(await Objects(tools));
-            Assert.Equal(10, Of(left["size"])[0], 0);
+            Assert.Equal([10, 20, 8], Of(left["size"]).Select(s => Math.Round(s)));
             Assert.True((bool)(await tools.Check((string)left["id"]!))!["watertight"]!);
         }
         finally { File.Delete(file); }
@@ -277,5 +269,61 @@ public class McpSecondReportTests
         await tools.SetObject(id, plate: plate);
         string said = (await tools.UseTool("splitfit", ids: [id]))!.ToJsonString();
         Assert.True(said.Contains(says) || (await Objects(tools)).Select(o => (int?)o["plate"] ?? 1).Distinct().Count() > 1, said);
+    });
+
+    /// <summary>A 3MF as a slicer writes it, with a box whose nearest corner is at the place given.</summary>
+    private static string Slicer3mf(params (float X, float Y, float Size)[] boxes)
+    {
+        string path = TempFile(".3mf");
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        using var w = new StreamWriter(zip.CreateEntry("3D/3dmodel.model").Open());
+        string N(float v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        w.Write("<model unit=\"millimeter\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\"><resources>");
+        for (int b = 0; b < boxes.Length; b++)
+        {
+            var (x, y, size) = boxes[b];
+            var mesh = MeshTransform.Transformed(Primitives.Box(size, size, size), Matrix4x4.CreateTranslation(x + size / 2, y + size / 2, size / 2));
+            w.Write($"<object id=\"{b + 1}\" name=\"Part {b + 1}\" type=\"model\"><mesh><vertices>");
+            foreach (var p in mesh.Positions) w.Write($"<vertex x=\"{N(p.X)}\" y=\"{N(p.Y)}\" z=\"{N(p.Z)}\"/>");
+            w.Write("</vertices><triangles>");
+            for (int t = 0; t < mesh.Indices.Count; t += 3) w.Write($"<triangle v1=\"{mesh.Indices[t]}\" v2=\"{mesh.Indices[t + 1]}\" v3=\"{mesh.Indices[t + 2]}\"/>");
+            w.Write("</triangles></mesh></object>");
+        }
+        w.Write("</resources><build>" + string.Concat(boxes.Select((_, b) => $"<item objectid=\"{b + 1}\"/>")) + "</build></model>");
+        return path;
+    }
+
+    [Fact]
+    public Task A3mfPlacedByTheCornerOfABedComesInToTheMiddleOfThePlate() => McpAnswerTests.With(async tools =>
+    {
+        async Task<double[][]> Places(string file)
+        {
+            try
+            {
+                await tools.OpenScene();
+                await tools.ImportModel(file);
+                return [.. (await Objects(tools)).Select(o => Of(o["position"]))];
+            }
+            finally { File.Delete(file); }
+        }
+
+        // Two parts from the middle of a 256 mm bed: together, and as far apart as they were.
+        var two = await Places(Slicer3mf((58, 118, 20), (178, 118, 20)));
+        Assert.Equal([-60.0, 0, 10], two[0].Select(v => Math.Round(v, 2)));
+        Assert.Equal([60.0, 0, 10], two[1].Select(v => Math.Round(v, 2)));
+        // A small one there is on the plate, and far from where it was meant to be all the same.
+        Assert.Equal([0.0, 0, 5], (await Places(Slicer3mf((123, 123, 10))))[0].Select(v => Math.Round(v, 2)));
+
+        // Drawn round the origin, or with a corner on it, it was put there by its maker.
+        Assert.Equal([0.0, 0, 10], (await Places(Slicer3mf((-10, -10, 20))))[0].Select(v => Math.Round(v, 2)));
+        Assert.Equal([10.0, 10, 10], (await Places(Slicer3mf((0, 0, 20))))[0].Select(v => Math.Round(v, 2)));
+
+        // And a file of ours comes back where it was, off the plate too.
+        await tools.OpenScene();
+        await tools.AddShapes([Cube("Parked", 300)]);
+        await tools.SetObject(Ids(await tools.GetScene())[0], position: [300, 200, 10]);
+        string own = TempFile(".3mf");
+        await tools.SaveFile(own);
+        Assert.Equal([300.0, 200, 10], (await Places(own))[0].Select(v => Math.Round(v, 2)));
     });
 }

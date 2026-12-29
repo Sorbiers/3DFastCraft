@@ -145,6 +145,33 @@ public sealed class GeneratorView : UserControl
         return grid;
     }
 
+    /// <summary>What the part looks like from the front, for one with a face; null for the others.</summary>
+    private readonly FrontView? front;
+    private readonly bool keepsSize;
+    private int frontAsked;
+
+    /// <summary>
+    /// Draws the front of what has just been made. It is on the plate as well, but turned to wherever the view is,
+    /// and lying on its back when it is to be printed so: panes and panels are chosen by the face.
+    /// </summary>
+    private async void DrawFront(object settings)
+    {
+        if (front is null) return;
+        int mine = ++frontAsked;
+        try
+        {
+            var drawn = runner is null ? Front.Of(generator, settings, printer) : await Task.Run(() => Front.Of(generator, settings, printer));
+            if (mine == frontAsked && !stopped && drawn is not null) front.Show(drawn, context.Unit, context.ModelScale);
+        }
+        catch (Exception)
+        {
+            // Only a picture of it: the part itself was made, and says what is wrong with it when it is not.
+        }
+    }
+
+    /// <summary>Whether the front is drawn, for the tests.</summary>
+    internal bool FrontShown => front is { IsEmpty: false };
+
     /// <summary>Each heading, and the rows under it: a heading with nothing shown under it goes too.</summary>
     private readonly List<(TextBlock Heading, List<Row> Rows)> headings = [];
 
@@ -158,6 +185,10 @@ public sealed class GeneratorView : UserControl
     /// Build off the UI thread once the typing settles, as in the app. Off, each change builds at
     /// once on the caller's thread, which is what a test wants.
     /// </param>
+    /// <param name="keepsSize">
+    /// It has a place it was made for, so a preset or a type chosen for it changes what it is like and not how large it
+    /// is. For those with a face; of anything else the size is most of what a preset is.
+    /// </param>
     public GeneratorView(
         Generator generator,
         object? start,
@@ -165,8 +196,10 @@ public sealed class GeneratorView : UserControl
         Action<object?, Generated?> preview,
         string action = "Insert",
         string? notice = null,
-        bool live = true)
+        bool live = true,
+        bool keepsSize = false)
     {
+        this.keepsSize = keepsSize && generator is IHasFront;
         this.generator = generator;
         this.context = context;
         this.preview = preview;
@@ -176,6 +209,7 @@ public sealed class GeneratorView : UserControl
         faults = new string?[values.Length];
         fromPrinter = generator.Parameters.Select(p => start is null && p.FromPrinter).ToArray();
         insert.Content = action;
+        if (generator is IHasFront) front = new FrontView { Height = 190 };
 
         if (live)
         {
@@ -343,14 +377,14 @@ public sealed class GeneratorView : UserControl
     {
         var panel = new StackPanel();
 
-        if (notice is not null)
+        foreach (string note in new[] { generator.Caution, notice }.OfType<string>())
             panel.Children.Add(new Border
             {
                 Margin = new Thickness(0, 0, 0, 8),
                 Padding = new Thickness(8, 5, 8, 5),
                 CornerRadius = new CornerRadius(3),
                 BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap }.With(TextBlock.ForegroundProperty, "InkNote")
+                Child = new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap }.With(TextBlock.ForegroundProperty, "InkNote")
             }.With(Border.BorderBrushProperty, "EdgeNote").With(Border.BackgroundProperty, "Note"));
 
         if (generator.Summary.Length > 0)
@@ -369,6 +403,16 @@ public sealed class GeneratorView : UserControl
         // column ran off the bottom of a 1080-line screen with half the panel empty.
         var flow = new WrapPanel();
         StackPanel? block = null;
+        if (front is not null)
+        {
+            // First, and a block as the settings are: beside them where there is room, and above them where not.
+            AutomationProperties.SetAutomationId(front, "GeneratorFront");
+            var seen = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            seen.Children.Add(new Border { Child = front, Padding = new Thickness(6), CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1) }
+                .With(Border.BackgroundProperty, "Card").With(Border.BorderBrushProperty, "EdgeCard"));
+            blocks.Add(seen);
+            flow.Children.Add(seen);
+        }
         string? group = null;
         for (int i = 0; i < generator.Parameters.Count; i++)
         {
@@ -477,7 +521,7 @@ public sealed class GeneratorView : UserControl
 
             var (_, mine, settings) = presets[presetList.SelectedIndex];
             forgetPreset.Visibility = mine is null ? Visibility.Collapsed : Visibility.Visible;
-            if (settings() is { } chosen) Apply(chosen, mine is null ? generator.FromPrinter(generator.Presets[presetList.SelectedIndex]) : null);
+            if (settings() is { } chosen) Apply(keepsSize ? Looks.Fitted(generator, chosen, Current, printer) : chosen, mine is null ? generator.FromPrinter(generator.Presets[presetList.SelectedIndex]) : null);
         };
         outer.Children.Add(Labelled(label, presetList, default));
 
@@ -808,6 +852,7 @@ public sealed class GeneratorView : UserControl
         foreach (var row in rows)
         {
             if (row.Parameter.Name == changed || Equals(adjusted[row.Index], values[row.Index])) continue;
+            if (keepsSize && row.Parameter.Name is ("Width" or "Height")) continue;
 
             row.Set(adjusted[row.Index]);
             values[row.Index] = adjusted[row.Index];
@@ -897,7 +942,11 @@ public sealed class GeneratorView : UserControl
         if (stopped) return;
 
         shown = (settings, made);
-        if (!made.IsRefused) preview(settings, made);
+        if (!made.IsRefused)
+        {
+            preview(settings, made);
+            DrawFront(settings);
+        }
         Describe();
     }
 

@@ -205,6 +205,12 @@ public abstract class Generator
     /// <summary>A sentence at the top of its panel.</summary>
     public virtual string Summary => "";
 
+    /// <summary>
+    /// What it must not be used for, or what the law may have to say of it. Always there at the top of its panel, and
+    /// told to a program that works the app: said once in a window of its own, it is clicked away and gone.
+    /// </summary>
+    public virtual string? Caution => null;
+
     /// <summary>Still being proved out. A generator is until somebody has printed what it makes.</summary>
     public virtual bool IsBeta => true;
 

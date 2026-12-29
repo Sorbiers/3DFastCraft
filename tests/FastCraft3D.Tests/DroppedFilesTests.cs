@@ -60,6 +60,25 @@ public class DroppedFilesTests : IDisposable
     }
 
     [Fact]
+    public void AScanInMetresLandsOnThePlateInMillimetresAndTheStatusSaysSo()
+    {
+        string ply = Path.Combine(folder, "scan.ply");
+        File.WriteAllText(ply, "ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\n"
+                               + "element face 4\nproperty list uchar int vertex_index\nend_header\n"
+                               + "0 0 0\n0.03 0 0\n0 0.03 0\n0 0 0.03\n3 0 2 1\n3 0 1 3\n3 1 2 3\n3 0 3 2\n");
+
+        WithModel(model =>
+        {
+            model.ImportFiles([ply]);
+
+            var part = Assert.Single(model.Scene.Objects);
+            Assert.Equal("scan", part.Name);
+            Assert.Equal(30, part.WorldBounds.Size.X, 0.01);
+            Assert.Contains("taken as meters", model.Status);
+        });
+    }
+
+    [Fact]
     public void AModelFileLandsOnThePlate()
     {
         string stl = WriteStl("block", 20);

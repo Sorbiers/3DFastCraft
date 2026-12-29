@@ -325,4 +325,90 @@ public class DrawingTests
         thread.Join();
         error?.Throw();
     }
+
+    private static Dictionary<DrawingView, ViewLines> ViewsOf(Mesh mesh) =>
+        Enum.GetValues<DrawingView>().ToDictionary(v => v, v => ViewDrawing.Build([mesh], v));
+
+    private static readonly DrawingOptions Eskd = new() { Standard = DrawingStandard.Eskd };
+
+    /// <summary>GOST 2.302. A scale that fills the page better, 2.7:1, is not one a drawing may have.</summary>
+    [Theory]
+    [InlineData(3f, 2f, 5f)]
+    [InlineData(20f, 20f, 20f)]
+    [InlineData(37f, 21f, 64f)]
+    [InlineData(180f, 90f, 40f)]
+    [InlineData(900f, 700f, 300f)]
+    public void AnEskdSheetIsDrawnAtAScaleOfItsStandardAndStaysInsideItsFrame(float x, float y, float z)
+    {
+        string[] allowed = ["100:1", "50:1", "40:1", "20:1", "10:1", "5:1", "4:1", "2,5:1", "2:1", "1:1", "1:2", "1:2,5", "1:4", "1:5", "1:10", "1:15", "1:20", "1:25", "1:40", "1:50"];
+        foreach (var paper in new[] { new Vector2(297, 210), new Vector2(420, 297), new Vector2(297, 420) })
+            foreach (bool every in new[] { false, true })
+            {
+                // What the standard settles is not to be argued with.
+                var sheet = DrawingSheet.Layout(ViewsOf(Primitives.Box(x, y, z)), paper, Eskd with { FillPage = true, Projection = Projection.ThirdAngle, AllDimensions = every });
+                Assert.Contains(sheet.ScaleText, allowed);
+
+                Assert.Equal(new Vector2(20, 5), sheet.FrameMin);
+                Assert.Equal(sheet.Paper - new Vector2(5), sheet.FrameMax);
+                Assert.Equal(new Vector2(185, 55), sheet.TitleSize);
+                foreach (var view in sheet.Views)
+                {
+                    Assert.True(view.Corner.X >= sheet.FrameMin.X && view.Corner.Y >= sheet.FrameMin.Y + 55, $"{view.Lines.View} at {view.Corner}");
+                    var end = view.Corner + view.Lines.Size * view.Scale;
+                    Assert.True(end.X <= sheet.FrameMax.X && end.Y <= sheet.FrameMax.Y - 14, $"{view.Lines.View} to {end}");
+                }
+                Assert.True(sheet.Views.Single(v => v.Lines.View == DrawingView.Top).Corner.Y < sheet.Views.Single(v => v.Lines.View == DrawingView.Front).Corner.Y);
+            }
+    }
+
+    [Fact]
+    public void AnEskdA4StandsAndItsDimensionsKeepTheirDistanceAndHaveNoUnits()
+    {
+        var sheet = DrawingSheet.Layout(ViewsOf(Primitives.Box(20.5f, 20, 12)), new Vector2(297, 210), Eskd with { UnitLabel = "in", UnitMillimetres = 25.4f, ModelScale = 87 });
+        Assert.Equal(new Vector2(210, 297), sheet.Paper);
+        Assert.All(sheet.Dimensions, d => Assert.True(d.Offset.Length() >= 10f));
+        Assert.Contains("20,5", sheet.Dimensions.Select(d => d.Text));
+
+        // The notes take their room from the views.
+        var noted = Eskd with { Texts = new Dictionary<SheetField, string> { [SheetField.Notes] = "1. A\n2. B\n3. C" } };
+        var below = DrawingSheet.Layout(ViewsOf(Primitives.Box(20, 20, 12)), new Vector2(210, 297), noted);
+        Assert.All(below.Views, v => Assert.True(v.Corner.Y >= 5 + 55 + 21));
+    }
+
+    /// <summary>For looking at as well: FC_RIBBON names a folder to put the pages in.</summary>
+    [Fact]
+    public void AnEskdSheetIsDrawnWithoutComplaint() => RunSta(() =>
+    {
+        var texts = new Dictionary<SheetField, string>
+        {
+            [SheetField.Designation] = "АБВГ.301412.001", [SheetField.Material] = "PETG", [SheetField.DrawnBy] = "Иванов", [SheetField.CheckedBy] = "Петров", [SheetField.Date] = "28.12.26",
+            [SheetField.Mass] = "0,12", [SheetField.Letter] = "У", [SheetField.Organization] = "ООО \"Пример\"", [SheetField.Notes] = "1. Неуказанные предельные отклонения ±0,2 мм.\n2. Печатать без поддержек."
+        };
+        foreach (var (name, paper) in new[] { ("a4", new Vector2(210, 297)), ("a3", new Vector2(420, 297)) })
+        {
+            var options = Eskd with { Title = "Кронштейн", Texts = texts, AllDimensions = name == "a3" };
+            var sheet = DrawingSheet.Layout(ViewsOf(Primitives.Box(60, 40, 25)), paper, options);
+            var page = DrawingRenderer.Render(sheet, options, new DateTime(2026, 12, 28));
+            Assert.False(page.Drawing.Bounds.IsEmpty);
+            if (Environment.GetEnvironmentVariable("FC_RIBBON") is not { Length: > 0 } folder) continue;
+
+            var size = DrawingRenderer.PageSize(sheet.Paper);
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)size.Width * 3 / 2, (int)size.Height * 3 / 2, 144, 144, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(page);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var to = System.IO.File.Create(System.IO.Path.Combine(folder, $"eskd-{name}.png"));
+            png.Save(to);
+        }
+    });
+
+    private static void RunSta(Action body)
+    {
+        ExceptionDispatchInfo? error = null;
+        var thread = new Thread(() => { try { body(); } catch (Exception ex) { error = ExceptionDispatchInfo.Capture(ex); } });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        error?.Throw();
+    }
 }

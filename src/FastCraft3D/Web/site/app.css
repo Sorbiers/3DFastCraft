@@ -76,7 +76,7 @@ svg.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-w
 #tool small { opacity: .85; font-size: 12px; }
 #tool p { flex: 1 1 220px; margin: 0; font-size: 13px; }
 
-#look { align-self: center; margin: 0 6px; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px; background: var(--blue); color: #fff; font: inherit; }
+:is(#look, #bar #language) { align-self: center; margin: 0 6px; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px; background: var(--blue); color: #fff; font: inherit; }
 #ribbon .rule { width: 1px; align-self: stretch; margin: 6px 6px; background: #c8ccd2; }
 
 /* The app's own layout: a light header, and the icons over the names. */
@@ -90,7 +90,7 @@ svg.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-w
 [data-look="advanced"] #tabs button[aria-selected="true"] { height: 33px; margin-bottom: -1px; background: var(--panel); color: var(--text); font-weight: 600; border-color: var(--line); }
 [data-look="advanced"] #project input { color: var(--text); }
 [data-look="advanced"] #project input:hover { border-color: #bccadc; }
-[data-look="advanced"] #look { background: #fff; color: var(--text); border-color: #c8ccd2; }
+[data-look="advanced"] :is(#look, #bar #language) { background: #fff; color: var(--text); border-color: #c8ccd2; }
 [data-look="advanced"] #ribbon { padding: 4px; align-items: stretch; }
 #ribbon.fitting { flex-wrap: nowrap; overflow: hidden; }
 #ribbon.fitting > * { flex: none; }
@@ -173,7 +173,9 @@ body:not([data-look="advanced"]) :is(#manip, #planebar) .extra { display: none; 
 #side { width: 300px; flex: none; overflow: auto; padding: 10px 12px; background: var(--panel); border-left: 1px solid var(--line); }
 #side h2 { margin: 16px 0 6px; font-size: 13px; font-weight: 600; }
 #selecting { display: flex; flex-wrap: wrap; gap: 2px; }
-#selecting button { width: 66px; padding: 6px 2px; display: grid; justify-items: center; gap: 4px; font-size: 12px; border: 1px solid transparent; border-radius: 3px; }
+#selecting button { width: 66px; min-width: 0; overflow-wrap: anywhere; padding: 6px 2px; display: grid; justify-items: center; gap: 4px; font-size: 12px; border: 1px solid transparent; border-radius: 3px; }
+/* Longer words than the English these were made for. */
+:root:not([lang="en"]) #selecting button { font-size: 10.5px; hyphens: auto; }
 #selecting button[aria-pressed="true"] { background: var(--pressed); border-color: #8fafd0; }
 #selecting button:hover:not(:disabled) { background: var(--hover); border-color: #bccadc; }
 #objects { list-style: none; margin: 0; padding: 0; height: 180px; overflow: auto; border: 1px solid #c8ccd2; background: #fff; }
@@ -194,14 +196,14 @@ body:not([data-look="advanced"]) :is(#manip, #planebar) .extra { display: none; 
 #list-menu svg { width: 17px; height: 17px; stroke-width: 2.4; }
 #filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 4px 4px 4px 8px; background: #fff6df; border: 1px solid #ecd9a6; font-size: 12.5px; }
 #filter .plain { margin: 0; padding: 2px 8px; }
-#print { display: grid; grid-template-columns: 62px auto 1fr; align-items: center; justify-items: start; gap: 8px; margin-top: 14px; }
+#print { display: grid; grid-template-columns: minmax(62px, auto) auto 1fr; align-items: center; justify-items: start; gap: 8px; margin-top: 14px; }
 #print label { color: var(--dim); }
 #print .pick { display: flex; align-items: center; gap: 6px; }
 #print .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); }
 #print select, #print input { padding: 4px 6px; border: 1px solid var(--field-edge); border-radius: 3px; background: #fff; font: inherit; color: var(--text); }
-#print select { width: 96px; }
+#print select { width: 80px; }
 #print input { width: 58px; }
-#print .plain { margin: 0; padding: 4px 12px; }
+#print .plain { margin: 0; padding: 4px 8px; }
 #spools { width: 300px; max-height: 92vh; overflow: auto; padding: 12px 16px; }
 #spools h2 { margin: 0; font-size: 15px; }
 #spools p { margin: 4px 0 8px; color: var(--dim); font-size: 12.5px; }
@@ -270,7 +272,7 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #library-list h2 { margin: 26px 0 0; font-size: 15px; }
 #library-list .cards { margin-top: 10px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; list-style: none; margin: 28px 0 0; padding: 0; }
-#library .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+#library .cards, #shapes .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .cards li { position: relative; display: grid; }
 .cards li > button:first-child { display: grid; gap: 4px; align-content: start; width: 100%; padding: 10px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
 .cards li > button:first-child:hover { border-color: var(--blue); }
@@ -320,8 +322,8 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 .check input[type="checkbox"]:checked { background: var(--on); border-color: var(--on-edge, var(--on)); }
 .check input[type="checkbox"]:checked::before { left: auto; right: 4px; background: #fff; }
 .check { cursor: pointer; }
-.check::after { content: "Off"; width: 24px; }
-.check:has(input:checked)::after { content: "On"; }
+.check::after { content: var(--said-off, "Off"); min-width: 24px; }
+.check:has(input:checked)::after { content: var(--said-on, "On"); }
 .check:has(input:disabled) { opacity: .45; cursor: default; }
 :is(#panel, #scene) .check > span { color: var(--text); }
 :is(#panel, #scene) > .check > span { flex: 0 1 158px; }
@@ -357,9 +359,11 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 
 #keys h2 { margin: 14px 0 4px; font-size: 14px; }
 #keys dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 0; }
 #keys dd { margin: 0; color: var(--dim); }
-#overlay .sketch path { fill: none; }
+#overlay .sketch path:not(.surface) { fill: none; }
+#overlay .sketch .surface { opacity: .8; }
 #overlay .sketch .axis-x { stroke: var(--x); opacity: .55; } #overlay .sketch .axis-y { stroke: var(--y); opacity: .55; }
 #overlay .sketch .outline { fill: rgba(62, 123, 214, .2); stroke: #2560ba; stroke-width: 2; }
+#overlay .sketch .face { stroke: #1e8a52; stroke-width: 2; }
 #overlay .sketch .drawing { stroke: #2560ba; stroke-width: 2; }
 #overlay .sketch .pending { stroke: #2560ba; stroke-width: 1.5; stroke-dasharray: 6 4; }
 #overlay .sketch .corner { fill: #fff; stroke: #2560ba; stroke-width: 1.5; }

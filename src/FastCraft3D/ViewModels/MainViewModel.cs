@@ -117,7 +117,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private string svgFile = "";
 
     // A picture stamped in place of a drawing: its ink, read once, and where to split ink from none.
-    private Greyscale? embossInk;
+    private PictureReader.Inks? embossInk;
+    private bool embossShapeOnly;
     private string embossInkFile = "";
     private float embossThreshold = 0.5f;
     private bool embossInvert;
@@ -242,6 +243,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             IsDirty = true;
         };
         Undo.Stepped += RecordStep;
+        WireMessages();
         WireAssemblies();
         WireListFilter();
         WirePrintCheck();
@@ -311,11 +313,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         CancelSplitCommand = RelayCommand.Simple(() => IsSplitMode = false);
 
         RepairCommand = Track(AsyncRelayCommand.Simple(RepairObjects, () => Scene.Objects.Count > 0));
-        SmoothCommand = Track(RelayCommand.Simple(SmoothSelection, () => Scene.Selection.Count > 0));
         TwistCommand = Track(RelayCommand.Simple(TwistSelection, () => Scene.Selection.Count > 0));
         TaperCommand = Track(RelayCommand.Simple(TaperSelection, () => Scene.Selection.Count > 0));
         BendCommand = Track(RelayCommand.Simple(BendSelection, () => Scene.Selection.Count > 0));
-        RebuildCommand = Track(AsyncRelayCommand.Simple(RebuildObjects, () => Scene.Objects.Count > 0));
+        RebuildCommand = Track(AsyncRelayCommand.Simple(() => RebuildObjects(), () => Scene.Objects.Count > 0));
         SimplifyCommand = Track(AsyncRelayCommand.Simple(SimplifySelection, () => Scene.Selection.Count > 0));
         HollowCommand = Track(AsyncRelayCommand.Simple(HollowSelection, () => Scene.Selection.Count > 0));
         VoronoiCommand = Track(AsyncRelayCommand.Simple(VoronoiSelection, () => Scene.Selection.Count > 0));
@@ -450,7 +451,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public System.Windows.Input.ICommand ApplySplitCommand { get; }
     public System.Windows.Input.ICommand CancelSplitCommand { get; }
     public System.Windows.Input.ICommand RepairCommand { get; }
-    public System.Windows.Input.ICommand SmoothCommand { get; }
     public System.Windows.Input.ICommand TwistCommand { get; }
     public System.Windows.Input.ICommand TaperCommand { get; }
     public System.Windows.Input.ICommand BendCommand { get; }
@@ -1245,29 +1245,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set
         {
             Set(ref status, value);
-            if (IsWarning(value)) ShowNotice(value);
+            SayAgain(value);
         }
     }
-
-    private string notice = "";
-    private DispatcherTimer? noticeTimer;
-
-    /// <summary>
-    /// A message worth not missing - that something could not be done, or that nothing changed -
-    /// shown over the viewport for a few seconds as well as in the status bar, which is at the far
-    /// edge of the window from where anyone is looking when they press Apply.
-    /// </summary>
-    public string Notice
-    {
-        get => notice;
-        private set
-        {
-            Set(ref notice, value);
-            Raise(nameof(HasNotice));
-        }
-    }
-
-    public bool HasNotice => notice.Length > 0;
 
     private string waitMessage = "";
 
@@ -1367,12 +1347,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         else dispatcher.BeginInvoke(() => WaitMessage = "", DispatcherPriority.ContextIdle);
     }
 
-    private static readonly string[] WarningWords =
-        ["nothing was changed", "nothing was added", "could not", "cannot", "can't", "failed", "would not", "no room", "is not a", "not closed", "too small", "too big", "too short"];
-
-    private static bool IsWarning(string? message) =>
-        !string.IsNullOrEmpty(message) && WarningWords.Any(w => message.Contains(w, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Says that something could not be done, where it will be seen: in the status bar and over the
     /// viewport for a few seconds. A refusal worded without one of the words that mean trouble
@@ -1381,23 +1355,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void Warn(string message)
     {
         Status = message;
-        ShowNotice(message);
-    }
-
-    private void ShowNotice(string message)
-    {
-        Notice = message;
-        noticeTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        noticeTimer.Stop();
-        noticeTimer.Tick -= ClearNotice;
-        noticeTimer.Tick += ClearNotice;
-        noticeTimer.Start();
-    }
-
-    private void ClearNotice(object? sender, EventArgs e)
-    {
-        noticeTimer?.Stop();
-        Notice = "";
+        if (KindOf(message) is null) Tell(message, SayingKind.Warning);
     }
 
     public bool IsBusy
@@ -1700,6 +1658,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public void KeepRecovery(bool now = false)
     {
         if (changes == keptChanges && !session.HasPending) return;
+
+        // The sheet the handles are on is no part of the scene.
+        if (!now && sketchSheet is not null) return;
 
         if (!now)
         {
@@ -2236,11 +2197,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public bool HasOpenPanel => openPanel is not null;
 
-    /// <summary>A tool's panel is open and the scene stands down for it - any panel but the Library.</summary>
+    /// <summary>A tool's panel is open and the scene stands down for it - any panel but the Library and Shape...</summary>
     public bool PanelHoldsScene => openPanel is { HoldsScene: true };
 
-    /// <summary>The object's properties give way to a tool's panel, which needs the room.</summary>
-    public bool PropertiesVisible => openPanel is null;
+    /// <summary>The panel open when it is a tool's, and when it only lists things to put on the plate. Shown in places of their own.</summary>
+    public ToolPanel? HeldPanel => PanelHoldsScene ? openPanel : null;
+
+    public ToolPanel? BrowsePanel => PanelHoldsScene ? null : openPanel;
+
+    public bool IsBrowsing => BrowsePanel is not null;
+
+    /// <summary>The object's properties give way to a tool's panel, which needs the room and has the object in hand.</summary>
+    public bool PropertiesVisible => !PanelHoldsScene;
 
     /// <summary>
     /// Where a <see cref="ToolPanel"/> shows itself. The tool has the object in hand while it is
@@ -2254,6 +2222,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         Raise(nameof(HasOpenPanel));
         Raise(nameof(PropertiesVisible));
         Raise(nameof(PanelHoldsScene));
+        Raise(nameof(HeldPanel));
+        Raise(nameof(BrowsePanel));
+        Raise(nameof(IsBrowsing));
         Raise(nameof(IsToolRunning));
         RaiseToolInHand();
         Raise(nameof(ShowManipulatorBar));
@@ -2266,6 +2237,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         Raise(nameof(IsToolInHand));
         Raise(nameof(NothingInHand));
+        ToolTakenUpOrPutDown();
         RaiseProfileCuts();
     }
 
@@ -4218,7 +4190,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// mouse move, and asking the font system to lay a word out again each time - only to move
     /// the result a millimetre - is the one thing here expensive enough to be felt.
     /// </summary>
-    private List<TextShape> Lettering()
+    internal List<TextShape> Lettering()
     {
         // Read without a face: the preview in the panel is how anyone sees the file came in right,
         // or which font is being used, and that is wanted before a face has been picked. Waiting
@@ -4262,16 +4234,20 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void LoadDrawing()
     {
         if (FilePicker.Ask(
-                "Drawings and pictures (*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff"
+                "Drawings and pictures (*.svg;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff)|*.svg;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff"
                 + "|Drawing (*.svg)|*.svg|" + PictureReader.Filter,
-                "Stamp a drawing, or the dark parts of a picture") is not [var chosen, ..]) return;
+                "Stamp a drawing, or the dark parts of a picture") is [var chosen, ..]) LoadDrawing(chosen);
+    }
 
+    private void LoadDrawing(string chosen)
+    {
         svgFile = chosen;
 
         // A picture is split into ink and none where it best divides, and can be moved from there.
         if (PictureReader.Reads(svgFile))
         {
             embossInvert = false;
+            embossInk = null;
             try
             {
                 embossThreshold = PictureTrace.Threshold(EmbossInk());
@@ -4283,6 +4259,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
             Raise(nameof(EmbossThreshold));
             Raise(nameof(EmbossInvert));
+            Raise(nameof(EmbossShapeOnly));
         }
 
         // A drawing and a texture are two answers to the same question, and the texture is asked
@@ -4302,6 +4279,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         letteringCache = null;
         Raise(nameof(HasDrawing));
         Raise(nameof(IsPictureDrawing));
+        Raise(nameof(EmbossHasShape));
         Raise(nameof(UsesText));
         Raise(nameof(SvgName));
         Raise(nameof(DrawingShapes));
@@ -4756,13 +4734,29 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (embossInk is null || embossInkFile != svgFile)
         {
-            embossInk = PictureReader.ReadInk(svgFile);
+            embossInk = PictureReader.ReadInks(svgFile);
             embossInkFile = svgFile;
+            embossShapeOnly = embossInk.ShapeFirst;
         }
 
-        return embossInvert
-            ? embossInk with { Samples = embossInk.Samples.Select(v => 1f - v).ToArray() }
-            : embossInk;
+        return embossInk.Take(embossShapeOnly, embossInvert);
+    }
+
+    /// <summary>The picture has a see-through background, so there is a shape to take.</summary>
+    public bool EmbossHasShape => IsPictureDrawing && embossInk?.Shape is not null;
+
+    /// <summary>Stamp all that is drawn in a cut-out picture as one shape, light and dark alike.</summary>
+    public bool EmbossShapeOnly
+    {
+        get => embossShapeOnly;
+        set
+        {
+            if (embossShapeOnly == value) return;
+            embossShapeOnly = value;
+            Raise(nameof(EmbossShapeOnly));
+            // Another picture to all purposes, and divided somewhere else.
+            if (EmbossHasShape) EmbossThreshold = PictureTrace.Threshold(EmbossInk());
+        }
     }
 
     /// <summary>How much ink counts as ink, from nothing to one. Lower takes in the paler parts.</summary>
@@ -5833,13 +5827,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         await Task.Delay(250);
         if (run != overhangRun || !showOverhangs) return;
 
-        var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
+        var worlds = Scene.Shown.Select(o => (World: o.ToWorldMesh(), Closed: o.Health.IsWatertight)).ToList();
         float angle = overhangAngle, bridge = overhangBridge, line = OverhangLine;
         List<Leaning> found;
         double asItStands;
         try
         {
-            (found, asItStands) = await Task.Run(() => (SortOverhangs(worlds, angle, bridge, line), worlds.Sum(w => Overhangs.Area(w, angle))));
+            (found, asItStands) = await Task.Run(() => (Overhangs.Sorted(worlds, angle, bridge, line), worlds.Sum(w => Overhangs.Area(w.World, angle))));
         }
         catch
         {
@@ -5852,13 +5846,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         SayOverhangs(found, asItStands, overStatus: Status == overhangsSaid);
     }
 
-    private static List<Leaning> SortOverhangs(IEnumerable<Mesh> worlds, float angle, float bridge, float line) =>
-        worlds.Select(w => Overhangs.Sorted(w, angle, bridge, line: line)).ToList();
-
     private void DescribeOverhangs()
     {
-        var worlds = Scene.Shown.Select(o => o.ToWorldMesh()).ToList();
-        SayOverhangs(SortOverhangs(worlds, overhangAngle, overhangBridge, OverhangLine), worlds.Sum(w => Overhangs.Area(w, overhangAngle)), overStatus: true);
+        var worlds = Scene.Shown.Select(o => (World: o.ToWorldMesh(), Closed: o.Health.IsWatertight)).ToList();
+        SayOverhangs(Overhangs.Sorted(worlds, overhangAngle, overhangBridge, OverhangLine), worlds.Sum(w => Overhangs.Area(w.World, overhangAngle)), overStatus: true);
     }
 
     private void SayOverhangs(List<Leaning> found, double asItStands, bool overStatus)
@@ -6105,6 +6096,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Raise(nameof(ModelScaleText));
             Raise(nameof(RealUnit));
             RaiseReal();
+            Raise(nameof(SketchSizeSaid));
             RefreshSelection();
             SettingChanged();
         }
@@ -6161,23 +6153,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         slicerPath = settings.Slicer;
         chatAddress = settings.ChatAddress;
         chatModel = settings.ChatModel;
-        ShowSizeLabels = !settings.HideSizeLabels;
+        ShowSizeLabels = settings.ShowSizeLabels;
+        ShowConfirmations = settings.ShowConfirmations;
+        ShowGuides = settings.ShowGuides;
         chatProvider = Enum.TryParse<Chat.AiProvider>(settings.ChatProvider, out var provider) && Enum.IsDefined(provider) ? provider : Chat.AiProvider.LmStudio;
         chatOther = settings.ChatOther;
         chatModels = settings.ChatModels is { } models ? new(models) : [];
         RememberPrinterModel(settings.PrinterModel);
         RestoreTheme(settings.Theme);
+        RestoreLanguage(settings.Language);
     }
 
     public RememberedSettings Remembered =>
         new(plateWidth, plateDepth, plateHeight, unit.Label, showAxes, showZAxis, showGridLabels, !showProperties,
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
-            uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
+            uiLevel.ToString(), slicerPath, chatAddress, chatModel, showSizeLabels,
             chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel,
-            theme == View.ThemeChoice.Light ? null : theme.ToString());
+            theme == View.ThemeChoice.Light ? null : theme.ToString(), language, showConfirmations, showGuides);
 
-    private bool showSizeLabels = true;
+    private bool showSizeLabels;
 
     /// <summary>Whether width, depth and height are written on the part while Resize is chosen.</summary>
     public bool ShowSizeLabels
@@ -6710,6 +6705,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// <summary>Scales a modeller is likely to want, named, and 1:1 for everyone else.</summary>
     public IReadOnlyList<string> ModelScales { get; } =
         KnownScales.Select(k => Named(k.Scale, k.Standard)).ToList();
+
+    /// <summary>For the boxes that show the scales in the app's language, once that has changed.</summary>
+    internal void SayScalesAgain()
+    {
+        Raise(nameof(ModelScales));
+        Raise(nameof(ModelScaleText));
+    }
 
     private static string Named(float scale, string standard) =>
         $"{scale:0.##} ({standard})";
@@ -7610,6 +7612,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public bool CancelActiveTool()
     {
+        if (openPanel is null && isSketchMode && PutPictureDown()) return true;
+
         // In a sketch the first Escape drops the outline half drawn, as it would in any drawing
         // program; the next leaves the sketch.
         // An arc waiting to be bent: Escape takes back only where it ends, not the outline behind it.
@@ -7783,6 +7787,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void Insert(object? parameter)
     {
+        if ((parameter as ReadyShape? ?? ReadyShapes.Find(parameter as string)) is { } ready)
+        {
+            InsertReady(ready);
+            return;
+        }
+
         if (parameter is not PrimitiveKind kind)
         {
             if (parameter is string text && Enum.TryParse(text, out PrimitiveKind parsed)) kind = parsed;
@@ -8090,7 +8100,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (IsBusy) return;
 
-        if (FilePicker.Ask(PictureReader.Filter, "A picture for the lithophane, or several for a lamp", several: true) is not { Length: > 0 } chosen) return;
+        if (FilePicker.Ask(PictureReader.Filter, "A picture for the lithophane, or several for a lamp", several: true) is { Length: > 0 } chosen) await InsertLithophane(chosen);
+    }
+
+    private async Task InsertLithophane(string[] chosen)
+    {
 
         var colour = NextAutomaticColour();
         SceneObject? shown = null;
@@ -8154,6 +8168,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             o.Position = o.Position with { Z = o.Position.Z - o.WorldBounds.Min.Z };
 
             Undo.Execute(Added($"Insert {dialog.PictureName}", [o]));
+            UsedFromLibrary("lithophane.picture");
             RefreshSelection();
 
             var grid = Lithophane.Grid(picture.Width, picture.Height, options);
@@ -8289,9 +8304,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 sketch.Chain.Clear();
                 sketchCursor = null;
                 sketchDragged = null;
+                LeaveSketchFace();
+                PutPictureDown();
                 if (!sketchLeavesForSolid) ViewRestoreRequested?.Invoke();
             }
             DrawnFromAbove = DrawFromAbove();
+            Raise(nameof(SketchPicture));
+            Raise(nameof(SketchSizeLines));
 
             Raise(nameof(IsToolRunning));
             RaiseToolInHand();
@@ -8311,6 +8330,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void SetSketchTool(SketchTool tool)
     {
+        PutPictureDown();
         bool dropped = sketchTool != tool && sketch.Retool(sketchTool, tool);
         sketchTool = tool;
         Raise(nameof(SketchLine));
@@ -8358,7 +8378,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public float SketchHeight
     {
         get => sketchHeight;
-        set { if (float.IsFinite(value)) Set(ref sketchHeight, Math.Clamp(value, 0.1f, 2000f)); }
+        // On a face there is a way down as well: into the part, for something to cut it with.
+        set { if (float.IsFinite(value)) Set(ref sketchHeight, value < 0f && sketchFace is not null ? Math.Clamp(value, -2000f, -0.1f) : Math.Clamp(value, 0.1f, 2000f)); }
     }
 
     /// <summary>How wide a drawing loaded into the sketch comes in, since its own units are not worth trusting.</summary>
@@ -8428,6 +8449,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public void MoveSketchCursor(Vector2 onPlate)
     {
+        if (PictureTakesPointer(onPlate)) return;
         if (sketch.IsDrawingStroke) sketch.ExtendStroke(onPlate);
         sketchCursor = Snapped(onPlate);
         SketchReadout = sketch.Readout(sketchCursor.Value, sketchTool);
@@ -8558,20 +8580,21 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void RaiseSketch()
     {
         Raise(nameof(CurrentSketch));
+        Raise(nameof(HasTraceSettings));
         SketchChanged?.Invoke();
         System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }
 
     private void ExtrudeSketch()
     {
-        var solid = SketchSolids.Extrude(sketch, sketchHeight);
+        var solid = SketchSolids.Extrude(sketch, MathF.Abs(sketchHeight));
         if (solid.TriangleCount == 0)
         {
             SayOfSketch("Nothing to extrude - draw a closed outline first.");
             return;
         }
 
-        PutSketchSolid(solid, "Extrusion", $"Extruded {sketch.Loops.Count} outline(s) {sketchHeight:0.##} mm");
+        PutSketchSolid(solid, "Extrusion", $"Extruded {sketch.Loops.Count} outline(s) {sketchHeight:0.##} mm", MathF.Min(sketchHeight, 0f));
     }
 
     private void RevolveSketch()
@@ -8584,17 +8607,24 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        PutSketchSolid(solid, "Revolved", $"Revolved {revolveAngle:0.#} degrees about the sketch's {(revolveAboutY ? "Y axis, which is Z in the scene" : "X axis")}");
+        PutSketchSolid(solid, "Revolved", $"Revolved {revolveAngle:0.#} degrees about the sketch's {(revolveAboutY ? sketchFace is null ? "Y axis, which is Z in the scene" : "Y axis, which stands up from the face" : "X axis")}");
     }
 
     /// <summary>
     /// The solid made from the sketch, put where it was drawn and standing on the plate, as one undo
-    /// step; then out of the sketch and round to a view that shows it in three dimensions.
+    /// step; then out of the sketch and round to a view that shows it in three dimensions. Sketched on a
+    /// face, it is made just so and then taken there, plate and all.
     /// </summary>
-    private void PutSketchSolid(Mesh solid, string name, string said)
+    /// <param name="from">The height its bottom is at: below nought for what goes into a face.</param>
+    private void PutSketchSolid(Mesh solid, string name, string said, float from = 0f)
     {
         var o = new SceneObject(Scene.UniqueName(name), solid) { Colour = NextAutomaticColour() }.Centred();
-        o.Position = o.Position with { Z = o.Position.Z - o.WorldBounds.Min.Z };
+        o.Position = o.Position with { Z = o.Position.Z - o.WorldBounds.Min.Z + from };
+        if (sketchFace is { } face)
+        {
+            PutOnFace(o, face);
+            o.Plate = sketchFaceOf?.Plate ?? o.Plate;
+        }
 
         sketchLeavesForSolid = true;
         IsSketchMode = false;
@@ -8840,8 +8870,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 if (into.Count == 0) return (Mesh?)null;
 
                 var part = p.World;
-                foreach (var cutter in into) part = LocalCsg.Subtract(part, cutter, token);
-                return MeshHealer.Heal(part, token: token).Mesh;
+                bool reached = false;
+                foreach (var cutter in into)
+                {
+                    var cut = LocalCsg.Subtract(part, cutter, token);
+                    if (Joining.Missed(part, cutter, cut, token)) continue;
+                    (part, reached) = (cut, true);
+                }
+
+                return reached ? MeshHealer.Heal(part, token: token).Mesh : null;
             }).ToList());
 
             var cutParts = new List<SceneObject>();
@@ -9912,14 +9949,24 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task RunBoolean(object? parameter)
     {
-        if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, true, out op))) return;
+        if (await Boolean(parameter) is not { } toRebuild) return;
+
+        // What stands if the panel is closed without rebuilding.
+        Status = "Not merged - nothing was changed";
+        await RebuildObjects(toRebuild, RebuildMode.Scratch, asOne: true);
+    }
+
+    /// <summary>The boolean itself. Hands back the parts when they are to be rebuilt instead, which waits for this to be over.</summary>
+    private async Task<List<SceneObject>?> Boolean(object? parameter)
+    {
+        if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, true, out op))) return null;
 
         // In the order they were picked: for a subtraction the first is the one kept, and
         // which that is can only come from the order the clicks were made in.
         var selection = Scene.SelectionInPickOrder;
-        if (selection.Count < 2) return;
+        if (selection.Count < 2) return null;
 
-        if (IsBusy) return;
+        if (IsBusy) return null;
 
         var token = StartWork(op.ToString());
         try
@@ -9957,7 +10004,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     if (sure != MessageBoxResult.Yes)
                     {
                         Status = $"{awkward.Name} was not grown - a clearance is not exact on it";
-                        return;
+                        return null;
                     }
                 }
             }
@@ -9965,13 +10012,27 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             if (op == BooleanOp.Subtract)
             {
                 await SubtractFromEach(targets, cutters, clearance, token);
-                return;
+                return null;
             }
 
-            var meshes = selection.Select(o => o.ToWorldMesh()).ToList();
+            var given = selection.Select(o => o.ToWorldMesh()).ToList();
+            var meshes = await Task.Run(() => given.Select(m => Joining.Mended(m, token)).ToList());
 
+            // A part that is still open has no inside to merge. The old engine tries for minutes and hands back
+            // something torn, so what does work on it is offered first.
+            var open = op == BooleanOp.Union ? selection.Where((_, i) => !meshes[i].CheckHealth().IsWatertight).ToList() : [];
+            if (open.Count > 0 && WantsRebuild(open.Count == 1 ? $"{open[0].Name} is not a closed solid." : $"{open.Count} of these are not closed solids."))
+                return [.. selection];
+
+            var joined = new Joined(new Mesh(), 1, 0f);
             var result = await Task.Run(() =>
             {
+                if (op == BooleanOp.Union)
+                {
+                    joined = Joining.Merge(meshes, token);
+                    return MeshHealer.Heal(joined.Mesh, token: token).Mesh;
+                }
+
                 var accumulator = meshes[0];
                 for (int i = 1; i < meshes.Count; i++)
                     // Locally where the cutter is small: drilling a 10 mm hole in a 300,000
@@ -9994,8 +10055,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 Prompt.Show(
                     "That operation left no geometry behind.",
                     "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                return null;
             }
+
+            // Not asked twice: with an open part among them the answer was no a moment ago.
+            if (op == BooleanOp.Union && open.Count == 0 && !result.CheckHealth().IsWatertight && WantsRebuild("These parts did not merge into a closed solid."))
+                return [.. selection];
 
             var combined = new SceneObject(Scene.UniqueName(op.ToString()), result)
             {
@@ -10008,7 +10073,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             RefreshSelection();
 
             var health = result.CheckHealth();
-            Status = $"{op}: {health.TriangleCount:N0} triangles, {health.Describe()}";
+            Status = joined is { Pieces: > 1, Apart: > 0f }
+                ? $"Merged into one object, but in {joined.Pieces} pieces: the parts do not touch. The gap is {joined.Apart:0.##} mm."
+                : $"{op}: {health.TriangleCount:N0} triangles, {health.Describe()}";
         }
         catch (Exception abort) when (WasAborted(abort))
         {
@@ -10023,6 +10090,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         {
             EndWork();
         }
+
+        return null;
     }
 
     /// <summary>
@@ -10046,15 +10115,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         // Grown once. Every target is cut by the same tools, and growing them per target would be
         // the same arithmetic on the same meshes as many times as there are parts.
-        var tools = cutters.Select(c => c.ToWorldMeshGrown(clearance)).ToList();
-        var subjects = targets.Select(o => o.ToWorldMesh()).ToList();
+        var grown = cutters.Select(c => c.ToWorldMeshGrown(clearance)).ToList();
+        var whole = targets.Select(o => o.ToWorldMesh()).ToList();
 
         var results = await Task.Run(() =>
         {
-            var cut = new List<Mesh>(subjects.Count);
+            var tools = grown.Select(m => Joining.Mended(m, token)).ToList();
+            var subjects = whole.Select(m => Joining.Mended(m, token)).ToList();
+            var cut = new List<Mesh?>(subjects.Count);
             foreach (var subject in subjects)
             {
                 var worked = subject;
+                bool reached = false;
                 foreach (var tool in tools)
                 {
                     token.ThrowIfCancellationRequested();
@@ -10063,28 +10135,49 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     // Locally where the cutter is small: a pin against a scan is a thousandth of
                     // it, and the whole engine would build a tree over the other nine hundred and
                     // ninety.
-                    worked = LocalCsg.Apply(worked, tool, BooleanOp.Subtract, token);
+                    if (Joining.CutIfReached(worked, tool, token) is not { } made) continue;
+                    reached = true;
 
                     // Mended before it is handed on. A boolean splits one polygon without always
                     // splitting the one beside it, which leaves the two sides of an edge
                     // disagreeing about where their corners are - closed to look at, torn as a
                     // list of triangles - and the next cut is the one that would trip on it.
-                    worked = MeshHealer.Heal(worked, token: token).Mesh;
+                    worked = MeshHealer.Heal(made, token: token).Mesh;
                 }
 
-                cut.Add(worked);
+                cut.Add(reached ? worked : null);
             }
 
             return cut;
         });
 
+        // The cutter is used up by a cut, so where there was none it stays, and how far off it is gets said.
+        if (results.All(r => r is null))
+        {
+            var from = cutters.Select(c => c.ToWorldMesh()).ToList();
+            float? apart = await Task.Run(() => Joining.Gap(whole, from, token));
+            string by = NameOfPick(cutters);
+            Status = (targets.Count, apart) switch
+            {
+                (1, > 0.005f) => $"Nothing was cut: {by} and {targets[0].Name} do not touch. The gap is {apart:0.##} mm.",
+                (1, _) => $"Nothing was cut: {by} and {targets[0].Name} do not overlap.",
+                (_, > 0.005f) => $"Nothing was cut: {by} touches none of the {targets.Count} objects. The nearest is {apart:0.##} mm away.",
+                _ => $"Nothing was cut: {by} overlaps none of the {targets.Count} objects."
+            };
+            return;
+        }
+
+        var missed = targets.Where((_, i) => results[i] is null).ToList();
         var kept = new List<SceneObject>();
         var swallowed = new List<string>();
         var successors = new List<(SceneObject From, SceneObject To)>();
 
         for (int i = 0; i < targets.Count; i++)
         {
-            if (!results[i].CheckHealth().HasMaterial)
+            // Left as it is, the object itself: made again it would be a change to a part nothing was done to.
+            if (results[i] is not { } result) continue;
+
+            if (!result.CheckHealth().HasMaterial)
             {
                 // All of it was inside the cutter. Dropped rather than left as an empty object,
                 // and named in the status line so it is not a part that quietly went missing.
@@ -10092,7 +10185,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            var made = new SceneObject(targets[i].Name, results[i])
+            var made = new SceneObject(targets[i].Name, result)
             {
                 Colour = targets[i].Colour,
                 Origin = targets[i].Origin,
@@ -10103,7 +10196,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             successors.Add((targets[i], made));
         }
 
-        if (kept.Count == 0)
+        if (kept.Count == 0 && missed.Count == 0)
         {
             Status = "Subtract removed everything - nothing left to keep";
             Prompt.Show(
@@ -10117,7 +10210,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         // The cutter is taken off and put back after the results, so it ends up below them in the
         // list. Putting it back without taking it off first listed the same object twice.
         List<SceneObject> added = subtractKeepsCutter ? [.. kept, .. cutters] : [.. kept];
-        List<SceneObject> removed = [.. targets, .. cutters];
+        List<SceneObject> removed = [.. targets.Except(missed), .. cutters];
 
         // Each cut part in the place of the one it was cut from: the cutter can be in another
         // assembly, or in none, and a guess from the whole lot would then put nothing anywhere.
@@ -10130,12 +10223,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         string gone = swallowed.Count > 0
             ? $", {string.Join(", ", swallowed)} entirely inside it and dropped"
             : "";
+        string beyond = missed.Count switch
+        {
+            0 => "",
+            <= 3 => $", does not reach {string.Join(", ", missed.Select(o => o.Name))}",
+            _ => $", does not reach {missed.Count} others"
+        };
         string health = torn == 0
             ? "all watertight"
             : $"{torn} of {kept.Count} not watertight - Repair may mend them";
 
         Status = $"Subtract {NameOfPick(cutters)} from {kept.Count} object(s)"
-               + $"{tolerance}{keeping}{gone}: {health}";
+               + $"{tolerance}{keeping}{gone}{beyond}: {health}";
     }
 
     /// <summary>
@@ -10397,90 +10496,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>
-    /// Rebuilds the surface of the selection - or of everything, if nothing is selected.
-    ///
-    /// The heavy option, and deliberately behind a dialog: it always works, and it always costs
-    /// detail, so it should never happen without someone choosing how much.
-    /// </summary>
-    private async Task RebuildObjects()
-    {
-        var targets = Scene.Selection.Count > 0 ? Scene.Selection.ToList() : Scene.Workable.ToList();
-        if (targets.Count == 0) return;
-
-        var dialog = new RebuildDialog(targets);
-        if (dialog.ShowDialog() != true || dialog.Result is not { } resolution) return;
-
-        if (dialog.KeepShape)
-        {
-            RebuildKeepingShape(targets, dialog.Tolerance, dialog.EvenEdgeMm);
-            return;
-        }
-
-        if (IsBusy) return;
-
-        var token = StartWork($"Rebuilding {targets.Count} object(s)");
-        try
-        {
-            // Baked to world space first, as booleans are: the grid is in world millimetres, so
-            // a stretched object would otherwise be voxelised at the wrong scale.
-            var meshes = targets.Select(o => o.ToWorldMesh()).ToList();
-            var rebuilt = await Task.Run(
-                () => meshes.Select(m => VoxelRebuild.Rebuild(m, resolution, token, Progress)).ToList());
-
-            var produced = new List<SceneObject>();
-            var replaced = new List<SceneObject>();
-            string spoiled = "";
-            for (int i = 0; i < targets.Count; i++)
-            {
-                if (rebuilt[i].Mesh.TriangleCount == 0) continue;
-
-                // With a face missing there is no telling inside from outside, and a box came out as a sliver
-                // of one wall with more open edges than it went in with. Worse than it was, it is left alone.
-                if (VoxelRebuild.Spoils(meshes[i], rebuilt[i].Mesh))
-                {
-                    spoiled = spoiled.Length == 0 ? targets[i].Name : spoiled + ", " + targets[i].Name;
-                    continue;
-                }
-
-                replaced.Add(targets[i]);
-                produced.Add(new SceneObject(targets[i].Name, rebuilt[i].Mesh)
-                {
-                    Colour = targets[i].Colour
-                }.Centred());
-            }
-
-            if (produced.Count == 0)
-            {
-                Status = spoiled.Length > 0
-                    ? $"Rebuilding would leave {spoiled} worse than before, so nothing was changed. Close the holes with Repair first, then rebuild."
-                    : "The rebuild produced nothing - try a finer setting";
-                return;
-            }
-
-            Undo.Execute(new ReplaceObjectsCommand("Rebuild", replaced, produced));
-            RefreshSelection();
-
-            int mended = produced.Count(o => o.Mesh.CheckHealth().IsWatertight);
-            Status = $"Rebuilt {produced.Count} object(s) at {rebuilt[0].VoxelSizeMm:0.###} mm - "
-                     + $"{mended} watertight, {produced.Sum(o => o.Mesh.TriangleCount):N0} triangles"
-                     + (spoiled.Length > 0 ? $" - {spoiled} left as it was: rebuilding would have made it worse. Repair it first" : "");
-        }
-        catch (Exception abort) when (WasAborted(abort))
-        {
-            Status = $"{busyTitle} aborted - nothing was changed";
-        }
-        catch (Exception ex)
-        {
-            Status = $"Rebuild failed: {ex.Message}";
-            Prompt.Show(ex.Message, "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            EndWork();
-        }
-    }
-
     /// <summary>The last value each shape-bending tool was used with, so a second part done to match starts there.</summary>
     private readonly Dictionary<string, (float Value, Axis Axis)> lastDeform = new()
     {
@@ -10568,60 +10583,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Rounds the facets off the selection.
-    ///
-    /// Behind a dialog rather than a single button, because smoothing has two settings that are
-    /// easy to confuse and impossible to judge without seeing: how hard to pull the surface
-    /// toward its own average, and how finely to divide the shape up first. The result is shown
-    /// on the plate as the sliders move and put back if the dialog is cancelled.
-    /// </summary>
-    private void SmoothSelection()
-    {
-        var selection = Scene.Selection.ToList();
-        if (selection.Count == 0) return;
-
-        var before = selection.Select(o => o.Mesh).ToList();
-
-        var dialog = new SmoothDialog(selection, meshes =>
-        {
-            for (int i = 0; i < selection.Count && i < meshes.Count; i++)
-                selection[i].Mesh = meshes[i];
-        });
-
-        bool accepted = dialog.ShowDialog() == true && dialog.Result is { } settings && settings.Passes > 0;
-
-        // Whatever the preview left on the plate, undo has to start from where the user did.
-        var after = selection.Select(o => o.Mesh).ToList();
-        for (int i = 0; i < selection.Count; i++) selection[i].Mesh = before[i];
-
-        if (!accepted)
-        {
-            Status = "Smoothing canceled";
-            return;
-        }
-
-        var produced = new List<SceneObject>();
-        for (int i = 0; i < selection.Count; i++)
-        {
-            produced.Add(new SceneObject(selection[i].Name, after[i])
-            {
-                Position = selection[i].Position,
-                Rotation = selection[i].Rotation,
-                Scale = selection[i].Scale,
-                Colour = selection[i].Colour
-                // Origin is dropped: the shape is no longer the primitive it was, so it can no
-                // longer be rebuilt with rounded edges.
-            }.Centred());
-        }
-
-        StandAsBefore(selection, produced);
-        Undo.Execute(new ReplaceObjectsCommand("Smooth", selection, produced));
-        RefreshSelection();
-
-        Status = $"Smoothed {produced.Count} object(s) - {produced.Sum(o => o.Mesh.TriangleCount):N0} triangles";
-    }
-
-    /// <summary>
     /// Repairs whatever is broken - the selection if there is one, otherwise everything.
     ///
     /// Two passes, quietly, because there is nothing for anyone to choose between them. The local
@@ -10648,7 +10609,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         if (IsBusy) return;
 
-        // What is still open when the repair is done, offered to Fuse once the work is over.
+        // What is still open when the repair is done, offered to Rebuild once the work is over.
         List<SceneObject>? stillOpen = null;
         string said = "";
 
@@ -10748,9 +10709,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                           + Environment.NewLine + Environment.NewLine
                         : "";
 
-                // Rebuild was named here as the way out. Fuse is offered instead, and opened on a
-                // yes: the same fresh surface, but by the winding number, which a hole in the
-                // model does not lead astray as it can the voxel fill Rebuild uses.
+                // Rebuild was only named here as the way out. It is offered, and opened on a yes.
                 stillOpen = targets;
                 said = $"This model has {worst.Describe().ToLowerInvariant()}, and repairing it would "
                     + "leave it worse than it is, so nothing has been changed." + Environment.NewLine + Environment.NewLine
@@ -10758,29 +10717,30 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     + "A mesh whose surface passes through itself has no well-defined inside, and "
                     + "patching it piece by piece tears more than it closes." + Environment.NewLine + Environment.NewLine
                     + alsoTried;
-                return;
             }
-
-            Undo.Execute(new ReplaceObjectsCommand("Repair", replaced, produced));
-            RefreshSelection();
-
-            Status = beyond == 0
-                ? $"Repaired {fixedUp} of {replaced.Count} object(s)"
-                : $"Repaired {fixedUp} object(s); {beyond} beyond mending and left alone";
-
-            // Said only when it did something. It is not a setting and not a choice, but it does
-            // explain why a repair that used to fail now takes longer and works.
-            if (byWindows > 0)
-                Status += byWindows == replaced.Count && replaced.Count == 1
-                    ? " - by Windows' own repair engine"
-                    : $" - {byWindows} of them by Windows' own repair engine";
-
-            var open = targets.Where(o => !replaced.Contains(o))
-                .Concat(produced.Where(o => !o.Mesh.CheckHealth().IsWatertight)).ToList();
-            if (open.Count > 0)
+            else
             {
-                stillOpen = open;
-                said = Status + "." + Environment.NewLine + Environment.NewLine;
+                Undo.Execute(new ReplaceObjectsCommand("Repair", replaced, produced));
+                RefreshSelection();
+
+                Status = beyond == 0
+                    ? $"Repaired {fixedUp} of {replaced.Count} object(s)"
+                    : $"Repaired {fixedUp} object(s); {beyond} beyond mending and left alone";
+
+                // Said only when it did something. It is not a setting and not a choice, but it does
+                // explain why a repair that used to fail now takes longer and works.
+                if (byWindows > 0)
+                    Status += byWindows == replaced.Count && replaced.Count == 1
+                        ? " - by Windows' own repair engine"
+                        : $" - {byWindows} of them by Windows' own repair engine";
+
+                var open = targets.Where(o => !replaced.Contains(o))
+                    .Concat(produced.Where(o => !o.Mesh.CheckHealth().IsWatertight)).ToList();
+                if (open.Count > 0)
+                {
+                    stillOpen = open;
+                    said = Status + "." + Environment.NewLine + Environment.NewLine;
+                }
             }
         }
         catch (Exception abort) when (WasAborted(abort))
@@ -10796,7 +10756,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             EndWork();
         }
 
-        if (stillOpen is not null) await OfferFuse(stillOpen, said);
+        if (stillOpen is not null) await OfferRebuild(stillOpen, said);
     }
 
     /// <summary>
@@ -11822,10 +11782,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Models, drawings and point clouds (*.stl;*.obj;*.3mf;*.glb;*.svg;*.las;*.3dfc)|*.stl;*.obj;*.3mf;*.glb;*.gltf;*.svg;*.las;*.laz;*.3dfc"
+            Filter = "Models, drawings, pictures and point clouds (*.stl;*.obj;*.3mf;*.step;*.glb;*.ply;*.svg;*.png;*.jpg;*.las;*.laz;*.3dfc)|*.stl;*.obj;*.3mf;*.step;*.stp;*.glb;*.gltf;*.ply;*.svg;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.las;*.laz;*.3dfc"
                    + "|STL (*.stl)|*.stl|Wavefront OBJ (*.obj)|*.obj|3MF, a project too (*.3mf)|*.3mf"
-                   + "|glTF, as AI model makers give (*.glb;*.gltf)|*.glb;*.gltf|SVG drawing (*.svg)|*.svg"
-                   + "|LiDAR point cloud, made into terrain (*.las)|*.las;*.laz"
+                   + "|STEP, from a CAD program (*.step;*.stp)|*.step;*.stp"
+                   + "|glTF, as AI model makers give (*.glb;*.gltf)|*.glb;*.gltf|PLY, as 3D scanners give (*.ply)|*.ply|SVG drawing (*.svg)|*.svg"
+                   + "|Picture (*.png;*.jpg;*.webp;*.bmp;*.gif;*.tif)|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff"
+                   + "|LiDAR point cloud, made into terrain (*.las;*.laz)|*.las;*.laz"
                    + $"|3DFastCraft project, before 4.3 (*{SceneSerializer.LegacyExtension})|*{SceneSerializer.LegacyExtension}",
             Title = "Import model",
             Multiselect = true
@@ -11844,12 +11806,68 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public void ImportFiles(IReadOnlyList<string> paths)
     {
+        if (paths.Any(StepFile.IsStep)) _ = ImportWithSteps(paths);
+        else ImportFiles(paths, new Dictionary<string, List<StepPart>>());
+    }
+
+    /// <summary>STEP files take seconds, in a program of their own, so they are read first with the window still alive and the way out open.</summary>
+    internal async Task ImportWithSteps(IReadOnlyList<string> paths)
+    {
+        if (IsBusy) return;
+        var read = new Dictionary<string, List<StepPart>>();
+        var token = StartWork($"Reading {Path.GetFileName(paths.First(StepFile.IsStep))}");
+        try
+        {
+            foreach (string path in paths.Where(StepFile.IsStep).Distinct()) read[path] = await StepFile.Read(path, token);
+        }
+        catch (Exception abort) when (WasAborted(abort))
+        {
+            Status = "Import stopped - nothing was added";
+            return;
+        }
+        catch (Exception ex)
+        {
+            Prompt.Show(ex.Message, "Could not import", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        finally
+        {
+            EndWork();
+        }
+        ImportFiles(paths, read);
+    }
+
+    /// <summary>The parts of a STEP file, together in the middle of the plate and standing on it: where a CAD program has its nought says nothing here. Several are an assembly.</summary>
+    private List<SceneObject> PartsOf(string path, IReadOnlyList<StepPart> parts, Func<string, string> naming)
+    {
+        string file = Path.GetFileNameWithoutExtension(path);
+        var objects = parts.Select(p => new SceneObject(naming(p.Name.Length > 0 ? p.Name : file), p.Mesh) { Colour = p.Colour ?? NextAutomaticColour() }.Centred()).ToList();
+
+        var box = objects.Select(o => o.WorldBounds).Aggregate(Bounds.Empty, (a, b) => a.Union(b));
+        if (!box.IsEmpty)
+            foreach (var o in objects) o.Position -= new Vector3(box.Center.X, box.Center.Y, box.Min.Z);
+
+        if (objects.Count > 1)
+        {
+            string name = parts.Select(p => p.Assembly).FirstOrDefault(a => a.Length > 0) ?? file;
+            var assembly = new Assembly(Scene.UniqueAssemblyName(name));
+            foreach (var o in objects) Membership.AtHome(assembly, o).ApplyTo(o);
+        }
+        return objects;
+    }
+
+    private void ImportFiles(IReadOnlyList<string> paths, IReadOnlyDictionary<string, List<StepPart>> steps)
+    {
         if (paths.Count == 0) return;
 
         try
         {
             var imported = new List<SceneObject>();
             var naming = Namer();
+            var foreign = new List<SceneObject>();
+            bool fromMetres = false;
+            Action? next = null;
+            bool pictures = false;
 
             foreach (string path in paths)
             {
@@ -11875,16 +11893,30 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                     // Colours are kept when the file has them: a part painted in 3D Builder or a
                     // slicer comes in the colour it was, and only an uncoloured one takes the next.
                     // The filament too: exporting what had just been imported put every part back on the first.
-                    foreach (var (name, mesh, colour, filament) in ThreeMf.Read(path))
+                    foreach (var (name, mesh, colour, filament) in ThreeMf.Read(path, out bool ours))
+                    {
                         imported.Add(new SceneObject(naming(name), mesh)
                         {
                             Colour = colour ?? NextAutomaticColour(),
                             Filament = filament
                         }.Centred());
+                        if (!ours) foreign.Add(imported[^1]);
+                    }
+                }
+                else if (steps.TryGetValue(path, out var parts))
+                {
+                    imported.AddRange(PartsOf(path, parts, naming));
                 }
                 else if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
                 {
                     imported.AddRange(ImportDrawing(path, naming));
+                }
+                else if (PictureReader.Reads(path))
+                {
+                    pictures = true;
+                    imported.AddRange(ImportPicture(path, naming, out var then));
+                    // One at a time: a second picture for another tool would only take the place of the first.
+                    next ??= then;
                 }
                 else if (extension.Equals(".las", StringComparison.OrdinalIgnoreCase)
                          || extension.Equals(".laz", StringComparison.OrdinalIgnoreCase))
@@ -11910,7 +11942,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 }
                 else
                 {
-                    var mesh = StlReader.Read(path);
+                    bool metres = false;
+                    var mesh = extension.Equals(".ply", StringComparison.OrdinalIgnoreCase) ? PlyReader.Read(path, out metres) : StlReader.Read(path);
+                    fromMetres |= metres;
                     imported.Add(new SceneObject(
                         naming(Path.GetFileNameWithoutExtension(path)), mesh)
                     {
@@ -11922,11 +11956,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             imported.RemoveAll(o => o.Mesh.TriangleCount == 0);
             if (imported.Count == 0)
             {
-                Status = "Nothing to import - the file contained no triangles";
+                if (next is not null) next();
+                else Status = pictures ? "Import stopped - nothing was added" : "Nothing to import - the file contained no triangles";
                 return;
             }
 
             string what = imported.Count == 1 ? "object" : "objects";
+            string placed = FromTheCorner(foreign) ? " - moved to the middle of the plate" : "";
+            if (fromMetres) placed += " - it was under 1 mm, so taken as meters";
 
             Undo.Execute(Added("Import", imported));
             RefreshSelection();
@@ -11936,13 +11973,33 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Status = triangles > 200_000
                 ? $"Imported {imported.Count} {what}, {triangles:N0} triangles - boolean operations on a mesh this dense will be slow"
                 : $"Imported {imported.Count} {what}, {triangles:N0} triangles";
-            Status += terrainNote;
+            Status += placed + terrainNote;
             terrainNote = "";
+            next?.Invoke();
         }
         catch (Exception ex)
         {
             Prompt.Show(ex.Message, "Could not import", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>
+    /// Puts parts from another program's 3MF in the middle of the plate, all by the same amount, when they
+    /// are placed by the corner of a bed. The format has it so, and slicers keep to it, while the middle is
+    /// nought here: a model from the middle of a 256 mm bed hung over the edge of the plate. What was drawn
+    /// round nought, or lies near it, was placed so by whoever made it and stays.
+    /// </summary>
+    private bool FromTheCorner(IReadOnlyList<SceneObject> parts)
+    {
+        var box = parts.Select(o => o.WorldBounds).Aggregate(Bounds.Empty, (a, b) => a.Union(b));
+        if (box.IsEmpty || box.Min.X < -0.01f || box.Min.Y < -0.01f) return false;
+
+        bool over = box.Max.X > PlateWidth / 2 || box.Max.Y > PlateDepth / 2;
+        bool farOff = box.Center.X > PlateWidth / 4 && box.Center.Y > PlateDepth / 4;
+        if (!over && !farOff) return false;
+
+        foreach (var o in parts) o.Position -= new Vector3(box.Center.X, box.Center.Y, 0);
+        return true;
     }
 
     /// <summary>The last drawing import's settings, so a second drawing to match starts at the same size.</summary>

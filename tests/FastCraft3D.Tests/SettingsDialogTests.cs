@@ -94,22 +94,22 @@ public class SettingsDialogTests
         Assert.Equal(3, saved);
     });
 
-    /// <summary>A file from before there were any has no word on them, and they are to show.</summary>
+    /// <summary>Off for somebody new, and in a file that has no word on them or the word they had while they were on.</summary>
     [Fact]
-    public void SizeLabelsShowUntilTurnedOffAndStayOff() => WithDialog((dialog, model) =>
+    public void SizeLabelsAreOffUntilTurnedOnAndStayOn() => WithDialog((dialog, model) =>
     {
-        Assert.True(model.ShowSizeLabels);
+        Assert.False(model.ShowSizeLabels);
         ((TabControl)dialog.FindName("Pages")).SelectedIndex = 1;
         Settle();
         var labels = All<CheckBox>(dialog).Single(c => AutomationProperties.GetAutomationId(c) == "SettingsSizeLabels");
-        Assert.True(labels.IsChecked);
-        labels.IsChecked = false;
+        Assert.False(labels.IsChecked);
+        labels.IsChecked = true;
 
         var next = new MainViewModel();
         next.ApplySettings(model.Remembered);
-        Assert.False(next.ShowSizeLabels);
-        next.ApplySettings(System.Text.Json.JsonSerializer.Deserialize<RememberedSettings>("{}"));
         Assert.True(next.ShowSizeLabels);
+        next.ApplySettings(System.Text.Json.JsonSerializer.Deserialize<RememberedSettings>("{\"HideSizeLabels\":false}"));
+        Assert.False(next.ShowSizeLabels);
     });
 
     [Fact]

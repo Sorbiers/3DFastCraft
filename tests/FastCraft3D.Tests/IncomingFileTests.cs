@@ -33,6 +33,8 @@ public class IncomingFileTests : IDisposable
     {
         Assert.True(IncomingFiles.Understood("part.stl"));
         Assert.True(IncomingFiles.Understood("part.obj"));
+        Assert.True(IncomingFiles.Understood("logo.png"));
+        Assert.True(IncomingFiles.Understood("scan.ply"));
         Assert.True(IncomingFiles.Understood("house.3dfc"));
     }
 
@@ -47,7 +49,7 @@ public class IncomingFileTests : IDisposable
     [Fact]
     public void AnythingElseIsNot()
     {
-        Assert.False(IncomingFiles.Understood("photo.jpg"));
+        Assert.False(IncomingFiles.Understood("notes.txt"));
         Assert.False(IncomingFiles.Understood("notes"));
         Assert.False(IncomingFiles.Understood("archive.stl.zip"));
     }
@@ -65,10 +67,10 @@ public class IncomingFileTests : IDisposable
     {
         string model = Make("part.stl");
         string project = Make("house.3dfc");
-        Make("photo.jpg");
+        Make("notes.txt");
 
         var wanted = IncomingFiles.Wanted(
-            [project, model, Path.Combine(folder, "photo.jpg"), Path.Combine(folder, "gone.stl")]);
+            [project, model, Path.Combine(folder, "notes.txt"), Path.Combine(folder, "gone.stl")]);
 
         Assert.Equal([project, model], wanted);
     }

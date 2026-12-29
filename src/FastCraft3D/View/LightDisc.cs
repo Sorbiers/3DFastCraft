@@ -48,13 +48,20 @@ public sealed class LightDisc : FrameworkElement
         set => SetValue(FollowsViewProperty, value);
     }
 
-    private static readonly Brush Dome = new SolidColorBrush(Color.FromRgb(0xFA, 0xFC, 0xFF));
-    private static readonly Pen Rim = new(new SolidColorBrush(Color.FromRgb(0xB8, 0xD2, 0xF0)), 1);
-    private static readonly Pen Guide = new(new SolidColorBrush(Color.FromRgb(0xDD, 0xE6, 0xF2)), 1);
-    private static readonly Pen Ray = new(new SolidColorBrush(Color.FromArgb(0x90, 0xE0, 0x9A, 0x10)), 1.5);
-    private static readonly Brush Sun = new SolidColorBrush(Color.FromRgb(0xF5, 0xB8, 0x22));
-    private static readonly Pen SunEdge = new(new SolidColorBrush(Color.FromRgb(0xB0, 0x78, 0x00)), 1);
-    private static readonly Brush Label = new SolidColorBrush(Color.FromRgb(0x8A, 0x90, 0x98));
+    private static readonly Brush Dome = Frozen(new SolidColorBrush(Color.FromRgb(0xFA, 0xFC, 0xFF)));
+    private static readonly Pen Rim = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xB8, 0xD2, 0xF0)), 1));
+    private static readonly Pen Guide = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xDD, 0xE6, 0xF2)), 1));
+    private static readonly Pen Ray = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0xE0, 0x9A, 0x10)), 1.5));
+    private static readonly Brush Sun = Frozen(new SolidColorBrush(Color.FromRgb(0xF5, 0xB8, 0x22)));
+    private static readonly Pen SunEdge = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xB0, 0x78, 0x00)), 1));
+    private static readonly Brush Label = Frozen(new SolidColorBrush(Color.FromRgb(0x8A, 0x90, 0x98)));
+
+    /// <summary>Shared by every dial there is, and a scene worked on from a browser is on a thread of its own.</summary>
+    private static T Frozen<T>(T shared) where T : Freezable
+    {
+        shared.Freeze();
+        return shared;
+    }
 
     public LightDisc()
     {

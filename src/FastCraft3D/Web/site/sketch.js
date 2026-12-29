@@ -125,6 +125,11 @@ export class SketchPad {
     };
     line([[-1000, 0], [1000, 0]], { class: 'axis-x' });
     line([[0, -1000], [0, 1000]], { class: 'axis-y' });
+    // Every triangle in one path, or the browser would show the seams between them.
+    const corners = (now.surface ?? []).map(p => this.seen(p));
+    if (corners.length && corners.every(p => p)) make('path', { class: 'surface', fill: now.surfaceColour, d: corners.map((p, i) =>
+      `${i % 3 ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}${i % 3 === 2 ? 'Z' : ''}`).join('') }, this.layer);
+    for (const [x1, y1, x2, y2] of now.face ?? []) line([[x1, y1], [x2, y2]], { class: 'face' });
     for (const loop of now.loops) line(loop, { class: 'outline', closed: 1 });
     line(now.chain, { class: 'drawing' });
     for (const [x1, y1, x2, y2] of now.pending) line([[x1, y1], [x2, y2]], { class: 'pending' });

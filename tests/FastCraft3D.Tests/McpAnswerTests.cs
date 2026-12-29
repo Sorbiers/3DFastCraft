@@ -143,7 +143,7 @@ public class McpArgumentTests
     {
         foreach (var (command, wrong, says) in new[]
         {
-            ("insert", "Dodecahedron", "Tetrahedron"), ("insert", "", "Cube"), ("insert", "3", "Cube"),
+            ("insert", "Banana", "Tetrahedron"), ("insert", "", "Cube"), ("insert", "3", "Cube"),
             ("mirror", "W", "X, Y, Z"), ("align", "X", "X:Centre"), ("align", "X:Sideways", "Distribute"),
             ("duplicate", "there", "InPlace"), ("dropdown", "far", "Overlap"), ("sketch", "Blob", "Rectangle"),
             ("colour", "red", "#RRGGBB"), ("plate", "0", "1 to 99"), ("filament", "seventeen", "1 to 16"),

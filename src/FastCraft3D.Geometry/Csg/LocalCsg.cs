@@ -76,7 +76,56 @@ public static class LocalCsg
         var result = ManifoldCsg.Apply(solid, tool, op, token);
         if (result is null) return null;
 
-        return result.TriangleCount == 0 || result.CheckHealth().IsWatertight ? result : null;
+        return result.TriangleCount == 0 || result.CheckHealth().IsWatertight ? result : Nudged(solid, tool, op, token);
+    }
+
+    /// <summary>
+    /// How far a tool that all but touches the solid is moved to settle whether it does. Well over the tenth of a
+    /// micron two corners are taken for one at, and far under anything a printer can show.
+    /// </summary>
+    private const float Nudge = 0.002f;
+
+    /// <summary>
+    /// The boolean again with the tool moved two microns, for two solids that meet a hair off exactly.
+    ///
+    /// A cone aligned on an hourglass of the same rim ends a hundred-thousandth of a millimetre above it, or below:
+    /// to Manifold two rims, to every check afterwards one, with four faces on each edge. That was refused, rightly,
+    /// and went to the BSP engine, which on twenty thousand curved triangles had not finished in minutes.
+    ///
+    /// Which way matters. Moved apart, a union is still two solids and a cut leaves a skin two microns thick, so of
+    /// the ways that come out closed, the one kept is that which joined them, or cut the most away - but not one that
+    /// shaves a rim off as a loose ring a micron or two high, while another way leaves none. An intersection
+    /// is left alone: two that only touch have nothing in common, and moved together they would have a sliver.
+    /// </summary>
+    private static Mesh? Nudged(Mesh solid, Mesh tool, BooleanOp op, CancellationToken token)
+    {
+        if (op == BooleanOp.Intersect) return null;
+
+        Mesh? best = null;
+        double least = double.MaxValue;
+        int apart = op == BooleanOp.Union ? MeshComponents.Count(solid) + MeshComponents.Count(tool) : 0;
+        foreach (var way in new[] { -Vector3.UnitZ, Vector3.UnitZ, -Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY, Vector3.UnitY })
+        {
+            token.ThrowIfCancellationRequested();
+            var moved = MeshTransform.Transformed(tool, Matrix4x4.CreateTranslation(way * Nudge));
+            if (ManifoldCsg.Apply(solid, moved, op, token) is not { } made || !made.CheckHealth().IsWatertight) continue;
+
+            var pieces = MeshComponents.Split(made);
+            if (op == BooleanOp.Union && pieces.Count < apart) return made;
+
+            double cost = op == BooleanOp.Union ? pieces.Count : made.ComputeSignedVolume();
+            if (pieces.Any(IsShaving)) cost += Math.Abs(solid.ComputeSignedVolume());
+            if (cost >= least) continue;
+            (best, least) = (made, cost);
+        }
+
+        return best;
+    }
+
+    private static bool IsShaving(Mesh piece)
+    {
+        var size = piece.ComputeBounds().Size;
+        return MathF.Min(size.X, MathF.Min(size.Y, size.Z)) < 2f * Nudge;
     }
 
     /// <summary>

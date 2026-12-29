@@ -33,6 +33,15 @@ public sealed partial class MainViewModel
 
     public IReadOnlyList<Generator> Generators => GeneratorRegistry.All;
 
+    /// <summary>
+    /// Puts an entry that opens a tool of its own under Recently used. Those do not come through InsertGenerated,
+    /// which does it for all the others, and so were never there however often they were used.
+    /// </summary>
+    private void UsedFromLibrary(string id)
+    {
+        if (!LeavesTheComputerAlone) LibraryMemory.Shared.Used(id);
+    }
+
     /// <summary>Opens the catalogue in the side panel, and the generator chosen from it.</summary>
     public System.Windows.Input.ICommand OpenLibraryCommand =>
         openLibrary ??= Track(RelayCommand.Simple(OpenLibrary));
@@ -53,6 +62,7 @@ public sealed partial class MainViewModel
             // An entry for a tool of the app's own opens the tool, not a panel of numbers.
             if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "lithophane" }) InsertLithophaneCommand.Execute(null);
             else if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "terrain" }) ChooseTerrain();
+            else if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "house-plan" }) InsertHousePlan();
             else if (p is Generator generator) InsertGenerated(generator);
         }));
 
@@ -69,7 +79,19 @@ public sealed partial class MainViewModel
         : SelectedAssembly is { } assembly ? MadeParts(assembly).FirstOrDefault(o => o.Recipe is not null)
         : null;
 
-    private Printer CurrentPrinter => printer ??= PrinterProfile.Load();
+    /// <summary>
+    /// The settings of one part, whatever it stands in. A click on a door picks the house it is in, and from there
+    /// the door itself was only to be had by finding it in the list.
+    /// </summary>
+    internal void EditSettingsOf(SceneObject part)
+    {
+        if (part.Recipe is null || IsBusy) return;
+        Scene.SelectOnly(part);
+        RefreshSelection();
+        EditGeneratedCommand.Execute(null);
+    }
+
+    internal Printer CurrentPrinter => printer ??= PrinterProfile.Load();
 
     /// <summary>
     /// Shows the catalogue and leaves it open rather than waiting on it: it only lists things, so
@@ -78,7 +100,8 @@ public sealed partial class MainViewModel
     /// </summary>
     private void OpenLibrary()
     {
-        if (openPanel is { HoldsScene: false }) return;
+        if (openPanel is { Content: LibraryView }) return;
+        if (openPanel is { HoldsScene: false } other) other.Close();
 
         var view = new LibraryView(GeneratorRegistry.All.Where(g => g.Listed).ToList(), LibraryMemory.Shared, LibraryPictures.Shared)
         {
@@ -395,7 +418,17 @@ public sealed partial class MainViewModel
         {
             var world = target.ToWorldMesh();
             var cutterWorld = cutter.ToWorldMesh();
-            var result = await Task.Run(() => MeshHealer.Heal(LocalCsg.Subtract(world, cutterWorld, token), token: token).Mesh);
+            var result = await Task.Run(() =>
+            {
+                var made = LocalCsg.Subtract(world, cutterWorld, token);
+                return Joining.Missed(world, cutterWorld, made, token) ? null : MeshHealer.Heal(made, token: token).Mesh;
+            });
+
+            if (result is null)
+            {
+                Status = $"The {cutter.Name} does not reach {target.Name} - nothing was changed";
+                return;
+            }
 
             if (result.TriangleCount == 0 || !result.CheckHealth().IsWatertight)
             {
@@ -522,7 +555,7 @@ public sealed partial class MainViewModel
             // none, and the bar under the view goes with them rather than staying on to move nothing.
             if (!alone) HoldPreview(shown[0], panelView is { Resizable: true } && action == "Insert");
             else ReleasePreview();
-        }, action, notice);
+        }, action, notice, keepsSize: action == "Apply");
         panelView = view;
         sizing = view;
 
@@ -850,6 +883,10 @@ public sealed partial class MainViewModel
             : made.Parts.Select(p => members.FirstOrDefault(m => m.Recipe?.Role == p.Role)).FirstOrDefault(m => m is not null);
         Vector3? together = first is null ? null : Vector3.Transform(first.Recipe?.Origin ?? Vector3.Zero, first.Transform);
 
+        // What the set gains is printed where the set is. The glass of a door laid flat went to the first plate, off
+        // the door's own, and was left out when that plate was printed.
+        int plate = (first ?? members.FirstOrDefault())?.Plate ?? 1;
+
         for (int i = 0; i < made.Parts.Count; i++)
         {
             var part = made.Parts[i];
@@ -863,6 +900,7 @@ public sealed partial class MainViewModel
             var o = new SceneObject(old?.Name ?? part.Name, at is { } m ? MeshTransform.Transformed(part.Mesh, m) : part.Mesh)
             {
                 Colour = old?.Colour ?? part.Colour ?? nextColour(),
+                Plate = plate,
                 Filament = part.Filament > 0 ? part.Filament : 1,
                 Anchors = part.Anchors is not { Count: > 0 } marked ? []
                     : at is { } moved ? marked.Select(a => a.Through(moved)).ToList() : marked.ToList(),

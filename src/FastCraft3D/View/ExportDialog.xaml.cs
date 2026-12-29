@@ -137,7 +137,7 @@ public partial class ExportDialog : Window
     {
         if (ExportComposer.Subjects(scene, CurrentOptions()).Count == 0)
         {
-            MessageBox.Show(this, "There is nothing on the plate to export.",
+            Prompt.Show("There is nothing on the plate to export.",
                 "Export", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }

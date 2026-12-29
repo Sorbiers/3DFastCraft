@@ -76,6 +76,10 @@ public partial class MainViewModel
     {
         Raise(nameof(HasSurfaceInfo));
         Raise(nameof(SurfaceFacts));
+        Raise(nameof(SurfaceDetails));
+        Raise(nameof(SurfaceOf));
+        Raise(nameof(SurfaceMeasure));
+        Raise(nameof(SurfaceFacing));
         SurfaceInfoChanged?.Invoke();
     }
 

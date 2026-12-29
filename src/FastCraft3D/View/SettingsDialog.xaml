@@ -117,12 +117,22 @@
                                   AutomationProperties.AutomationId="SettingsUnits" />
                     </view:SettingRow>
                     <view:SettingRow Title="Theme" Hint="Light, dark, or whichever Windows has its apps in.">
-                        <ComboBox ItemsSource="{Binding ThemeNames}" SelectedItem="{Binding ThemeName, Mode=TwoWay}"
+                        <ComboBox view:Lang.As="theme" ItemsSource="{Binding ThemeNames}" SelectedItem="{Binding ThemeName, Mode=TwoWay}"
                                   AutomationProperties.AutomationId="SettingsTheme" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Language" Hint="Each language is a file in the Languages folder beside the app, to correct or to add to.">
+                        <ComboBox ItemsSource="{Binding LanguageNames, Mode=OneTime}" SelectedItem="{Binding LanguageName, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="SettingsLanguage" />
                     </view:SettingRow>
                     <view:SettingRow Title="Mode" Hint="{Binding UiMode.Hint}">
                         <ComboBox ItemsSource="{Binding UiModes}" SelectedItem="{Binding UiMode, Mode=TwoWay}" DisplayMemberPath="Name"
                                   AutomationProperties.AutomationId="SettingsMode" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Show operation confirmation" Hint="What was just done, in green in the top left corner of the view for ten seconds, as well as in the status bar. What could not be done is always shown there, in orange or red.">
+                        <CheckBox IsChecked="{Binding ShowConfirmations, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsConfirmations" />
+                    </view:SettingRow>
+                    <view:SettingRow Title="Show tool guide messages" Hint="What a tool asks you to do next, in blue in the top left corner of the view, as well as in the status bar">
+                        <CheckBox IsChecked="{Binding ShowGuides, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsGuides" />
                     </view:SettingRow>
                     <view:SettingRow Title="New projects"
                                      Hint="A project file (.3dfp) is a second copy beside the .3mf. It keeps the view and the history, and brings the project back if a slicer saves over the .3mf.">

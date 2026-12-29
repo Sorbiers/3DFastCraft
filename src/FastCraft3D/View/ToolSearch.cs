@@ -36,9 +36,10 @@ public static class ToolSearch
         ["Insert/Torus"] = ("ring, donut, doughnut, hoop, new shape", null),
         ["Insert/Hexagon"] = ("six sides, hex, nut, prism, new shape", null),
         ["Insert/Tetrahedron"] = ("triangle pyramid, four sides, new shape", null),
+        ["Insert/Shape..."] = ("ready made shapes, star, heart, arrow, egg, cove, molding, fillet strip, flared cone, curved cone, trumpet, hourglass, hyperboloid, handle, file handle, knife handle, spring, coil, helix, twisted column, brilliant, diamond, gem, crystal, octahedron, dodecahedron, icosahedron, dice, die, rounded cube, spinning top, toy, wave, wavy, ribbon, polyhedron, knot, moebius, mobius strip, new shape", "Shapes"),
         ["Insert/Custom"] = ("rounded box, rounded cube, smoother cylinder, segments, half sphere", "Custom shape"),
         ["Insert/Text"] = ("letters, words, writing, name tag, sign, label, font, keychain", null),
-        ["Insert/Sketch"] = ("draw, drawing, outline, extrude, revolve, lathe, freehand, profile, polygon", null),
+        ["Insert/Sketch"] = ("draw, drawing, outline, extrude, revolve, lathe, freehand, profile, polygon, picture under, background picture, reference image, trace, trace a photo, vectorize, vectorise, logo to outline, floor plan, house plan, home plan, walls, rooms", null),
         ["Insert/Import"] = ("open file, load, stl, obj, 3mf, glb, bring in, download", null),
         ["Insert/Library"] = ("ready made, catalogue, templates, presets, generators", null),
 
@@ -58,8 +59,8 @@ public static class ToolSearch
         ["Edit/Taper"] = ("narrow, thinner at the top, slope, flare, draft", null),
         ["Edit/Bend"] = ("curve, arch, hook, bow", null),
         ["Edit/Simplify"] = ("reduce triangles, fewer triangles, smaller file, decimate, low poly, too many triangles, slow", null),
-        ["Edit/Smooth"] = ("soften, polish, facets, rough, lumpy, scan", null),
         ["Edit/Grow / Shrink"] = ("offset, thicker, thinner, wall thickness, clearance, tolerance, inflate, expand", null),
+        ["Edit/Stretch"] = ("longer, shorter, lengthen, shorten, extend, elongate, make bigger without scaling, too short, too small, resize a case", null),
         ["Edit/Trim"] = ("cut edge, shave, crop, outer edge", null),
         ["Edit/Hollow"] = ("empty inside, shell, walls, thin walls, save plastic, save filament, vase", null),
         ["Edit/Extrude down"] = ("flat bottom, flat base, base, fill under, ragged bottom, pull down", null),
@@ -99,7 +100,7 @@ public static class ToolSearch
         ["Tools/Edit hole"] = ("move hole, change hole, resize hole, bigger hole, smaller hole, remove hole, fill hole, close hole", null),
         ["Tools/Keyhole"] = ("hang on the wall, wall mount, picture hook, hanger", null),
         ["Tools/Repair"] = ("fix, broken, mend, not watertight, errors, holes in the mesh, not manifold, open edges", null),
-        ["Tools/Rebuild"] = ("remesh, clean up, fix badly broken, flatten faces, messy triangles", null),
+        ["Tools/Rebuild"] = ("fuse, make printable, remesh, clean up, fix badly broken, merge failed, join torn, one solid, voxel, stubborn, ai model, scan, figure, ready to print, flat base, flatten faces, messy triangles", null),
         ["Print/Print check"] = ("will it print, can it print, ready to print, is it printable, check before printing, problems, validate, what is wrong", null),
         ["Tools/Emboss"] = ("engrave, raised letters, write on, text on, logo, picture on, svg, carve letters, stamp", null),
         ["Tools/Texture"] = ("pattern, knurl, grip, honeycomb, bricks, wood grain, tiles, rough surface, bumpy, ribs", null),
@@ -111,8 +112,7 @@ public static class ToolSearch
         ["Tools/Voronoi"] = ("web, openwork, lattice, organic holes, cells, lamp", null),
         ["Tools/Cladding"] = ("brick wall, stone wall, logs, siding, house walls", null),
         ["Tools/Studs"] = ("bricks, planks, tiles, grain", null),
-        ["Tools/Make printable"] = ("ai model, scan, figure, ready to print, flat base, prepare", null),
-        ["Tools/Fuse"] = ("merge failed, join torn, one solid, voxel, stubborn", null),
+        ["Tools/Melt"] = ("smooth, soften, polish, facets, rough, lumpy, scan, round all edges, blend, smooth joint, smooth merge, soft merge, clay, organic, metaball, fillet between parts, knob, nose", null),
         ["Tools/Mold"] = ("mould, silicone, casting, cast, pour", null),
         ["Tools/Split to fit"] = ("too big to print, too large for the plate, cut into pieces, several plates, big model, slice up", null),
         ["Tools/Kit sprue"] = ("model kit, frame, runner, snap off", null),
@@ -169,6 +169,10 @@ public static class ToolSearch
         Everyday.TryGetValue(id, out var known)
             ? new(id, known.Label ?? label, where, tip, known.Words)
             : new(id, label, where, tip, "");
+
+    /// <summary>The tool to be found by what it is called on the screen as well, when that is not English.</summary>
+    public static FoundTool In(FastCraft3D.Io.Phrases? language, FoundTool tool) => language is null ? tool
+        : tool with { Words = $"{tool.Words}, {language.Of(tool.Label)}", Tip = $"{tool.Tip} {language.Of(tool.Tip)}" };
 
     /// <summary>The tools that answer to what was typed, the likeliest first. All of them, in their own order, for nothing.</summary>
     public static IReadOnlyList<FoundTool> Find(string? typed, IReadOnlyList<FoundTool> tools)

@@ -461,6 +461,22 @@ public sealed class Sketch
         return (Loops.Count - mark, leftOut);
     }
 
+    /// <summary>Takes finished outlines away, wherever among the others they are. Undo goes on taking back the rest as they came.</summary>
+    public void Remove(IReadOnlyCollection<List<Vector2>> outlines)
+    {
+        for (int i = Loops.Count - 1; i >= 0; i--)
+        {
+            if (!outlines.Any(o => ReferenceEquals(o, Loops[i]))) continue;
+            Loops.RemoveAt(i);
+            for (int m = 0; m < loopMarks.Count; m++)
+                if (loopMarks[m] > i) loopMarks[m]--;
+        }
+
+        // Of outlines added together and gone together, nothing is left to take back.
+        for (int m = loopMarks.Count - 1; m >= 0; m--)
+            if (loopMarks[m] >= (m + 1 < loopMarks.Count ? loopMarks[m + 1] : Loops.Count)) loopMarks.RemoveAt(m);
+    }
+
     /// <summary>Forgets the outline being drawn.</summary>
     public void DropChain()
     {

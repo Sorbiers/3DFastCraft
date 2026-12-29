@@ -519,6 +519,9 @@ public class WebInterfaceTests
         Assert.Equal(before, Assert.Single(one.Objects).GetProperty("m").ToString());
         Assert.Equal(HttpStatusCode.UnsupportedMediaType,
             (await http.PostAsync($"/api/import/{scene}?name=..%2F..%2Fevil.exe", new ByteArrayContent([1]))).StatusCode);
+        // Read with a dialog on the server's screen, or by a program that is done after the file is gone.
+        foreach (string name in new[] { "survey.laz", "motor.step" })
+            Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await http.PostAsync($"/api/import/{scene}?name={name}", new ByteArrayContent([1]))).StatusCode);
     });
 
     [Fact]
@@ -559,7 +562,7 @@ public class WebInterfaceTests
         string before = string.Join(';', one.Objects.Select(o => o.GetProperty("m").ToString() + o.GetProperty("tris")));
 
         foreach (string tool in new[] { "simplify", "smooth", "hollow", "split", "extrude", "measure", "emboss", "texture", "cladding", "hole", "text",
-            "keyhole", "round", "twist", "taper", "bend", "grow", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild",
+            "keyhole", "round", "twist", "taper", "bend", "grow", "stretch", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild", "fuse", "printable", "melt",
             "lay", "bestface", "alignface", "centreface", "distribute", "pivot", "sketch", "splitconnect", "splitfit", "studs", "surface" })
         {
             bool two = tool is "cornertabs" or "sprue" or "distribute";
@@ -600,6 +603,19 @@ public class WebInterfaceTests
         await one.Until(s => s.GetProperty("objects").GetArrayLength() > 0);
         await one.Set("Insert", "", s => Browser.IsDone(s) && s.GetProperty("objects").GetArrayLength() > 0);
         Assert.Contains(one.Objects, o => o.GetProperty("made").GetBoolean());
+    });
+
+    [Fact]
+    public Task AReadyMadeShapeHasAPictureAndIsPutOnThePlateByItsName() => WithServer(async host =>
+    {
+        using var http = Client(host);
+        await using var one = await Browser.Open(host, await NewScene(http));
+        var picture = await http.GetAsync("/api/shape/MobiusStrip");
+        Assert.Equal("image/png", picture.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await http.GetAsync("/api/shape/Banana")).StatusCode);
+
+        await one.Run("insert", "MobiusStrip");
+        Assert.Contains(one.Objects, o => o.GetProperty("name").GetString() == "Möbius strip");
     });
 
     [Fact]

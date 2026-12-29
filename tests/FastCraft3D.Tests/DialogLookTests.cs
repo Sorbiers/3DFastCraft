@@ -40,7 +40,10 @@ public class DialogLookTests
         [typeof(ExportSessionDialog)] = () => new ExportSessionDialog(12),
         [typeof(FeedbackDialog)] = () => new FeedbackDialog("Advanced"),
         [typeof(FilamentsDialog)] = () => new FilamentsDialog([new(new Vector3(1, 0, 0), "PLA red"), new(new Vector3(0, 0, 1), "PETG blue")]),
+        [typeof(HousePlanDialog)] = () => HousePlanDialogTests.Open(HousePlanTests.House()),
         [typeof(ModeDialog)] = () => new ModeDialog(),
+        [typeof(PartStyleDialog)] = () => new PartStyleDialog(new FastCraft3D.Generators.Buildings.Window(), new FastCraft3D.Generators.Buildings.Window().Defaults(), GeneratorContext.Default, "For all the windows of the house."),
+        [typeof(PictureImportDialog)] = () => PictureImportTests.Open(PictureTraceTests.Disc(20, 230)),
         [typeof(PlatesDialog)] = () => new PlatesDialog(PlateOverview.Of(PlatesTests.Several(), new(200, 200, 200)), new(200, 200, 200), 2, mm => $"{mm:0.#} mm"),
         [typeof(PrinterProfilesDialog)] = () => new PrinterProfilesDialog(new PrinterProfiles([Printer.Default with { Name = "PLA" }], "PLA")),
         [typeof(ProjectDialog)] = () => new ProjectDialog("House", "3 objects\n120 x 80 x 40 mm", "For the garden", "House.3dfp", true, null),
@@ -52,6 +55,7 @@ public class DialogLookTests
             TerrainOptions.Default with { Width = 300 }, (250, 210)),
         [typeof(ToolFinder)] = () => new ToolFinder([new(new("a", "Hole", "Tools", "Cut a screw hole", ""), null, () => true, () => { }), new(new("b", "Round", "Tools", "Round the edges", ""), null, () => true, () => { })], []),
         [typeof(VersionNameDialog)] = () => new VersionNameDialog(),
+        [typeof(SheetTextDialog)] = () => new SheetTextDialog(new Dictionary<FastCraft3D.Geometry.Drawings.SheetField, string> { [FastCraft3D.Geometry.Drawings.SheetField.Material] = "PETG" }),
     };
 
     // Each wants a file or a server of its own, or is looked at elsewhere.

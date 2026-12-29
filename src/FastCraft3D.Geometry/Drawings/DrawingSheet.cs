@@ -13,6 +13,22 @@ public enum Projection
     ThirdAngle
 }
 
+/// <summary>Whose rules the page is drawn by.</summary>
+public enum DrawingStandard
+{
+    /// <summary>The app's own page: any paper, any scale, a small title block.</summary>
+    Plain,
+
+    /// <summary>The Russian ESKD: GOST 2.104 for the frame and the title block, 2.302 scales, 2.303 lines, 2.305 views, 2.307 dimensions.</summary>
+    Eskd
+}
+
+/// <summary>The places for text on an ESKD sheet, in the order they are asked for.</summary>
+public enum SheetField
+{
+    Designation, Material, Organization, DrawnBy, CheckedBy, ProductionCheck, StandardsCheck, ApprovedBy, Date, Letter, Mass, Sheet, Sheets, Notes
+}
+
 /// <summary>How a dimension reads when the model stands for something a different size.</summary>
 public enum ScaleFormat
 {
@@ -65,6 +81,32 @@ public sealed record DrawingOptions
     /// <summary>Leave off a dimension whose figure would land on one already drawn.</summary>
     public bool HideOverlaps { get; init; }
 
+    public DrawingStandard Standard { get; init; } = DrawingStandard.Plain;
+
+    /// <summary>What is written on an ESKD sheet besides the part's name. What is not here is left to be filled in by hand.</summary>
+    public IReadOnlyDictionary<SheetField, string> Texts { get; init; } = new Dictionary<SheetField, string>();
+
+    public string TextOf(SheetField field) => Texts.TryGetValue(field, out var text) ? text.Trim() : "";
+
+    /// <summary>The notes over the title block, a line each.</summary>
+    public IReadOnlyList<string> NoteLines =>
+        TextOf(SheetField.Notes) is { Length: > 0 } notes ? notes.ReplaceLineEndings("\n").Split('\n').Take(MostNoteLines).ToList() : [];
+
+    public const int MostNoteLines = 12;
+
+    /// <summary>
+    /// As the standard has it, whatever else was asked: ESKD wants the first angle, a scale from its
+    /// own list, and millimetres with nothing after the figure.
+    /// </summary>
+    public DrawingOptions Settled() => Standard != DrawingStandard.Eskd ? this : this with
+    {
+        Projection = Projection.FirstAngle,
+        FillPage = false,
+        UnitLabel = "mm",
+        UnitMillimetres = 1f,
+        ScaleFormat = ScaleFormat.ModelOnly
+    };
+
     /// <summary>
     /// What the title block's UNITS cell says: <see cref="UnitLabel"/> for a dimension written in
     /// it, plain or with the real size beside it - but once the real size leads or stands alone, a
@@ -99,7 +141,12 @@ public sealed record Dimension(Vector2 From, Vector2 To, Vector2 Offset, string 
 /// <param name="Scale">Paper millimetres to a model millimetre.</param>
 public sealed record SheetLayout(
     Vector2 Paper, float Scale, string ScaleText, List<PlacedView> Views, List<Dimension> Dimensions,
-    Vector2 TitleCorner, Vector2 TitleSize);
+    Vector2 TitleCorner, Vector2 TitleSize)
+{
+    /// <summary>The frame's lower left and upper right corners.</summary>
+    public Vector2 FrameMin { get; init; } = new(DrawingSheet.Margin);
+    public Vector2 FrameMax { get; init; } = Paper - new Vector2(DrawingSheet.Margin);
+}
 
 /// <summary>
 /// Lays three views of a part out on a page, as an engineering drawing is laid out: the front, the
@@ -141,10 +188,40 @@ public static class DrawingSheet
     /// </summary>
     public const float Coincide = 0.02f;
 
+    // GOST 2.104, form 1. The wide side of the frame is where the sheets are bound.
+    public const float EskdBinding = 20f, EskdMargin = 5f, EskdTitleWidth = 185f, EskdTitleHeight = 55f;
+
+    /// <summary>From one line of the notes over the title block to the next.</summary>
+    public const float EskdNoteLine = 7f;
+
+    /// <summary>The box in the top corner with the designation upside down.</summary>
+    public const float EskdCornerWidth = 70f, EskdCornerHeight = 14f;
+
+    /// <summary>GOST 2.307 wants 10 mm from the outline to the first dimension line, and 7 or more between one and the next.</summary>
+    public const float EskdDimensionOffset = 10f, EskdDimensionStep = 8f;
+
+    /// <summary>GOST 2.302, the largest first.</summary>
+    private static readonly float[] EskdScales =
+        [100f, 50f, 40f, 20f, 10f, 5f, 4f, 2.5f, 2f, 1f, 1f / 2f, 1f / 2.5f, 1f / 4f, 1f / 5f, 1f / 10f, 1f / 15f, 1f / 20f, 1f / 25f, 1f / 40f, 1f / 50f,
+         1f / 75f, 1f / 100f, 1f / 200f, 1f / 400f, 1f / 500f, 1f / 800f, 1f / 1000f];
+
+    /// <summary>The page the way round the standard has it: ESKD's title block runs along the short side of an A4, which therefore stands.</summary>
+    public static Vector2 PaperFor(DrawingStandard standard, Vector2 paper) =>
+        standard == DrawingStandard.Eskd && MathF.Max(paper.X, paper.Y) < 300f ? new(MathF.Min(paper.X, paper.Y), MathF.Max(paper.X, paper.Y)) : paper;
+
     private static readonly float[] Scales = [20f, 10f, 5f, 2f, 1f, 1f / 2f, 1f / 5f, 1f / 10f, 1f / 20f, 1f / 50f, 1f / 100f, 1f / 200f, 1f / 500f, 1f / 1000f];
 
     public static SheetLayout Layout(IReadOnlyDictionary<DrawingView, ViewLines> views, Vector2 paper, DrawingOptions options)
     {
+        options = options.Settled();
+        bool eskd = options.Standard == DrawingStandard.Eskd;
+        paper = PaperFor(options.Standard, paper);
+
+        var frameMin = eskd ? new Vector2(EskdBinding, EskdMargin) : new Vector2(Margin);
+        var frameMax = paper - new Vector2(eskd ? EskdMargin : Margin);
+        var title = eskd ? new Vector2(EskdTitleWidth, EskdTitleHeight) : new Vector2(TitleWidth, TitleHeight);
+        float offset = eskd ? EskdDimensionOffset : DimensionOffset, step = eskd ? EskdDimensionStep : DimensionOffset;
+
         ViewLines? Get(DrawingView view) =>
             views.TryGetValue(view, out var lines) && (view != DrawingView.Isometric || options.Isometric) ? lines : null;
 
@@ -179,23 +256,23 @@ public static class DrawingSheet
         float[] columns = [MathF.Max(Size(grid[0, 0]).X, Size(grid[1, 0]).X), MathF.Max(Size(grid[0, 1]).X, Size(grid[1, 1]).X)];
         float[] rows = [MathF.Max(Size(grid[0, 0]).Y, Size(grid[0, 1]).Y), MathF.Max(Size(grid[1, 0]).Y, Size(grid[1, 1]).Y)];
 
-        float left = Margin, bottom = Margin + TitleHeight + 4f;
-        float width = paper.X - 2f * Margin, height = paper.Y - Margin - bottom;
+        float left = frameMin.X, bottom = frameMin.Y + title.Y + 4f + (eskd ? options.NoteLines.Count * EskdNoteLine : 0f);
+        float width = frameMax.X - frameMin.X, height = frameMax.Y - (eskd ? EskdCornerHeight : 0f) - bottom;
 
         // A chain stacks its rows further from the part than a single overall dimension does, so
         // the gap that carries it has to grow with however many rows the busiest view needs.
-        float gap = Gap;
+        float gap = Gap + offset - DimensionOffset;
         if (chained)
         {
             int stack = new[] { frontX, frontZ, topX, topY, rightY, rightZ }.Max(Rows);
-            if (stack > 1) gap += (stack - 1) * (DimensionOffset + 6f);
+            if (stack > 1) gap += (stack - 1) * (step + 6f);
         }
 
         // Each column and row carries a gap for the dimensions beside it and the space between.
         float room = MathF.Min(
             (width - 3f * gap) / MathF.Max(columns[0] + columns[1], 1e-3f),
             (height - 3f * gap) / MathF.Max(rows[0] + rows[1], 1e-3f));
-        float scale = options.FillPage ? Filling(room) : Scales.FirstOrDefault(s => s <= room + 1e-6f, Scales[^1]);
+        float scale = options.FillPage ? Filling(room) : Standard(eskd ? EskdScales : Scales);
 
         // Steps in a chain too short to see at this scale - a faceted edge a few hundredths off
         // another - are one position, not a dimension of their own: "0.02" figures crowding the
@@ -260,14 +337,14 @@ public static class DrawingSheet
                 if (!chained)
                 {
                     var size = front.Size * scale;
-                    dimensions.Add(new(f, f + new Vector2(size.X, 0), new(0, -DimensionOffset), Measure(front.Size.X)));
-                    dimensions.Add(new(f + new Vector2(size.X, 0), f + size, new(DimensionOffset, 0), Measure(front.Size.Y)));
+                    dimensions.Add(new(f, f + new Vector2(size.X, 0), new(0, -offset), Measure(front.Size.X)));
+                    dimensions.Add(new(f + new Vector2(size.X, 0), f + size, new(offset, 0), Measure(front.Size.Y)));
                 }
                 else
                 {
-                    AddChain(dimensions, frontX, p => (p - front.Min.X) * scale, f, new(1, 0), new(0, -1), Measure);
+                    AddChain(dimensions, frontX, p => (p - front.Min.X) * scale, f, new(1, 0), new(0, -1), Measure, offset, step);
                     var rightEdge = f + new Vector2(front.Size.X * scale, 0);
-                    AddChain(dimensions, frontZ, p => (p - front.Min.Y) * scale, rightEdge, new(0, 1), new(1, 0), Measure);
+                    AddChain(dimensions, frontZ, p => (p - front.Min.Y) * scale, rightEdge, new(0, 1), new(1, 0), Measure, offset, step);
                 }
             }
 
@@ -276,13 +353,13 @@ public static class DrawingSheet
                 if (!chained)
                 {
                     var size = top.Size * scale;
-                    dimensions.Add(new(t + new Vector2(size.X, 0), t + size, new(DimensionOffset, 0), Measure(top.Size.Y)));
+                    dimensions.Add(new(t + new Vector2(size.X, 0), t + size, new(offset, 0), Measure(top.Size.Y)));
                 }
                 else
                 {
-                    AddChain(dimensions, topX, p => (p - top.Min.X) * scale, t, new(1, 0), new(0, -1), Measure);
+                    AddChain(dimensions, topX, p => (p - top.Min.X) * scale, t, new(1, 0), new(0, -1), Measure, offset, step);
                     var rightEdge = t + new Vector2(top.Size.X * scale, 0);
-                    AddChain(dimensions, topY, p => (p - top.Min.Y) * scale, rightEdge, new(0, 1), new(1, 0), Measure);
+                    AddChain(dimensions, topY, p => (p - top.Min.Y) * scale, rightEdge, new(0, 1), new(1, 0), Measure, offset, step);
                 }
             }
 
@@ -292,17 +369,19 @@ public static class DrawingSheet
                 // from the right view, so the right view's own height chain has to go the other
                 // way, or the two would draw on top of each other.
                 var outward = thirdAngle ? new Vector2(1, 0) : new Vector2(-1, 0);
-                AddChain(dimensions, rightY, p => (p - right.Min.X) * scale, rc, new(1, 0), new(0, -1), Measure);
-                AddChain(dimensions, rightZ, p => (p - right.Min.Y) * scale, rc, new(0, 1), outward, Measure);
+                AddChain(dimensions, rightY, p => (p - right.Min.X) * scale, rc, new(1, 0), new(0, -1), Measure, offset, step);
+                AddChain(dimensions, rightZ, p => (p - right.Min.Y) * scale, rc, new(0, 1), outward, Measure, offset, step);
             }
         }
 
-        return new SheetLayout(paper, scale, ScaleText(scale), placed, dimensions,
-            new Vector2(paper.X - Margin - TitleWidth, Margin), new Vector2(TitleWidth, TitleHeight));
+        return new SheetLayout(paper, scale, eskd ? ScaleText(scale).Replace('.', ',') : ScaleText(scale), placed, dimensions,
+            new Vector2(frameMax.X - title.X, frameMin.Y), title) { FrameMin = frameMin, FrameMax = frameMax };
+
+        float Standard(float[] scales) => scales.FirstOrDefault(s => s <= room + 1e-6f, scales[^1]);
 
         string Measure(float millimetres)
         {
-            string bare = (millimetres / MathF.Max(options.UnitMillimetres, 1e-6f)).ToString("0.##", CultureInfo.CurrentCulture);
+            string bare = (millimetres / MathF.Max(options.UnitMillimetres, 1e-6f)).ToString("0.##", eskd ? Commas : CultureInfo.CurrentCulture);
             if (options.ModelScale <= 1.001f || options.ScaleFormat == ScaleFormat.ModelOnly) return bare;
 
             float realMillimetres = millimetres * options.ModelScale;
@@ -328,18 +407,20 @@ public static class DrawingSheet
     /// <param name="along">Which way the chain runs across the paper: (1,0) below a view, (0,1) beside it.</param>
     /// <param name="outward">Which way each further-out row stacks, away from the part.</param>
     private static void AddChain(List<Dimension> into, IReadOnlyList<float> positions, Func<float, float> toPaper,
-                                 Vector2 corner, Vector2 along, Vector2 outward, Func<float, string> measure)
+                                 Vector2 corner, Vector2 along, Vector2 outward, Func<float, string> measure, float offset, float step)
     {
         if (positions.Count < 2) return;
 
         Vector2 At(float p) => corner + along * toPaper(p);
 
         for (int i = 0; i + 1 < positions.Count; i++)
-            into.Add(new Dimension(At(positions[i]), At(positions[i + 1]), outward * DimensionOffset, measure(positions[i + 1] - positions[i])));
+            into.Add(new Dimension(At(positions[i]), At(positions[i + 1]), outward * offset, measure(positions[i + 1] - positions[i])));
 
         if (positions.Count > 2)
-            into.Add(new Dimension(At(positions[0]), At(positions[^1]), outward * (2f * DimensionOffset), measure(positions[^1] - positions[0])));
+            into.Add(new Dimension(At(positions[0]), At(positions[^1]), outward * (offset + step), measure(positions[^1] - positions[0])));
     }
+
+    private static readonly NumberFormatInfo Commas = new() { NumberDecimalSeparator = "," };
 
     /// <summary>Paper millimetres a chain's step has to span to be drawn at all.</summary>
     public const float MinimumStep = 0.6f;

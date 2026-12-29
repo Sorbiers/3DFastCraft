@@ -22,7 +22,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <DockPanel Background="Transparent">
-                        <TextBlock x:Name="Word" DockPanel.Dock="Right" Text="Off" Width="24" Margin="8,0,0,0"
+                        <TextBlock x:Name="Word" view:Lang.As="switch" DockPanel.Dock="Right" Text="Off" MinWidth="24" Margin="8,0,0,0"
                                    VerticalAlignment="Center" Foreground="{DynamicResource ChoiceInk}" />
                         <Border x:Name="Track" DockPanel.Dock="Right" Width="42" Height="20" CornerRadius="10" BorderThickness="1.5"
                                 VerticalAlignment="Center" BorderBrush="{DynamicResource ChoiceInk}" Background="Transparent">

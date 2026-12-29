@@ -82,6 +82,12 @@ public sealed class SceneRenderer : IDisposable
     private readonly HashSet<SceneObject> overhangsStale = new();
     private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private bool overhangsQueued;
+
+    /// <summary>What each part's faces were found lying on, to look at them again when that moves away.</summary>
+    private readonly Dictionary<SceneObject, List<SceneObject>> restsOn = new();
+
+    /// <summary>The parts something may lie on, looked up fast. Kept while they stay as they are: what is dragged is mostly the other one.</summary>
+    private readonly Dictionary<SceneObject, (Mesh Mesh, Matrix4x4 Transform, SolidLookup Solid)> under = new();
     private bool showOverhangs;
     private float overhangAngle = Overhangs.DefaultAngle;
     private float overhangBridge = Bridges.DefaultSpan;
@@ -918,7 +924,11 @@ public sealed class SceneRenderer : IDisposable
         overhangColour = colour;
 
         foreach (var o in visuals.Keys) MarkOverhangs(o);
-        if (!on) foreach (var o in overhangs.Keys.ToList()) RemoveOverhangs(o);
+        if (on) return;
+
+        foreach (var o in overhangs.Keys.ToList()) RemoveOverhangs(o);
+        restsOn.Clear();
+        under.Clear();
     }
 
     private void MarkOverhangs(SceneObject o)
@@ -935,15 +945,26 @@ public sealed class SceneRenderer : IDisposable
         Invalidate();
 
         overhangsQueued = false;
-        var stale = overhangsStale.ToList();
+        var changed = overhangsStale.ToHashSet();
         overhangsStale.Clear();
+        var boxes = showOverhangs ? visuals.Keys.Where(o => !o.IsHidden).ToDictionary(o => o, o => o.WorldBounds) : [];
+
+        // And what lay on one of them, or does now.
+        var stale = changed.ToHashSet();
+        foreach (var (o, on) in restsOn) if (on.Any(changed.Contains)) stale.Add(o);
+        foreach (var o in changed)
+            if (boxes.TryGetValue(o, out var box)) stale.UnionWith(boxes.Where(p => p.Key != o && Overhangs.MayRest(p.Value, box)).Select(p => p.Key));
 
         foreach (var o in stale)
         {
             RemoveOverhangs(o);
+            restsOn.Remove(o);
             if (!showOverhangs || !visuals.TryGetValue(o, out var visual)) continue;
 
-            var found = Overhangs.Sorted(o.ToWorldMesh(), overhangAngle, overhangBridge, line: overhangLine);
+            var world = o.ToWorldMesh();
+            var on = !boxes.TryGetValue(o, out var own) ? [] : boxes.Where(p => p.Key != o && Overhangs.MayRest(own, p.Value) && p.Key.Health.IsWatertight).Select(p => p.Key).ToList();
+            if (on.Count > 0) restsOn[o] = on;
+            var found = Overhangs.Sorted(world, overhangAngle, overhangBridge, line: overhangLine, resting: Overhangs.Resting(world, on.Select(Under).ToList(), overhangAngle));
             var shown = new List<MeshGeometryModel3D>();
             if (found.Faces.TriangleCount > 0) shown.Add(Marked(found.Faces, overhangColour, visual.Visibility));
             if (found.Bridged.TriangleCount > 0 && overhangLine <= 0) shown.Add(Marked(found.Bridged, BridgeColour, visual.Visibility));
@@ -951,6 +972,14 @@ public sealed class SceneRenderer : IDisposable
 
             overhangs[o] = shown;
             foreach (var one in shown) root.Children.Add(one);
+        }
+
+        SolidLookup Under(SceneObject o)
+        {
+            if (under.TryGetValue(o, out var known) && ReferenceEquals(known.Mesh, o.Mesh) && known.Transform == o.Transform) return known.Solid;
+            var solid = new SolidLookup(o.ToWorldMesh());
+            under[o] = (o.Mesh, o.Transform, solid);
+            return solid;
         }
 
         static MeshGeometryModel3D Marked(Mesh faces, Vector3 colour, System.Windows.Visibility visibility)
@@ -998,28 +1027,115 @@ public sealed class SceneRenderer : IDisposable
     /// The parts seen from above, under the sketch and over the plate; null takes them away. Apart
     /// from the sketch itself, which is built again at every move of the pointer.
     /// </summary>
-    public void ShowSketchBackdrop(IReadOnlyList<Geometry.Drawings.Line2>? lines)
+    public void ShowSketchBackdrop(IReadOnlyList<Geometry.Drawings.Line2>? lines) =>
+        ShowUnderSketch(ref sketchBackdrop, lines, 0.03f, View.Theme.IsDark ? Color.FromRgb(0xA8, 0xB2, 0xBE) : Color.FromRgb(0x4A, 0x52, 0x5C), 1.0);
+
+    private MeshGeometryModel3D? sketchPicture;
+    private byte[]? sketchPicturePng;
+    private LineGeometryModel3D? sketchSize;
+
+    /// <summary>
+    /// A picture under the sketch, or null to take it away. Its own colors, whatever the lamps are at. Moved and
+    /// faded without being read again: that happens at every step of a drag.
+    /// </summary>
+    public void ShowSketchPicture(ViewModels.PictureOnPlate? picture)
     {
         Invalidate();
-        if (sketchBackdrop is not null)
+        if (sketchPicture is not null && !ReferenceEquals(sketchPicturePng, picture?.Png))
         {
-            root.Children.Remove(sketchBackdrop);
-            sketchBackdrop.Dispose();
-            sketchBackdrop = null;
+            root.Children.Remove(sketchPicture);
+            sketchPicture.Dispose();
+            sketchPicture = null;
+        }
+        sketchPicturePng = picture?.Png;
+        if (picture is null) return;
+
+        if (sketchPicture is null)
+        {
+            // One by one about the middle, the top of the picture away from you.
+            sketchPicture = new MeshGeometryModel3D
+            {
+                Geometry = new MeshGeometry3D
+                {
+                    Positions = new Vector3Collection([new(-0.5f, -0.5f, 0), new(0.5f, -0.5f, 0), new(0.5f, 0.5f, 0), new(-0.5f, 0.5f, 0)]),
+                    Normals = new Vector3Collection(Enumerable.Repeat(new SharpDX.Vector3(0, 0, 1), 4)),
+                    TextureCoordinates = new Vector2Collection([new(0, 1), new(1, 1), new(1, 0), new(0, 0)]),
+                    Indices = new IntCollection([0, 1, 2, 0, 2, 3])
+                },
+                Material = new DiffuseMaterial { DiffuseMap = new TextureModel(new System.IO.MemoryStream(picture.Png)), EnableUnLit = true },
+                IsTransparent = true,
+                IsHitTestVisible = false
+            };
+            root.Children.Add(sketchPicture);
+        }
+
+        ((DiffuseMaterial)sketchPicture.Material).DiffuseColor = new SharpDX.Color4(1, 1, 1, picture.Opacity);
+        var place = new System.Windows.Media.Media3D.Matrix3D(picture.Size.X, 0, 0, 0, 0, picture.Size.Y, 0, 0, 0, 0, 1, 0, picture.At.X, picture.At.Y, 0.025, 1);
+        sketchPicture.Transform = new System.Windows.Media.Media3D.MatrixTransform3D(place);
+    }
+
+    /// <summary>The length being marked on the picture, in the orange of what is being drawn.</summary>
+    public void ShowSketchSize(IReadOnlyList<Geometry.Drawings.Line2>? lines) =>
+        ShowUnderSketch(ref sketchSize, lines, 0.07f, Color.FromRgb(0xE8, 0x76, 0x2C), 2.2);
+
+    private LineGeometryModel3D? sketchFace;
+
+    private MeshGeometryModel3D? sketchSurface;
+
+    /// <summary>
+    /// The face being sketched on: its outline in green, heavier than the parts from above, and the face itself
+    /// in its part's color where <paramref name="surface"/> is given. Let through a little, or it would hide the
+    /// axes and the grid that a sketch is drawn by.
+    /// </summary>
+    public void ShowSketchFace(IReadOnlyList<Geometry.Drawings.Line2>? lines, IReadOnlyList<Vector2>? surface, System.Numerics.Vector3 colour)
+    {
+        ShowUnderSketch(ref sketchFace, lines, 0.04f, View.Theme.IsDark ? Color.FromRgb(0x5F, 0xD0, 0x8F) : Color.FromRgb(0x1E, 0x8A, 0x52), 2.0);
+
+        if (sketchSurface is not null)
+        {
+            root.Children.Remove(sketchSurface);
+            sketchSurface.Dispose();
+            sketchSurface = null;
+        }
+        if (surface is not { Count: > 0 }) return;
+
+        var skin = new Mesh(surface.Select(p => new System.Numerics.Vector3(p, 0.02f)), Enumerable.Range(0, surface.Count));
+        sketchSurface = new MeshGeometryModel3D
+        {
+            Geometry = MeshConverter.ToGeometry(skin),
+            Material = new PhongMaterial
+            {
+                DiffuseColor = new SharpDX.Color4(colour.X, colour.Y, colour.Z, 0.8f),
+                AmbientColor = new SharpDX.Color4(colour.X * 0.5f, colour.Y * 0.5f, colour.Z * 0.5f, 1f),
+                SpecularColor = new SharpDX.Color4(0, 0, 0, 1)
+            },
+            IsTransparent = true,
+            IsHitTestVisible = false
+        };
+        root.Children.Add(sketchSurface);
+    }
+
+    private void ShowUnderSketch(ref LineGeometryModel3D? shown, IReadOnlyList<Geometry.Drawings.Line2>? lines, float lift, Color colour, double thickness)
+    {
+        Invalidate();
+        if (shown is not null)
+        {
+            root.Children.Remove(shown);
+            shown.Dispose();
+            shown = null;
         }
         if (lines is not { Count: > 0 }) return;
 
-        const float lift = 0.03f;
         var drawn = new LineBuilder();
         foreach (var (a, c) in lines) drawn.AddLine(new SharpDX.Vector3(a.X, a.Y, lift), new SharpDX.Vector3(c.X, c.Y, lift));
-        sketchBackdrop = new LineGeometryModel3D
+        shown = new LineGeometryModel3D
         {
             Geometry = drawn.ToLineGeometry3D(),
-            Color = View.Theme.IsDark ? Color.FromRgb(0xA8, 0xB2, 0xBE) : Color.FromRgb(0x4A, 0x52, 0x5C),
-            Thickness = 1.0,
+            Color = colour,
+            Thickness = thickness,
             IsHitTestVisible = false
         };
-        root.Children.Add(sketchBackdrop);
+        root.Children.Add(shown);
     }
 
     /// <summary>
@@ -1437,6 +1553,8 @@ public sealed class SceneRenderer : IDisposable
     private void Detach(SceneObject o)
     {
         RemoveOverhangs(o);
+        under.Remove(o);
+        if (showOverhangs) MarkOverhangs(o); // for what lay on it
         Release(o);
         o.PropertyChanged -= OnObjectChanged;
         RemoveOutline(o);
@@ -1489,7 +1607,7 @@ public sealed class SceneRenderer : IDisposable
                 break;
         }
 
-        if (showOverhangs && e.PropertyName is nameof(SceneObject.Mesh) or nameof(SceneObject.Transform))
+        if (showOverhangs && e.PropertyName is nameof(SceneObject.Mesh) or nameof(SceneObject.Transform) or nameof(SceneObject.IsHidden))
             MarkOverhangs(o);
 
         if (!splitParts.ContainsKey(o)) return;
