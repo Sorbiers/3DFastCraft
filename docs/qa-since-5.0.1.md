@@ -1,11 +1,10 @@
 # 3DFastCraft 5.1.0: changes since 5.0.1, for testing
 
-- **Compared:** release `v5.0.1` (27 December 2026) with branch `dev-roadmap`, commit `a170210` (29 December 2026)
+- **Compared:** release `v5.0.1` (27 December 2026) with branch `dev-roadmap`, commit `19ec104` or later (29 December 2026)
 - **Not released.** The next release is after 8 January 2027. Do not publish builds, pictures or this list.
 - **Version number:** the app has to say **5.1.0**, in About. If it says 5.0.1, the build is an old one: run `build.bat` again.
 - **Build:** close the app, run `build.bat`, start `build\3DFastCraft.exe`. Keep the `Languages` and `Step` folders beside it.
-- **Automated tests:** all pass on the commit before the last (3,572). The last commit adds the two MCP tools; its own tests and
-  the MCP, browser, language and house tests pass, but the whole suite has not been run on it.
+- **Automated tests:** all 3,575 pass on `a170210`. After it only the version number and this file were changed.
 - **Not checked by hand:** most of what is new since 28 December has only been seen in pictures made by the tests. Please look at
   it in the running app: the mouse, dragging, the dark theme, 125 % and 150 % screen scaling.
 
