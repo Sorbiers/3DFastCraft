@@ -31,6 +31,9 @@
     <SolidColorBrush x:Key="Panel" Color="#FFEFF5FF" /> <!-- A tool's panel. -->
     <SolidColorBrush x:Key="SayGuide" Color="#FF1F5FBF" /> <!-- What a tool asks for, over the view. -->
     <SolidColorBrush x:Key="SayDone" Color="#FF1E7B45" /> <!-- What was just done. -->
+    <SolidColorBrush x:Key="SayWarning" Color="#FFB45309" /> <!-- What was not done, and nothing the worse for it. -->
+    <SolidColorBrush x:Key="SayError" Color="#FFB3261E" /> <!-- What went wrong. -->
+    <SolidColorBrush x:Key="OnSayHover" Color="#33FFFFFF" />
     <SolidColorBrush x:Key="OnSay" Color="#FFFFFFFF" /> <!-- The words on both. -->
     <SolidColorBrush x:Key="Strip" Color="#FFE8F0FA" />
     <SolidColorBrush x:Key="Well" Color="#FFEFF1F4" /> <!-- Sunk into a window: the status bar, notes, places for pictures. -->
@@ -44,7 +47,6 @@
     <SolidColorBrush x:Key="Desk" Color="#FFD9DCE1" /> <!-- What a sheet of paper lies on. -->
     <SolidColorBrush x:Key="Over" Color="#F5FFFFFF" /> <!-- Boxes over the 3D view, which shows through a little. -->
     <SolidColorBrush x:Key="Note" Color="#FFFFF6E8" /> <!-- Advice about printing. -->
-    <SolidColorBrush x:Key="NoteOver" Color="#F2FFF4E0" />
     <SolidColorBrush x:Key="Shade" Color="#FF000000" /> <!-- Laid thinly over a button under the pointer. -->
     <SolidColorBrush x:Key="Line" Color="#FFE3E6EA" /> <!-- A thin line between groups. -->
     <SolidColorBrush x:Key="LineStrong" Color="#FFC8CCD2" />

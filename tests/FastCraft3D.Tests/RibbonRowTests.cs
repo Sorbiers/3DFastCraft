@@ -282,6 +282,38 @@ public class RibbonRowTests(ITestOutputHelper output)
         }
     }, wholeSide: true);
 
+    /// <summary>Rebuild's three ways and Melt, on the narrowest side panel and in the longest language: nothing past the edge.</summary>
+    [Fact]
+    public void RebuildAndMeltFitTheirPanel() => OnTheRibbon((ribbon, window, model) =>
+    {
+        ribbon.Visibility = Visibility.Collapsed;
+        var root = (Grid)window.Content;
+        var side = (Border)root.FindName("SidePanel");
+        var stack = Under<StackPanel>(side).First();
+        window.Height = root.Height = side.Height = 1200;
+        (window.Width, root.Width, side.Width) = (400, 400, 300);
+        root.Children.OfType<Border>().Single(b => b.Name == "ClassicToolBar").Visibility = Visibility.Collapsed;
+
+        FastCraft3D.Model.SceneObject[] two = [new("Box", FastCraft3D.Geometry.Primitives.Box(20, 30, 20)), new("Ball", FastCraft3D.Geometry.Primitives.Sphere(8, 32, 16))];
+        var panels = Enum.GetValues<RebuildMode>().Select(m => (Name: $"rebuild-{m}", Panel: (ToolPanel)new RebuildDialog(two, m)))
+            // One after another: two not yet in a window share the group of their picture buttons.
+            .Concat(new[] { 1, 2 }.Select(n => (Name: $"melt-{n}", Panel: (ToolPanel)new MeltDialog(two[..n], FastCraft3D.ViewModels.MeasureUnit.Default, _ => { }))));
+        foreach (var (name, panel) in panels)
+        {
+            var box = new Border { Background = (Brush)new ThemeTones()["Panel"], Padding = new Thickness(10), Child = panel };
+            stack.Children.Insert(0, box);
+            foreach (string? language in new[] { null, "ru", "fr" })
+            {
+                Lang.SetCurrent(side, language is null ? null : FastCraft3D.Io.Phrases.Load(language));
+                Settle();
+                if (Environment.GetEnvironmentVariable("FC_RIBBON") is { Length: > 0 } folder) Save(box, Path.Combine(folder, $"{name}-{language ?? "en"}.png"));
+                foreach (var control in Under<Control>(panel).Where(c => c.IsVisible))
+                    Assert.True(control.TranslatePoint(new Point(control.ActualWidth, 0), panel).X <= panel.ActualWidth + 1, $"{name} {language}: {control}");
+            }
+            stack.Children.Remove(box);
+        }
+    }, wholeSide: true);
+
     private static string Id(DependencyObject d) => System.Windows.Automation.AutomationProperties.GetAutomationId(d);
 
     /// <summary>

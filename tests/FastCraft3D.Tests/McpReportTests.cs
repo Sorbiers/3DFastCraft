@@ -199,6 +199,7 @@ public class McpReportTests
             ("hull", () => tools.Run("hull")),
             ("subtract", async () => { await tools.Run("subtract"); await tools.Run("apply"); }),
             ("fuse", async () => { await tools.Run("fuse"); await tools.Run("apply"); }),
+            ("melt", async () => { await tools.Run("melt"); await tools.Run("apply"); }),
             ("simplify", async () => { await tools.Run("simplify"); await tools.Run("apply"); }),
             ("split", async () => { await tools.Run("split"); await tools.Run("apply"); }),
         })

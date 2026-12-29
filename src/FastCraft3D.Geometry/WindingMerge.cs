@@ -62,12 +62,44 @@ public static class WindingMerge
         int nz = (int)MathF.Ceiling(span.Z / voxel) + 1;
 
         progress?.Report(WorkProgress.Doing("Reading the parts"));
+        parts = Righted(parts, token);
         var soup = ToG3(parts);
         var tree = new DMeshAABBTree3(soup, autoBuild: true);
         // The first call builds the tree's far-field sums; after that it only reads, so the
         // parallel calls below can share it.
         tree.FastWindingNumber(new Vector3d(origin.X, origin.Y, origin.Z));
 
+        var inside = Filled(parts, tree, origin, voxel, nx, ny, nz, token, progress);
+
+        float? cut = null;
+        if (floorZ is { } floor)
+        {
+            int below = Math.Clamp((int)MathF.Ceiling((floor - origin.Z) / voxel), 0, nz);
+            System.Array.Clear(inside, 0, below * nx * ny);
+            // Where the base's vertices land: half way between the last cleared level and the first kept.
+            cut = origin.Z + (below - 0.5f) * voxel;
+        }
+
+        progress?.Report(WorkProgress.Doing("Building the surface"));
+        var rough = MeshSmoothing.Smooth(VoxelRebuild.SurfaceNets(inside, origin, voxel, nx, ny, nz), passes: 1);
+        token.ThrowIfCancellationRequested();
+
+        progress?.Report(WorkProgress.Doing("Fitting the surface to the parts"));
+        var surface = Settle(rough, tree, voxel, cut, token);
+
+        if (surface.TriangleCount == 0 || !surface.CheckHealth().IsWatertight) return null;
+
+        var (furthest, typical) = Stray(soup, tree, surface, token);
+        return new WindingMergeResult(surface, voxel, furthest, typical);
+    }
+
+    /// <summary>
+    /// Which points of a grid are inside the parts, where <paramref name="tree"/> is of all of them, its far-field sums built.
+    /// The parts are to be <see cref="Righted"/>, and there is to be air all round.
+    /// </summary>
+    internal static bool[] Filled(IReadOnlyList<Mesh> parts, DMeshAABBTree3 tree, Vector3 origin, float voxel, int nx, int ny, int nz,
+                                  CancellationToken token, IProgress<WorkProgress>? progress = null)
+    {
         Vector3d At(int index)
         {
             int i = index % nx, j = index / nx % ny, k = index / (nx * ny);
@@ -133,26 +165,42 @@ public static class WindingMerge
             stack.Push(m);
         }
 
-        float? cut = null;
-        if (floorZ is { } floor)
+        return inside;
+    }
+
+    /// <summary>
+    /// The parts with every surface facing out. A solid that is inside out winds the other way and counts for nothing,
+    /// or takes away from another it overlaps; one with a face turned here and there comes to a half and is lost.
+    /// Rebuild's ray counts crossings and never minded, so without this Fuse closed what Rebuild could not and lost
+    /// what Rebuild could.
+    ///
+    /// A surface facing in that lies inside another is the wall of a hollow, and is meant.
+    /// </summary>
+    internal static List<Mesh> Righted(IReadOnlyList<Mesh> parts, CancellationToken token)
+    {
+        var right = new List<Mesh>();
+        var inward = new List<Mesh>();
+        foreach (var piece in parts.SelectMany(p => MeshComponents.Split(p.Welded())))
         {
-            int below = Math.Clamp((int)MathF.Ceiling((floor - origin.Z) / voxel), 0, nz);
-            System.Array.Clear(inside, 0, below * nx * ny);
-            // Where the base's vertices land: half way between the last cleared level and the first kept.
-            cut = origin.Z + (below - 0.5f) * voxel;
+            token.ThrowIfCancellationRequested();
+            var one = piece.CheckHealth().InconsistentEdges > 0 ? MeshHealer.UnifyWinding(piece).Mesh : piece;
+            (one.ComputeSignedVolume() < 0 ? inward : right).Add(one);
         }
+        if (inward.Count == 0) return right;
 
-        progress?.Report(WorkProgress.Doing("Building the surface"));
-        var rough = MeshSmoothing.Smooth(VoxelRebuild.SurfaceNets(inside, origin, voxel, nx, ny, nz), passes: 1);
-        token.ThrowIfCancellationRequested();
+        DMeshAABBTree3? solid = right.Count > 0 ? new DMeshAABBTree3(ToG3(right), autoBuild: true) : null;
+        foreach (var one in inward)
+        {
+            int step = Math.Max(1, one.Positions.Count / 200), looked = 0, within = 0;
+            for (int v = 0; solid is not null && v < one.Positions.Count; v += step, looked++)
+                if (solid.FastWindingNumber(new Vector3d(one.Positions[v].X, one.Positions[v].Y, one.Positions[v].Z)) > 0.9) within++;
+            if (looked > 0 && within * 2 > looked) { right.Add(one); continue; }
 
-        progress?.Report(WorkProgress.Doing("Fitting the surface to the parts"));
-        var surface = Settle(rough, tree, voxel, cut, token);
-
-        if (surface.TriangleCount == 0 || !surface.CheckHealth().IsWatertight) return null;
-
-        var (furthest, typical) = Stray(soup, tree, surface, token);
-        return new WindingMergeResult(surface, voxel, furthest, typical);
+            var turned = one.Clone();
+            turned.FlipWinding();
+            right.Add(turned);
+        }
+        return right;
     }
 
     /// <summary>
@@ -289,7 +337,7 @@ public static class WindingMerge
         return ((float)distances[^1], (float)distances[(int)(0.95 * (distances.Count - 1))]);
     }
 
-    private static DMesh3 ToG3(IReadOnlyList<Mesh> parts)
+    internal static DMesh3 ToG3(IReadOnlyList<Mesh> parts)
     {
         var g = new DMesh3();
         foreach (var part in parts)

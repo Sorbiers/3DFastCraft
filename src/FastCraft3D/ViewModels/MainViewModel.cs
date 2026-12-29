@@ -312,11 +312,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         CancelSplitCommand = RelayCommand.Simple(() => IsSplitMode = false);
 
         RepairCommand = Track(AsyncRelayCommand.Simple(RepairObjects, () => Scene.Objects.Count > 0));
-        SmoothCommand = Track(RelayCommand.Simple(SmoothSelection, () => Scene.Selection.Count > 0));
         TwistCommand = Track(RelayCommand.Simple(TwistSelection, () => Scene.Selection.Count > 0));
         TaperCommand = Track(RelayCommand.Simple(TaperSelection, () => Scene.Selection.Count > 0));
         BendCommand = Track(RelayCommand.Simple(BendSelection, () => Scene.Selection.Count > 0));
-        RebuildCommand = Track(AsyncRelayCommand.Simple(RebuildObjects, () => Scene.Objects.Count > 0));
+        RebuildCommand = Track(AsyncRelayCommand.Simple(() => RebuildObjects(), () => Scene.Objects.Count > 0));
         SimplifyCommand = Track(AsyncRelayCommand.Simple(SimplifySelection, () => Scene.Selection.Count > 0));
         HollowCommand = Track(AsyncRelayCommand.Simple(HollowSelection, () => Scene.Selection.Count > 0));
         VoronoiCommand = Track(AsyncRelayCommand.Simple(VoronoiSelection, () => Scene.Selection.Count > 0));
@@ -451,7 +450,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public System.Windows.Input.ICommand ApplySplitCommand { get; }
     public System.Windows.Input.ICommand CancelSplitCommand { get; }
     public System.Windows.Input.ICommand RepairCommand { get; }
-    public System.Windows.Input.ICommand SmoothCommand { get; }
     public System.Windows.Input.ICommand TwistCommand { get; }
     public System.Windows.Input.ICommand TaperCommand { get; }
     public System.Windows.Input.ICommand BendCommand { get; }
@@ -1246,30 +1244,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         set
         {
             Set(ref status, value);
-            if (IsWarning(value)) ShowNotice(value);
             SayAgain(value);
         }
     }
-
-    private string notice = "";
-    private DispatcherTimer? noticeTimer;
-
-    /// <summary>
-    /// A message worth not missing - that something could not be done, or that nothing changed -
-    /// shown over the viewport for a few seconds as well as in the status bar, which is at the far
-    /// edge of the window from where anyone is looking when they press Apply.
-    /// </summary>
-    public string Notice
-    {
-        get => notice;
-        private set
-        {
-            Set(ref notice, value);
-            Raise(nameof(HasNotice));
-        }
-    }
-
-    public bool HasNotice => notice.Length > 0;
 
     private string waitMessage = "";
 
@@ -1369,12 +1346,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         else dispatcher.BeginInvoke(() => WaitMessage = "", DispatcherPriority.ContextIdle);
     }
 
-    private static readonly string[] WarningWords =
-        ["nothing was changed", "nothing was added", "could not", "cannot", "can't", "failed", "would not", "no room", "is not a", "not closed", "too small", "too big", "too short"];
-
-    private static bool IsWarning(string? message) =>
-        !string.IsNullOrEmpty(message) && WarningWords.Any(w => message.Contains(w, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Says that something could not be done, where it will be seen: in the status bar and over the
     /// viewport for a few seconds. A refusal worded without one of the words that mean trouble
@@ -1383,23 +1354,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void Warn(string message)
     {
         Status = message;
-        ShowNotice(message);
-    }
-
-    private void ShowNotice(string message)
-    {
-        Notice = message;
-        noticeTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        noticeTimer.Stop();
-        noticeTimer.Tick -= ClearNotice;
-        noticeTimer.Tick += ClearNotice;
-        noticeTimer.Start();
-    }
-
-    private void ClearNotice(object? sender, EventArgs e)
-    {
-        noticeTimer?.Stop();
-        Notice = "";
+        if (KindOf(message) is null) Tell(message, SayingKind.Warning);
     }
 
     public bool IsBusy
@@ -9943,14 +9898,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task RunBoolean(object? parameter)
     {
-        if (await Boolean(parameter) is not { } toFuse) return;
+        if (await Boolean(parameter) is not { } toRebuild) return;
 
-        // What stands if the panel is closed without fusing.
+        // What stands if the panel is closed without rebuilding.
         Status = "Not merged - nothing was changed";
-        await Fuse(toFuse, separately: false);
+        await RebuildObjects(toRebuild, RebuildMode.Scratch, asOne: true);
     }
 
-    /// <summary>The boolean itself. Hands back the parts when they are to be fused instead, which waits for this to be over.</summary>
+    /// <summary>The boolean itself. Hands back the parts when they are to be rebuilt instead, which waits for this to be over.</summary>
     private async Task<List<SceneObject>?> Boolean(object? parameter)
     {
         if (parameter is not BooleanOp op && !(parameter is string s && Enum.TryParse(s, true, out op))) return null;
@@ -10015,7 +9970,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             // A part that is still open has no inside to merge. The old engine tries for minutes and hands back
             // something torn, so what does work on it is offered first.
             var open = op == BooleanOp.Union ? selection.Where((_, i) => !meshes[i].CheckHealth().IsWatertight).ToList() : [];
-            if (open.Count > 0 && WantsFuse(open.Count == 1 ? $"{open[0].Name} is not a closed solid." : $"{open.Count} of these are not closed solids."))
+            if (open.Count > 0 && WantsRebuild(open.Count == 1 ? $"{open[0].Name} is not a closed solid." : $"{open.Count} of these are not closed solids."))
                 return [.. selection];
 
             var joined = new Joined(new Mesh(), 1, 0f);
@@ -10053,7 +10008,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             }
 
             // Not asked twice: with an open part among them the answer was no a moment ago.
-            if (op == BooleanOp.Union && open.Count == 0 && !result.CheckHealth().IsWatertight && WantsFuse("These parts did not merge into a closed solid."))
+            if (op == BooleanOp.Union && open.Count == 0 && !result.CheckHealth().IsWatertight && WantsRebuild("These parts did not merge into a closed solid."))
                 return [.. selection];
 
             var combined = new SceneObject(Scene.UniqueName(op.ToString()), result)
@@ -10462,90 +10417,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>
-    /// Rebuilds the surface of the selection - or of everything, if nothing is selected.
-    ///
-    /// The heavy option, and deliberately behind a dialog: it always works, and it always costs
-    /// detail, so it should never happen without someone choosing how much.
-    /// </summary>
-    private async Task RebuildObjects()
-    {
-        var targets = Scene.Selection.Count > 0 ? Scene.Selection.ToList() : Scene.Workable.ToList();
-        if (targets.Count == 0) return;
-
-        var dialog = new RebuildDialog(targets);
-        if (dialog.ShowDialog() != true || dialog.Result is not { } resolution) return;
-
-        if (dialog.KeepShape)
-        {
-            RebuildKeepingShape(targets, dialog.Tolerance, dialog.EvenEdgeMm);
-            return;
-        }
-
-        if (IsBusy) return;
-
-        var token = StartWork($"Rebuilding {targets.Count} object(s)");
-        try
-        {
-            // Baked to world space first, as booleans are: the grid is in world millimetres, so
-            // a stretched object would otherwise be voxelised at the wrong scale.
-            var meshes = targets.Select(o => o.ToWorldMesh()).ToList();
-            var rebuilt = await Task.Run(
-                () => meshes.Select(m => VoxelRebuild.Rebuild(m, resolution, token, Progress)).ToList());
-
-            var produced = new List<SceneObject>();
-            var replaced = new List<SceneObject>();
-            string spoiled = "";
-            for (int i = 0; i < targets.Count; i++)
-            {
-                if (rebuilt[i].Mesh.TriangleCount == 0) continue;
-
-                // With a face missing there is no telling inside from outside, and a box came out as a sliver
-                // of one wall with more open edges than it went in with. Worse than it was, it is left alone.
-                if (VoxelRebuild.Spoils(meshes[i], rebuilt[i].Mesh))
-                {
-                    spoiled = spoiled.Length == 0 ? targets[i].Name : spoiled + ", " + targets[i].Name;
-                    continue;
-                }
-
-                replaced.Add(targets[i]);
-                produced.Add(new SceneObject(targets[i].Name, rebuilt[i].Mesh)
-                {
-                    Colour = targets[i].Colour
-                }.Centred());
-            }
-
-            if (produced.Count == 0)
-            {
-                Status = spoiled.Length > 0
-                    ? $"Rebuilding would leave {spoiled} worse than before, so nothing was changed. Close the holes with Repair first, then rebuild."
-                    : "The rebuild produced nothing - try a finer setting";
-                return;
-            }
-
-            Undo.Execute(new ReplaceObjectsCommand("Rebuild", replaced, produced));
-            RefreshSelection();
-
-            int mended = produced.Count(o => o.Mesh.CheckHealth().IsWatertight);
-            Status = $"Rebuilt {produced.Count} object(s) at {rebuilt[0].VoxelSizeMm:0.###} mm - "
-                     + $"{mended} watertight, {produced.Sum(o => o.Mesh.TriangleCount):N0} triangles"
-                     + (spoiled.Length > 0 ? $" - {spoiled} left as it was: rebuilding would have made it worse. Repair it first" : "");
-        }
-        catch (Exception abort) when (WasAborted(abort))
-        {
-            Status = $"{busyTitle} aborted - nothing was changed";
-        }
-        catch (Exception ex)
-        {
-            Status = $"Rebuild failed: {ex.Message}";
-            Prompt.Show(ex.Message, "3DFastCraft", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            EndWork();
-        }
-    }
-
     /// <summary>The last value each shape-bending tool was used with, so a second part done to match starts there.</summary>
     private readonly Dictionary<string, (float Value, Axis Axis)> lastDeform = new()
     {
@@ -10633,60 +10504,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Rounds the facets off the selection.
-    ///
-    /// Behind a dialog rather than a single button, because smoothing has two settings that are
-    /// easy to confuse and impossible to judge without seeing: how hard to pull the surface
-    /// toward its own average, and how finely to divide the shape up first. The result is shown
-    /// on the plate as the sliders move and put back if the dialog is cancelled.
-    /// </summary>
-    private void SmoothSelection()
-    {
-        var selection = Scene.Selection.ToList();
-        if (selection.Count == 0) return;
-
-        var before = selection.Select(o => o.Mesh).ToList();
-
-        var dialog = new SmoothDialog(selection, meshes =>
-        {
-            for (int i = 0; i < selection.Count && i < meshes.Count; i++)
-                selection[i].Mesh = meshes[i];
-        });
-
-        bool accepted = dialog.ShowDialog() == true && dialog.Result is { } settings && settings.Passes > 0;
-
-        // Whatever the preview left on the plate, undo has to start from where the user did.
-        var after = selection.Select(o => o.Mesh).ToList();
-        for (int i = 0; i < selection.Count; i++) selection[i].Mesh = before[i];
-
-        if (!accepted)
-        {
-            Status = "Smoothing canceled";
-            return;
-        }
-
-        var produced = new List<SceneObject>();
-        for (int i = 0; i < selection.Count; i++)
-        {
-            produced.Add(new SceneObject(selection[i].Name, after[i])
-            {
-                Position = selection[i].Position,
-                Rotation = selection[i].Rotation,
-                Scale = selection[i].Scale,
-                Colour = selection[i].Colour
-                // Origin is dropped: the shape is no longer the primitive it was, so it can no
-                // longer be rebuilt with rounded edges.
-            }.Centred());
-        }
-
-        StandAsBefore(selection, produced);
-        Undo.Execute(new ReplaceObjectsCommand("Smooth", selection, produced));
-        RefreshSelection();
-
-        Status = $"Smoothed {produced.Count} object(s) - {produced.Sum(o => o.Mesh.TriangleCount):N0} triangles";
-    }
-
-    /// <summary>
     /// Repairs whatever is broken - the selection if there is one, otherwise everything.
     ///
     /// Two passes, quietly, because there is nothing for anyone to choose between them. The local
@@ -10713,7 +10530,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
         if (IsBusy) return;
 
-        // What is still open when the repair is done, offered to Fuse once the work is over.
+        // What is still open when the repair is done, offered to Rebuild once the work is over.
         List<SceneObject>? stillOpen = null;
         string said = "";
 
@@ -10813,9 +10630,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                           + Environment.NewLine + Environment.NewLine
                         : "";
 
-                // Rebuild was named here as the way out. Fuse is offered instead, and opened on a
-                // yes: the same fresh surface, but by the winding number, which a hole in the
-                // model does not lead astray as it can the voxel fill Rebuild uses.
+                // Rebuild was only named here as the way out. It is offered, and opened on a yes.
                 stillOpen = targets;
                 said = $"This model has {worst.Describe().ToLowerInvariant()}, and repairing it would "
                     + "leave it worse than it is, so nothing has been changed." + Environment.NewLine + Environment.NewLine
@@ -10862,7 +10677,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             EndWork();
         }
 
-        if (stillOpen is not null) await OfferFuse(stillOpen, said);
+        if (stillOpen is not null) await OfferRebuild(stillOpen, said);
     }
 
     /// <summary>

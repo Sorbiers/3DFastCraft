@@ -562,7 +562,7 @@ public class WebInterfaceTests
         string before = string.Join(';', one.Objects.Select(o => o.GetProperty("m").ToString() + o.GetProperty("tris")));
 
         foreach (string tool in new[] { "simplify", "smooth", "hollow", "split", "extrude", "measure", "emboss", "texture", "cladding", "hole", "text",
-            "keyhole", "round", "twist", "taper", "bend", "grow", "stretch", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild",
+            "keyhole", "round", "twist", "taper", "bend", "grow", "stretch", "trim", "fillup", "repeat", "voronoi", "mould", "sprue", "cornertabs", "rebuild", "fuse", "printable", "melt",
             "lay", "bestface", "alignface", "centreface", "distribute", "pivot", "sketch", "splitconnect", "splitfit", "studs", "surface" })
         {
             bool two = tool is "cornertabs" or "sprue" or "distribute";

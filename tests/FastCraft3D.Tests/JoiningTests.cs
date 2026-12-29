@@ -160,7 +160,7 @@ public class JoiningTests
         return ragged;
     }
 
-    /// <summary>What is asked, answered yes, and whether Fuse's panel then came up. It is closed again without fusing.</summary>
+    /// <summary>What is asked, answered yes, and whether Rebuild's panel then came up, from scratch. It is closed again.</summary>
     private static (string Asked, bool Opened) Watching(Action body)
     {
         string asked = "";
@@ -168,8 +168,8 @@ public class JoiningTests
         Prompt.Elsewhere = (text, _) => { asked += text; return MessageBoxResult.Yes; };
         ToolPanel.Host = panel =>
         {
-            if (panel is not FuseDialog dialog) return;
-            opened = true;
+            if (panel is not RebuildDialog dialog) return;
+            opened = ((System.Windows.Controls.RadioButton)dialog.FindName("ScratchChoice")).IsChecked == true;
             dialog.Dispatcher.BeginInvoke(() => dialog.Close());
         };
         try { body(); }
@@ -178,10 +178,10 @@ public class JoiningTests
     }
 
     [Fact]
-    public void APartThatCannotBeClosedIsOfferedToFuseAndClosingThatChangesNothing() => WithModel(model =>
+    public void APartThatCannotBeClosedIsOfferedToRebuildAndClosingThatChangesNothing() => WithModel(model =>
     {
         var (asked, opened) = Watching(() => Merge(model, Ragged(), Primitives.Box(12, 12, 12)));
-        Assert.Contains("Fuse", asked);
+        Assert.Contains("Open Rebuild for", asked);
         Assert.True(opened);
         Assert.Equal(2, model.Scene.Objects.Count);
         Assert.Contains("nothing was changed", model.Status);
@@ -189,11 +189,132 @@ public class JoiningTests
 
     /// <summary>It said it would, and went home before it got to it.</summary>
     [Fact]
-    public void RepairOffersFuseForWhatItCannotMend() => WithModel(model =>
+    public void RepairOffersRebuildForWhatItCannotMend() => WithModel(model =>
     {
         var (asked, opened) = Watching(() => Do(model, m => m.RepairCommand.Execute(null), Ragged()));
         if (model.Scene.Objects.Single().Mesh.CheckHealth().IsWatertight) return; // Windows' own engine managed it
-        Assert.Contains("Fuse", asked);
+        Assert.Contains("Open Rebuild for", asked);
         Assert.True(opened);
+    });
+
+    // --- The panels of Rebuild and Melt -------------------------------------------------------------
+
+    /// <summary>Opens a tool, does something to its panel, and presses its button.</summary>
+    private static void Panel<T>(MainViewModel model, Action<MainViewModel> open, Action<T> set, params Mesh[] parts) where T : ToolPanel
+    {
+        ToolPanel.Host = panel =>
+        {
+            if (panel is not T one) return;
+            one.Dispatcher.BeginInvoke(() =>
+            {
+                set(one);
+                var accept = Named<System.Windows.Controls.Button>(one, "AcceptButton");
+                if (accept.IsEnabled) accept.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                else one.Close();
+            });
+        };
+        try { Do(model, open, parts); }
+        finally { ToolPanel.Host = null; }
+    }
+
+    private static T Named<T>(ToolPanel panel, string name) => (T)panel.FindName(name);
+
+    [Theory]
+    [InlineData(20f, "20")]
+    [InlineData(1.9f, "80")]
+    [InlineData(1900f, "80")]
+    public void MakePrintableStartsFromTheHeightItHasUnlessThatIsNoHeightAtAll(float tall, string offered) => WithModel(model =>
+    {
+        string first = "";
+        Panel<RebuildDialog>(model, m => m.PrintableCommand.Execute(null), d =>
+        {
+            Assert.True(Named<System.Windows.Controls.RadioButton>(d, "PrintableChoice").IsChecked);
+            first = Named<System.Windows.Controls.TextBox>(d, "HeightBox").Text;
+            Named<System.Windows.Controls.TextBox>(d, "BaseBox").Text = "0";
+            Named<System.Windows.Controls.TextBox>(d, "ResolutionBox").Text = "48";
+        }, Primitives.Box(tall, tall, tall));
+        Assert.Equal(offered, first);
+
+        var made = model.Scene.Objects.Single();
+        Assert.Equal(float.Parse(offered), made.WorldBounds.Size.Z, 0.6f);
+        Assert.Equal(0, made.WorldBounds.Min.Z, 1e-3f);
+        Assert.True(made.Mesh.CheckHealth().IsWatertight);
+    });
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public void FromScratchMakesOneOfThemOrEachByItself(bool asOne, int left) => WithModel(model =>
+    {
+        Panel<RebuildDialog>(model, m => m.RebuildCommand.Execute(null), d =>
+        {
+            Named<System.Windows.Controls.RadioButton>(d, "ScratchChoice").IsChecked = true;
+            var box = Named<System.Windows.Controls.CheckBox>(d, "AsOneBox");
+            Assert.Equal(Visibility.Visible, box.Visibility);
+            box.IsChecked = asOne;
+            Named<System.Windows.Controls.TextBox>(d, "ResolutionBox").Text = "48";
+        }, Ragged(), At(Primitives.Box(12, 12, 12), 8));
+        Assert.Equal(left, model.Scene.Objects.Count);
+        Assert.All(model.Scene.Objects, o => Assert.True(o.Mesh.CheckHealth().IsWatertight));
+        model.UndoCommand.Execute(null);
+        Assert.Equal(["Part 1", "Part 2"], model.Scene.Objects.Select(o => o.Name));
+    });
+
+    [Fact]
+    public void MeltMakesOneOfTwoAndSaysHowFarApartTheyAreWhenItCannot() => WithModel(model =>
+    {
+        void Over(string width) => Panel<MeltDialog>(model, m => m.MeltCommand.Execute(null), d => Named<System.Windows.Controls.TextBox>(d, "AmountBox").Text = width);
+        Do(model, _ => { }, Primitives.Box(20, 20, 20), At(Primitives.Sphere(8, 48, 24), 20));
+
+        Over("3");
+        Assert.Contains("are 2 mm apart", model.Status);
+        Assert.Contains("more than 4", model.Status);
+        Assert.Equal(2, model.Scene.Objects.Count);
+
+        Over("6");
+        Assert.StartsWith("Melted 2 objects into one over 6 mm", model.Status);
+        Assert.Single(model.Scene.Objects);
+        model.UndoCommand.Execute(null);
+        Assert.Equal(2, model.Scene.Objects.Count);
+    });
+
+    /// <summary>Shown as it is set, and everything as it was once it is closed - the mesh itself and not a copy of it.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void MeltIsShownAsItIsSetAndCancelPutsEverythingBack(int parts) => WithModel(model =>
+    {
+        Mesh[] given = [Primitives.Box(20, 20, 20), At(Primitives.Sphere(8, 48, 24), 12)];
+        Mesh? shown = null;
+        Vector3 place = new(9, 9, 9);
+        string said = "";
+        ToolPanel.Host = panel =>
+        {
+            if (panel is not MeltDialog dialog) return;
+            var first = model.Scene.Objects[0];
+            var clock = Stopwatch.StartNew();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+            timer.Tick += (_, _) =>
+            {
+                if (ReferenceEquals(first.Mesh, given[0]) && clock.Elapsed.TotalSeconds < 15) return;
+                timer.Stop();
+                shown = first.Mesh;
+                place = first.Scale == Vector3.One ? first.Position : new(9, 9, 9);
+                said = Named<System.Windows.Controls.TextBlock>(dialog, "SummaryText").Text;
+                dialog.Close();
+            };
+            timer.Start();
+        };
+        try { Do(model, m => { m.Scene.Objects[0].Scale = new(2, 1, 0.5f); m.MeltCommand.Execute(null); }, given[..parts]); }
+        finally { ToolPanel.Host = null; }
+
+        Assert.NotSame(given[0], shown);
+        Assert.True(shown!.CheckHealth().IsPrintable);
+        Assert.StartsWith("Size ", said);
+        Assert.Same(given[0], model.Scene.Objects[0].Mesh);
+        Assert.Equal((Vector3.Zero, new Vector3(2, 1, 0.5f)), (place, model.Scene.Objects[0].Scale));
+        Assert.Null(model.PreviewOnly);
+        Assert.Equal(parts, model.Scene.Objects.Count);
+        Assert.False(model.UndoCommand.CanExecute(null));
     });
 }

@@ -27,6 +27,9 @@ public class MessagesTests
         error?.Throw();
     }
 
+    /// <summary>The latest thing said to be done.</summary>
+    private static string Confirmed(MainViewModel model) => model.Sayings.LastOrDefault(s => s.Kind == SayingKind.Done)?.Text ?? "";
+
     private static void Settle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
     [Fact]
@@ -34,14 +37,14 @@ public class MessagesTests
     {
         model.InsertCommand.Execute("Cube");
         Settle();
-        Assert.Equal("Inserted Cube", model.Confirmation);
-        Assert.Equal(model.Status, model.Confirmation);
+        Assert.Equal("Inserted Cube", Confirmed(model));
+        Assert.Equal(model.Status, Confirmed(model));
         Assert.False(model.HasGuide);
 
         // Undo has nothing to say for itself there, and goes by the name of the step.
         model.UndoCommand.Execute(null);
         Settle();
-        Assert.Equal("Undo Insert Cube", model.Confirmation);
+        Assert.Equal("Undo Insert Cube", Confirmed(model));
     });
 
     [Fact]
@@ -59,15 +62,15 @@ public class MessagesTests
             cube.Position += Vector3.UnitX;
             model.LiveStatus = $"Moved {x}, 0 mm";
             Settle();
-            Assert.False(model.HasConfirmation);
+            Assert.Empty(Confirmed(model));
         }
         model.Undo.Execute(TransformCommand.CreateIfChanged("Move", [cube], before)!);
         Settle();
-        Assert.Equal("Moved 5, 0 mm", model.Confirmation);
+        Assert.Equal("Moved 5, 0 mm", Confirmed(model));
 
         model.UndoCommand.Execute(null);
         Settle();
-        Assert.Equal("Undo Move", model.Confirmation);
+        Assert.Equal("Undo Move", Confirmed(model));
     });
 
     [Theory]
@@ -80,7 +83,7 @@ public class MessagesTests
     {
         model.Status = said;
         Settle();
-        Assert.Equal(confirmed, model.HasConfirmation);
+        Assert.Equal(confirmed, Confirmed(model).Length > 0);
         Assert.False(model.HasGuide);
     });
 
@@ -96,7 +99,7 @@ public class MessagesTests
         string guide = model.Guide;
         model.PullSurfaceCommand.Execute(null);
         Settle();
-        Assert.StartsWith("Pulled the face", model.Confirmation);
+        Assert.StartsWith("Pulled the face", Confirmed(model));
         Assert.Equal(guide, model.Guide);
 
         model.CancelSurfaceInfoCommand.Execute(null);
@@ -122,7 +125,7 @@ public class MessagesTests
         model.InsertCommand.Execute("Cube");
         model.BeginSurfaceInfoCommand.Execute(null);
         Settle();
-        Assert.False(model.HasConfirmation || model.HasGuide);
+        Assert.False(Confirmed(model).Length > 0 || model.HasGuide);
 
         // Nor does the one turn up in the place of the other.
         model.ShowGuides = true;
@@ -130,7 +133,7 @@ public class MessagesTests
         string guide = model.Guide;
         model.PullSurfaceCommand.Execute(null);
         Settle();
-        Assert.Equal((false, guide), (model.HasConfirmation, model.Guide));
+        Assert.Equal((false, guide), (Confirmed(model).Length > 0, model.Guide));
         model.ShowGuides = false;
 
         // Turned on with a tool out, what it asks for is there at once.
@@ -143,5 +146,63 @@ public class MessagesTests
         Assert.True(next.ShowGuides);
         next.ApplySettings(System.Text.Json.JsonSerializer.Deserialize<RememberedSettings>("{}"));
         Assert.True(next.ShowConfirmations && next.ShowGuides);
+    });
+
+    [Theory]
+    [InlineData("Inserted Cube", null)]
+    [InlineData("Nothing needs repairing - everything on the plate is watertight", null)]
+    [InlineData("Unlocked 2 objects, locked 1 object", null)]
+    [InlineData("Click a face to put the plane on it", null)]
+    [InlineData("Left the face as it was - the face is not quite flat", SayingKind.Warning)]
+    [InlineData("Not merged - nothing was changed", SayingKind.Warning)]
+    [InlineData("Rebuild could not close the result - nothing was changed. Try more detail.", SayingKind.Warning)]
+    [InlineData("Melting aborted - nothing was changed", SayingKind.Warning)]
+    [InlineData("Box is locked - unlock it to split it", SayingKind.Warning)]
+    [InlineData("Melted, but it came apart into 3 pieces - undo and try less", SayingKind.Warning)]
+    [InlineData("Boolean failed: out of memory", SayingKind.Error)]
+    [InlineData("Saved box.3mf, but box.3dfp could not be written: full", SayingKind.Error)]
+    [InlineData("Could not read drawing.svg: no such file", SayingKind.Error)]
+    public void WhatWasNotDoneIsToldFromWhatWentWrong(string said, SayingKind? kind) => Assert.Equal(kind, MainViewModel.KindOf(said));
+
+    [Fact]
+    public void TheyStandUnderEachOtherAreClosedOneByOneAndGoWhenAToolIsTakenUp() => WithModel(model =>
+    {
+        model.InsertCommand.Execute("Cube");
+        Settle();
+        model.Status = "Not merged - nothing was changed";
+        model.Status = "Export failed: full";
+        Assert.Equal([SayingKind.Done, SayingKind.Warning, SayingKind.Error], model.Sayings.Select(s => s.Kind));
+        Assert.Equal("Export failed: full", model.Notice);
+
+        // The same again does not stand there twice.
+        model.Status = "Not merged - nothing was changed";
+        Assert.Equal(["Inserted Cube", "Export failed: full", "Not merged - nothing was changed"], model.Sayings.Select(s => s.Text));
+
+        model.Sayings[1].CloseCommand.Execute(null);
+        Assert.Equal(2, model.Sayings.Count);
+
+        for (int i = 0; i < 9; i++) model.Status = $"Export failed: {i}";
+        Assert.Equal(5, model.Sayings.Count);
+        Assert.Equal("Export failed: 8", model.Sayings[^1].Text);
+
+        model.BeginMeasureCommand.Execute(null);
+        Assert.Empty(model.Sayings);
+        Assert.False(model.HasNotice);
+
+        // What the tool itself has to say stays while it is out, and after it.
+        model.Status = "Measure failed: no reason";
+        model.CancelMeasureCommand.Execute(null);
+        Assert.Single(model.Sayings);
+    });
+
+    /// <summary>Turned off, what was done is not said; what was not done is all the same.</summary>
+    [Fact]
+    public void WhatCouldNotBeDoneIsSaidWhateverTheSetting() => WithModel(model =>
+    {
+        model.ShowConfirmations = false;
+        model.InsertCommand.Execute("Cube");
+        Settle();
+        model.Status = "Not merged - nothing was changed";
+        Assert.Equal(SayingKind.Warning, Assert.Single(model.Sayings).Kind);
     });
 }

@@ -69,7 +69,6 @@ internal sealed class WebSession
         ["measure"] = m => m.BeginMeasureCommand,
         ["simplify"] = m => m.SimplifyCommand,
         ["split"] = m => m.BeginSplitCommand,
-        ["smooth"] = m => m.SmoothCommand,
         ["emboss"] = m => m.BeginEmbossCommand,
         ["extrude"] = m => m.BeginExtrudeCommand,
         ["boolean"] = m => m.BooleanCommand,
@@ -107,6 +106,9 @@ internal sealed class WebSession
         ["keyhole"] = m => m.BeginWallMountCommand,
         ["repair"] = m => m.RepairCommand,
         ["rebuild"] = m => m.RebuildCommand,
+        ["melt"] = m => m.MeltCommand,
+        // What it took the place of, for a model that knows the app from before.
+        ["smooth"] = m => m.MeltCommand,
         ["fuse"] = m => m.FuseCommand,
         ["printable"] = m => m.PrintableCommand,
         ["repeat"] = m => m.RepeatCommand,

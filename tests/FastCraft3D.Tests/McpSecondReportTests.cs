@@ -175,7 +175,7 @@ public class McpSecondReportTests
     });
 
     [Fact]
-    public Task ARebuildThatWouldLeaveItWorseLeavesItAlone() => McpAnswerTests.With(async tools =>
+    public Task ABoxWithASideMissingIsRebuiltWhole() => McpAnswerTests.With(async tools =>
     {
         // A box with one side missing.
         var whole = Primitives.Box(10, 20, 8);
@@ -192,18 +192,10 @@ public class McpSecondReportTests
             StlWriter.Write(file, open);
             await tools.ImportModel(file);
             string id = Ids(await tools.GetScene())[0];
-            string said;
-            try { said = (await tools.UseTool("rebuild", new() { ["From scratch"] = "true" }, ids: [id]))!.ToJsonString(); }
-            catch (McpException refused) { said = refused.Message; }
-            Assert.Contains("worse than before", said);
+            // The ray it once went by leaked out through the hole and left a sliver of one wall.
+            await tools.UseTool("rebuild", new() { ["From scratch"] = "true" }, ids: [id]);
             var left = Assert.Single(await Objects(tools));
-            Assert.Equal(10, Of(left["size"])[0], 2);
-            Assert.Equal(10, (int)left["triangles"]!);
-
-            await tools.Run("repair");
-            await tools.UseTool("rebuild", new() { ["From scratch"] = "true" }, ids: Ids(await tools.GetScene()));
-            left = Assert.Single(await Objects(tools));
-            Assert.Equal(10, Of(left["size"])[0], 0);
+            Assert.Equal([10, 20, 8], Of(left["size"]).Select(s => Math.Round(s)));
             Assert.True((bool)(await tools.Check((string)left["id"]!))!["watertight"]!);
         }
         finally { File.Delete(file); }

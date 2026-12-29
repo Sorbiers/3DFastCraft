@@ -128,7 +128,7 @@
                         <ComboBox ItemsSource="{Binding UiModes}" SelectedItem="{Binding UiMode, Mode=TwoWay}" DisplayMemberPath="Name"
                                   AutomationProperties.AutomationId="SettingsMode" />
                     </view:SettingRow>
-                    <view:SettingRow Title="Show operation confirmation" Hint="What was just done, in green in the top left corner of the view for five seconds, as well as in the status bar">
+                    <view:SettingRow Title="Show operation confirmation" Hint="What was just done, in green in the top left corner of the view for ten seconds, as well as in the status bar. What could not be done is always shown there, in orange or red.">
                         <CheckBox IsChecked="{Binding ShowConfirmations, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsConfirmations" />
                     </view:SettingRow>
                     <view:SettingRow Title="Show tool guide messages" Hint="What a tool asks you to do next, in blue in the top left corner of the view, as well as in the status bar">

@@ -22,16 +22,16 @@ const LOOKS = { classic: {
     tool('Paste', 'Paste', 'paste', 0), tool('Delete', 'Delete', 'delete'), tool('Settle', 'DropToPlate', 'settle'),
     { label: 'Mirror', icon: 'Mirror', act: button => toggle('mirror', button), needs: 1 }, tool('Measure', 'Measure', 'measure', 0),
     tool('Edit part', 'Library', 'editpart', 1, { tip: 'The settings of a part made from the Library', when: o => o.made })],
-  Edit: [tool('Simplify', 'Simplify', 'simplify'), tool('Split', 'Split', 'split'), tool('Smooth', 'Smooth', 'smooth'),
+  Edit: [tool('Simplify', 'Simplify', 'simplify'), tool('Split', 'Split', 'split'), tool('Smooth', 'Smooth', 'melt', 1, { tip: 'Rounds off edges and corners and evens out a rough surface. Opens Melt.' }),
     tool('Emboss', 'Text', 'emboss', 1, one), tool('Extrude down', 'ExtrudeDown', 'extrude'),
     tool('Merge', 'Merge', 'boolean', 2, { arg: 'Union' }),
-    tool('Fuse', 'Merge', 'fuse', 1, { tip: 'One closed solid by what is inside the parts: holes and faces through each other do not stop it' }), tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
+    tool('Intersect', 'Intersect', 'boolean', 2, { arg: 'Intersect' }),
     tool('Subtract', 'Subtract', 'subtract', 2), tool('Hollow', 'Hollow', 'hollow')],
   Tools: [tool('Split with connectors', 'SplitConnectors', 'splitconnect'), tool('Connect objects', 'Connect', 'connect', 2, one), tool('Hole', 'Hole', 'hole', 1), tool('Edit hole', 'EditHole', 'edithole', 1, one), tool('Keyhole', 'WallMount', 'keyhole', 1, one), tool('Studs', 'Studs', 'studs', 1, one), tool('Round', 'Round', 'round'), tool('Twist', 'Twist', 'twist'),
     tool('Taper', 'Taper', 'taper'), tool('Bend', 'Bend', 'bend'), tool('Grow / Shrink', 'GrowShrink', 'grow'), tool('Stretch', 'Stretch', 'stretch'), tool('Trim', 'Trim', 'trim', 1, one),
     tool('Fill up', 'FillUp', 'fillup', 1, one), tool('Repeat', 'Repeat', 'repeat'), tool('Convex hull', 'Hull', 'hull'), tool('Voronoi', 'Voronoi', 'voronoi'),
     tool('Mold', 'Mould', 'mould', 1, one), tool('Split to fit', 'SplitToFit', 'splitfit', 1, one), tool('Kit sprue', 'KitSprue', 'sprue'), tool('Corner tabs', 'CornerTabs', 'cornertabs'),
-    tool('Rebuild', 'Rebuild', 'rebuild', 0), tool('Make printable', 'Rebuild', 'printable', 1, { tip: 'For a model made by an AI or a scan: scaled to a height, closed, with a flat base, on the plate' }), tool('Repair', 'Repair', 'repair', 0), tool('Surface', 'SurfaceInfo', 'surface', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
+    tool('Rebuild', 'Rebuild', 'rebuild', 0, { tip: 'Keep the shape, a new closed surface from scratch, or a model from an AI or a scan made printable' }), tool('Repair', 'Repair', 'repair', 0), tool('Surface', 'SurfaceInfo', 'surface', 0), tool('Fit check', 'Measure', 'fitcheck', 2, one)],
   Align: [tool('Place on face', 'LayOnFace', 'lay', 1, one), tool('Best face down', 'BestFace', 'bestface', 1, one), tool('Drop down', 'DropDown', 'dropdown'),
     { label: 'Line up', icon: 'AlignMin', act: button => toggle('lineup', button), needs: 1 },
     tool('Align to face', 'AlignToFace', 'alignface'),
@@ -56,6 +56,7 @@ const always = [...LOOKS.classic.View, ...LOOKS.classic.Help];
 // Classic keeps in its header and its menu. A bar stands between one group and the next.
 const named = new Map(Object.values(LOOKS.classic).flat().map(item => [item.label, item]));
 const also = [tool('Undo', 'Undo', 'undo', 0, { when: () => state.undo, whole: true }), tool('Redo', 'Redo', 'redo', 0, { when: () => state.redo, whole: true }),
+  tool('Melt', 'Melt', 'melt', 1, { tip: 'Softens a shape as if made of clay; two or more flow into each other where they meet' }),
   tool('In place', 'Duplicate', 'duplicate', 1, { arg: 'InPlace' }), ...['X', 'Y', 'Z'].map(axis => tool(`Mirror ${axis}`, 'Mirror', 'mirror', 1, { arg: axis })),
   { label: 'Import', icon: 'Import', act: () => $('file').click() }, { label: 'New', icon: 'New', act: () => begin(), page: true },
   { label: 'Projects', icon: 'Open', act: () => showProjects(), page: true }, { label: 'Save', icon: 'Save', act: () => send('save'), page: true, when: () => state, whole: true },
@@ -101,13 +102,13 @@ const alongAxes = [['X', 'Left', 'Right'], ['Y', 'Front', 'Back'], ['Z', 'Bottom
   tool('Spread', 'Distribute', 'align', 3, { arg: `${axis}:Distribute`, tip: `Spread along ${axis}: three or more, the gaps between them made equal` })]);
 
 // The tools for one job each, in a menu of their own so the tabs read at a glance - as in the app.
-const SPECIAL = 'Fill up,Convex hull,Voronoi,Cladding,Studs,Make printable,Fuse,Mold,Split to fit,Kit sprue,Corner tabs';
+const SPECIAL = 'Fill up,Convex hull,Voronoi,Cladding,Studs,Melt,Mold,Split to fit,Kit sprue,Corner tabs';
 const special = group('More tools', 'MoreTools', list(SPECIAL), 4, true);
 
 LOOKS.advanced = {
   Insert: [group('Shapes', 'Cube', list('Cube,Cylinder,Cone,Sphere,Pyramid,Wedge,Torus,Hexagon,Tetrahedron'), 3), ...list('|,Shape...,Custom,Text,Sketch,Import,|,Library')],
   Edit: [...list('Undo,Redo,|,Copy,Cut,Paste,|,Duplicate,In place,Repeat,Delete,|'),
-    group('More', 'MoreTools', list('Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,|,Simplify,Smooth,Grow / Shrink,Stretch,Trim,Hollow,Extrude down,|,Color,Edit part'), 6)],
+    group('More', 'MoreTools', list('Set pivot,Pivot to center,|,Round,Twist,Taper,Bend,|,Simplify,Grow / Shrink,Stretch,Trim,Hollow,Extrude down,|,Color,Edit part'), 6)],
   Align: [...list('Drop to plate,Drop down,Place on face,Best face down,Align to face,Center face to face,|,Fit,Distribute,|'),
     group('Mirror', 'Mirror', list('Mirror X,Mirror Y,Mirror Z'), 3), null, group('Align', 'AlignCentre', alongAxes, 5)],
   Tools: [...list('Subtract,Intersect,Merge,|,Split,Split with connectors,Connect objects,Hole,Keyhole,Edit hole,|,Repair,Rebuild,|'),

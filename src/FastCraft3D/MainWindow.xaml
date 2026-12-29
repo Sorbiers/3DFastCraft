@@ -966,7 +966,7 @@
                             ToolTip="Remove the selection (Del)" />
                     <Separator Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Margin="8,0" />
                     <view:RibbonGroup Header="More" Icon="{StaticResource IconMoreTools}"
-                                      Tip="Pivot, round, twist, taper, bend, simplify, smooth, grow, stretch, trim, hollow, extrude down, color">
+                                      Tip="Pivot, round, twist, taper, bend, simplify, grow, stretch, trim, hollow, extrude down, color">
                         <Button Style="{StaticResource ToolButton}" Content="Set pivot" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconPivot}"
                                 Command="{Binding SetPivotCommand}" MinWidth="80"
                                 ToolTip="Click a point to turn and measure about - a shaft hole, a corner, a hinge line. The position boxes then read that point. Saved with the project. Select one object." />
@@ -990,9 +990,6 @@
                         <Button Style="{StaticResource ToolButton}" Content="Simplify" Tag="{StaticResource IconSimplify}"
                                 Command="{Binding SimplifyCommand}" MinWidth="82"
                                 ToolTip="Cut the triangle count down while keeping the shape. The natural partner to Rebuild." />
-                        <Button Style="{StaticResource ToolButton}" Content="Smooth" Tag="{StaticResource IconSmooth}"
-                                Command="{Binding SmoothCommand}"
-                                ToolTip="Round the facets off, with the result shown as you set it" />
                         <Button Style="{StaticResource ToolButton}" Content="Grow / Shrink" Tag="{StaticResource IconGrowShrink}"
                                 Command="{Binding GrowShrinkCommand}" MinWidth="84" AutomationProperties.AutomationId="GrowShrink"
                                 ToolTip="Move every face out or in by the same amount, along the axes you pick - walls thicker or thinner, gaps narrower or wider. Not a scale. Leave Z out to keep the height." />
@@ -1145,9 +1142,9 @@
                     <Button Style="{StaticResource ToolButton}" Content="Repair" Tag="{StaticResource IconRepair}"
                             Command="{Binding RepairCommand}"
                             ToolTip="Mend objects that would not print: fill holes, drop slivers, turn faces the right way round" />
-                    <Button Style="{StaticResource ToolButton}" Content="Rebuild" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconRebuild}"
+                    <Button Style="{StaticResource ToolButton}" Content="Rebuild" Tag="{StaticResource IconRebuild}"
                             Command="{Binding RebuildCommand}" MinWidth="82"
-                            ToolTip="Rebuild the surface. Keep the shape and drop the points that add nothing, or rebuild from scratch to mend anything, including a model that passes through itself - at the cost of fine detail." />
+                            ToolTip="Three ways to lay the surface again. Keep the shape: only the points that add nothing go. From scratch: one closed solid from anything, for when Repair or Merge fails. Make printable: for a model made by an AI or a scan, with a flat base, on the plate." />
                     <Separator Margin="8,0" />
                     <view:RibbonGroup Header="Emboss, measure" Icon="{StaticResource IconText}" Columns="3"
                                       Tip="Emboss, Texture, Surface, Fit check and Measure">
@@ -1173,7 +1170,7 @@
                     <Separator Margin="8,0" />
                     <!-- The tools for one job each, out of the way so the tab reads at a glance. -->
                     <view:RibbonGroup Header="More tools" Icon="{StaticResource IconMoreTools}" Columns="4" AlwaysMenu="True"
-                                      Tip="Tools for one job each: Fill up, Convex hull, Voronoi, Cladding, Studs, Make printable, Fuse, Mold, Split to fit, Kit sprue, Corner tabs">
+                                      Tip="Tools for one job each: Fill up, Convex hull, Voronoi, Cladding, Studs, Melt, Mold, Split to fit, Kit sprue, Corner tabs">
                         <Button Style="{StaticResource ToolButton}" Content="Fill up" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconFillUp}"
                                 Command="{Binding FillUpCommand}" AutomationProperties.AutomationId="FillUp"
                                 ToolTip="Fill whatever the part would hold if liquid were poured in, up to a level - solid, or as a part of its own. Select one object." />
@@ -1189,12 +1186,9 @@
                         <Button Style="{StaticResource ToolButton}" Content="Studs" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconStuds}"
                                 Command="{Binding BeginEngraveCommand}"
                                 ToolTip="Legacy. One pattern - brick, tiles, planks, grain - on one flat face. Texture in Emboss does all this and more, and wraps around curves. Kept for older models." />
-                        <Button Style="{StaticResource ToolButton}" Content="Make printable" Tag="{StaticResource IconRebuild}"
-                                Command="{Binding PrintableCommand}"
-                                ToolTip="For a model made by an AI or a scan: scale it to a height, make it one closed solid, cut a flat base and stand it on the plate." />
-                        <Button Style="{StaticResource ToolButton}" Content="Fuse" Tag="{StaticResource IconMerge}"
-                                Command="{Binding FuseCommand}"
-                                ToolTip="One closed solid from what is inside the selection, for when Merge tears: holes, overlaps and faces through each other do not stop it. Edges round off by the detail chosen." />
+                        <Button Style="{StaticResource ToolButton}" Content="Melt" Tag="{StaticResource IconMelt}"
+                                Command="{Binding MeltCommand}" AutomationProperties.AutomationId="Melt"
+                                ToolTip="Soften a shape as if it were made of clay. One object: every edge and corner gets rounder, and a rough scan gets even. Two or more that touch or are close together: they become one and flow into each other - a nose on a head, a knob on a lid - and the rest stays as it is." />
                         <Button Style="{StaticResource ToolButton}" Content="Mold" Visibility="{Binding IsAdvancedMode, Converter={StaticResource BoolToVisibility}}" Tag="{StaticResource IconMould}"
                                 Command="{Binding MouldCommand}"
                                 ToolTip="Make a silicone mold of the selected object: a block with the model taken out, cut to open, with a pour hole and air vents. Select one object." />
@@ -1554,7 +1548,7 @@
                         <Button Style="{StaticResource ClassicButton}" Content="Split" Tag="{StaticResource IconSplit}"
                                 Command="{Binding BeginSplitCommand}" ToolTip="Cut the selected object in two with a plane" />
                         <Button Style="{StaticResource ClassicButton}" Content="Smooth" Tag="{StaticResource IconSmooth}"
-                                Command="{Binding SmoothCommand}" ToolTip="Round the facets off" />
+                                Command="{Binding MeltCommand}" ToolTip="Round off edges and corners, and even out a rough surface. Opens Melt." />
                         <Button Style="{StaticResource ClassicButton}" Content="Emboss" Tag="{StaticResource IconText}"
                                 Command="{Binding BeginEmbossCommand}" ToolTip="Raise lettering or a drawing off a face, or cut it in: click the face it goes on." />
                         <Button Style="{StaticResource ClassicButton}" Content="Extrude down" Tag="{StaticResource IconExtrudeDown}"
@@ -4073,25 +4067,49 @@
 
         <!-- Viewport -->
         <Grid>
-            <!-- A warning from the status bar, repeated where it will be seen, for a few seconds. -->
-            <Border Panel.ZIndex="100" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0"
-                    MaxWidth="560" Padding="12,7" CornerRadius="4" Background="{DynamicResource NoteOver}"
-                    BorderBrush="#FFE0A030" BorderThickness="1" IsHitTestVisible="False"
-                    AutomationProperties.AutomationId="Notice"
-                    Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource InkNote}" />
-            </Border>
-            <!-- The status bar's other messages said again: what the tool in hand asks for, and what was just done.
-                 Under the words an empty plate has in the same corner. See MainViewModel.Messages. -->
-            <StackPanel Panel.ZIndex="99" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,44,0,0" MaxWidth="420" IsHitTestVisible="False">
-                <Border Style="{StaticResource SaidAgain}" Background="{DynamicResource SayGuide}" AutomationProperties.AutomationId="Guide"
+            <!-- The status bar's messages said again: what the tool in hand asks for, and under it what came of the last
+                 things done. Under the words an empty plate has in the same corner. See MainViewModel.Messages. -->
+            <StackPanel Panel.ZIndex="100" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,44,0,0" MaxWidth="420">
+                <Border Style="{StaticResource SaidAgain}" Background="{DynamicResource SayGuide}" AutomationProperties.AutomationId="Guide" IsHitTestVisible="False"
                         Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{Binding Guide}" TextWrapping="Wrap" Foreground="{DynamicResource OnSay}" />
                 </Border>
-                <Border Style="{StaticResource SaidAgain}" Background="{DynamicResource SayDone}" AutomationProperties.AutomationId="Confirmation"
-                        Visibility="{Binding HasConfirmation, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{Binding Confirmation}" TextWrapping="Wrap" Foreground="{DynamicResource OnSay}" />
-                </Border>
+                <ItemsControl ItemsSource="{Binding Sayings}" Focusable="False" AutomationProperties.AutomationId="Sayings">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Box" Style="{StaticResource SaidAgain}" Padding="12,7,6,7" Background="{DynamicResource SayDone}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="&#x2715;" Command="{Binding CloseCommand}" ToolTip="Close this message"
+                                            AutomationProperties.Name="Close this message" Focusable="False" Cursor="Hand" Width="20" Height="18" Margin="8,-1,0,0" VerticalAlignment="Top">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Ground" Background="Transparent" CornerRadius="3">
+                                                    <TextBlock x:Name="Cross" Text="{TemplateBinding Content}" FontSize="11" Opacity="0.75" Foreground="{DynamicResource OnSay}"
+                                                               view:Lang.Skip="True" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Ground" Property="Background" Value="{DynamicResource OnSayHover}" />
+                                                        <Setter TargetName="Cross" Property="Opacity" Value="1" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource OnSay}" />
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="Warning">
+                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource SayWarning}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Error">
+                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource SayError}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
             <hx:Viewport3DX x:Name="View"
                             BackgroundColor="#FFB8BCC2"
