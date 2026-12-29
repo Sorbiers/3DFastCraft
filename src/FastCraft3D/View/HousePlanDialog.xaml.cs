@@ -60,7 +60,7 @@ public partial class HousePlanDialog : Window
     /// <param name="scale">The project's: 50 for 1:50. At 1:1, which no house is built at, one that fits the plate is chosen.</param>
     public HousePlanDialog(PictureReader.Shown picture, HouseOptions start, float scale, IReadOnlyList<string> scales, (float Width, float Depth) plate, Printer printer)
     {
-        (this.plate, this.scales, this.printer) = (plate, scales, printer);
+        (this.plate, this.scales, this.printer) = (plate, [.. scales.Select(Lang.Of)], printer);
         InitializeComponent();
         DoorSwatch.Background = PlanView.BrushOf(OpeningKind.Door);
         WindowSwatch.Background = PlanView.BrushOf(OpeningKind.Window);

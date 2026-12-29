@@ -15,6 +15,7 @@ using FastCraft3D.Geometry;
 using FastCraft3D.Geometry.Engraving;
 using FastCraft3D.Io;
 using FastCraft3D.View;
+using FastCraft3D.ViewModels;
 using Xunit;
 
 namespace FastCraft3D.Tests;
@@ -238,6 +239,24 @@ public class LanguageTests
             var puts = Regex.Matches(said, @"\{(\d+)(?::t)?\}").Select(m => m.Groups[1].Value);
             Assert.True(puts.All(has.Contains), $"{english} -> {said}");
             Assert.DoesNotMatch(@"\{(?!\d+(:t)?\})", said);
+        }
+    }
+
+    /// <summary>The box they stand in can be typed in, so nothing but their own phrase puts them in another language.</summary>
+    [Theory]
+    [InlineData("fr")]
+    [InlineData("ru")]
+    [InlineData("de")]
+    [InlineData("es")]
+    public void TheNamedScalesAreInThePackAndStillBeginWithTheirNumber(string code)
+    {
+        var pack = Phrases.Load(code)!;
+        foreach (string scale in new MainViewModel { LeavesTheComputerAlone = true }.ModelScales.Where(s => s.Any(char.IsLower)))
+        {
+            string said = pack.Of(scale);
+            Assert.NotEqual(scale, said);
+            Assert.StartsWith(scale[..(scale.IndexOf('(') + 1)], said);
+            Assert.NotEqual("9 x 6 x 3 m at 1:" + scale, pack.Of("9 x 6 x 3 m at 1:" + scale));
         }
     }
 

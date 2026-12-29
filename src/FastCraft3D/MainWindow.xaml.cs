@@ -2672,8 +2672,14 @@ public partial class MainWindow : Window
     /// <summary>The language put on as the window opens and whenever another is chosen: see <see cref="Lang"/>.</summary>
     private void WireLanguage()
     {
-        Lang.Use(viewModel.SpokenPhrases);
-        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.LanguageName)) Lang.Use(viewModel.SpokenPhrases); };
+        Speak();
+        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.LanguageName)) Speak(); };
+
+        void Speak()
+        {
+            Lang.Use(viewModel.SpokenPhrases);
+            viewModel.SayScalesAgain();
+        }
     }
 
     private void ShowBackground()

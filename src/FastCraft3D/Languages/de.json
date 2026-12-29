@@ -4972,6 +4972,11 @@
     "What the doors in the outside walls are like: panelled or glazed, single, double or arched, with sidelights. Each takes its size from its opening.": "Wie die Türen in den Außenwänden sind: mit Füllungen oder verglast, ein- oder zweiflügelig oder gewölbt, mit Seitenteilen. Jede nimmt ihre Größe von ihrer Öffnung.",
     "What the doors between the rooms are like: plain, panelled or glazed. Each takes its size from its opening.": "Wie die Türen zwischen den Räumen sind: glatt, mit Füllungen oder verglast. Jede nimmt ihre Größe von ihrer Öffnung.",
     "For the doors in the outside walls. Each takes its width and height from its own opening.": "Für die Türen in den Außenwänden. Jede nimmt Breite und Höhe von ihrer eigenen Öffnung.",
-    "For the doors inside the house. Each takes its width and height from its own opening.": "Für die Türen im Haus. Jede nimmt Breite und Höhe von ihrer eigenen Öffnung."
+    "For the doors inside the house. Each takes its width and height from its own opening.": "Für die Türen im Haus. Jede nimmt Breite und Höhe von ihrer eigenen Öffnung.",
+    "{0} (full size)": "{0} (Originalgröße)",
+    "{0} (dolls' house)": "{0} (Puppenhaus)",
+    "{0} (military)": "{0} (Militärmodelle)",
+    "{0} (aircraft)": "{0} (Flugzeugmodelle)",
+    "{0} (architectural)": "{0} (Architektur)"
   }
 }

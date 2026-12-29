@@ -584,6 +584,7 @@
         <view:RowIndent x:Key="RowIndent" />
         <view:OutlinesToGeometryConverter x:Key="OutlinesToGeometry" />
         <view:TextureNameConverter x:Key="TextureName" />
+        <view:SaidConverter x:Key="Said" />
 
         <!-- A palette swatch: the colour itself is the whole button, so the grid reads as paint
              rather than as a row of controls. -->
@@ -1394,10 +1395,10 @@
                              focus loss, which is right while someone is typing "160" and wrong
                              when they pick a row - the scale would sit unchanged until they
                              clicked somewhere else. -->
-                        <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales}"
+                        <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales, Converter={StaticResource Said}}"
                                   AutomationProperties.AutomationId="ModelScale"
                                   SelectionChanged="OnScaleChosen"
-                                  Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus}"
+                                  Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus, Converter={StaticResource Said}}"
                                   ToolTip="1:87 is HO, 1:160 is N, 1:12 a dolls' house, 1:1 life size. Select something to see the reading." />
                     </StackPanel>
                 </view:RibbonRow>
@@ -2550,9 +2551,9 @@
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
                                                 <TextBlock Text="Scale 1:" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" ToolTip="How many times smaller than the world the model is: 50 makes a 10 m house 200 mm long. It is the scale of the project, as on the View tab." />
-                                                <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales}"
+                                                <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales, Converter={StaticResource Said}}"
                                                           AutomationProperties.AutomationId="SketchScale" SelectionChanged="OnScaleChosen"
-                                                          Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus}" />
+                                                          Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus, Converter={StaticResource Said}}" />
                                             </StackPanel>
                                         </WrapPanel>
                                         <TextBlock Text="{Binding SketchSizeSaid}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,8" />

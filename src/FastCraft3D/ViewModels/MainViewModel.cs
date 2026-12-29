@@ -6706,6 +6706,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     public IReadOnlyList<string> ModelScales { get; } =
         KnownScales.Select(k => Named(k.Scale, k.Standard)).ToList();
 
+    /// <summary>For the boxes that show the scales in the app's language, once that has changed.</summary>
+    internal void SayScalesAgain()
+    {
+        Raise(nameof(ModelScales));
+        Raise(nameof(ModelScaleText));
+    }
+
     private static string Named(float scale, string standard) =>
         $"{scale:0.##} ({standard})";
 
