@@ -30,8 +30,10 @@ Unpack the whole folder anywhere and start 3DFastCraft.exe. Nothing is installed
 
 Keep the folder together: it is what is portable, not the exe by itself.
   Step         opens STEP files. Without it everything else still works.
-  Languages    French and Russian, to correct, or to add another beside.
-               The exe has both inside as well.
+  Languages    French, German, Spanish and Russian, to correct, or to add
+               another beside. The exe has them inside as well.
+               The app takes the language of Windows, or the one chosen in
+               Settings.
 
 https://3dfastcraft.com
 "@

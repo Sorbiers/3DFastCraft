@@ -15,6 +15,9 @@ public enum ReadyShape
     FlaredCone,
     Hourglass,
     SpinningTop,
+    SodaBottle,
+    SodaCan,
+    Vase,
     ToolHandle,
     Spring,
     TwistedColumn,
@@ -48,6 +51,8 @@ public static class ReadyShapes
         ReadyShape.WavyRibbon => "Wavy ribbon",
         ReadyShape.FlaredCone => "Flared cone",
         ReadyShape.SpinningTop => "Spinning top",
+        ReadyShape.SodaBottle => "Soda bottle",
+        ReadyShape.SodaCan => "Soda can",
         ReadyShape.ToolHandle => "Tool handle",
         ReadyShape.TwistedColumn => "Twisted column",
         ReadyShape.TrefoilKnot => "Trefoil knot",
@@ -66,6 +71,9 @@ public static class ReadyShapes
         ReadyShape.FlaredCone => "A cone with a curved side, like the bell of a trumpet",
         ReadyShape.Hourglass => "Narrow at the waist, wide at both ends: a hyperboloid",
         ReadyShape.SpinningTop => "A toy to twirl by its stem",
+        ReadyShape.SodaBottle => "With a waist to hold it by, and its cap on. Solid: Hollow makes it an empty one.",
+        ReadyShape.SodaCan => "The true size of a 355 ml can, to make a holder or a sleeve round. Solid.",
+        ReadyShape.Vase => "Hollow and open at the top",
         ReadyShape.ToolHandle => "For a file, a chisel or a screwdriver. The Library makes one to your sizes, with the hole for the tang in it.",
         ReadyShape.Spring => "Five turns, with flat ends to stand on",
         ReadyShape.TwistedColumn => "Four lobes winding up between two round ends",
@@ -102,6 +110,9 @@ public static class ReadyShapes
             ReadyShape.FlaredCone => FlaredCone(),
             ReadyShape.Hourglass => Hourglass(),
             ReadyShape.SpinningTop => SpinningTop(),
+            ReadyShape.SodaBottle => SodaBottle(),
+            ReadyShape.SodaCan => SodaCan(),
+            ReadyShape.Vase => Vase(),
             ReadyShape.ToolHandle => ToolHandle(HandleForm.Usual),
             ReadyShape.Spring => Spring(20.8f, 1.4f * 2f, 5f, 30.72f),
             ReadyShape.TwistedColumn => TwistedColumn(),
@@ -328,8 +339,13 @@ public static class ReadyShapes
             new(0, 0), new(1.2f, 0.5f), new(1.9f, 1.7f), new(2.6f, 3.4f), new(4.4f, 5.4f), new(8.4f, 7.4f), new(12.4f, 9.4f), new(14f, 11.2f),
             new(13.2f, 12.8f), new(9.6f, 14f), new(5.8f, 15.6f), new(3.4f, 18.4f), new(2.5f, 22.4f), new(2.4f, 27f), new(2.6f, 30f), new(2.2f, 31.6f), new(1.2f, 32.4f), new(0, 32.6f)
         ];
-        const int steps = 5;
-        var rings = new List<Vector3[]>();
+        return Skin(Eased(side, 5).Select(p => Ring(p.X, p.Y)).ToList());
+    }
+
+    /// <summary>A curve through a few points of a side, each how wide and how high, with so many steps from one to the next.</summary>
+    private static List<Vector2> Eased(Vector2[] side, int steps)
+    {
+        var curve = new List<Vector2>();
         for (int i = 0; i + 1 < side.Length; i++)
         {
             Vector2 a = side[Math.Max(0, i - 1)], b = side[i], c = side[i + 1], d = side[Math.Min(side.Length - 1, i + 2)];
@@ -337,11 +353,59 @@ public static class ReadyShapes
             {
                 float u = s / (float)steps;
                 var p = 0.5f * (2f * b + (c - a) * u + (2f * a - 5f * b + 4f * c - d) * u * u + (3f * b - a - 3f * c + d) * u * u * u);
-                rings.Add(Ring(MathF.Max(0f, p.X), p.Y));
+                curve.Add(new Vector2(MathF.Max(0f, p.X), p.Y));
             }
         }
-        rings.Add(Ring(0, side[^1].Y));
-        return Skin(rings);
+        curve.Add(side[^1]);
+        return curve;
+    }
+
+    /// <summary>
+    /// A bottle for soda such as any maker's could be. Not the fluted one everybody knows: the outline of that is a
+    /// trademark of its own. The collar under the cap widens at 45 degrees, to print without support.
+    /// </summary>
+    private static Mesh SodaBottle()
+    {
+        var side = new List<Vector2> { new(27f, 0) };
+        side.AddRange(Eased([new(31f, 4f), new(32.5f, 12f), new(32.5f, 55f), new(31f, 76f), new(28.2f, 94f), new(30f, 113f), new(32.5f, 132f), new(31.5f, 148f), new(25.5f, 169f), new(18f, 187f), new(13.8f, 199f), new(13.2f, 204f)], 6));
+        // The collar, and the cap.
+        side.AddRange([new(16f, 206.8f), new(16f, 208.8f), new(15f, 208.8f), new(15f, 220f), new(14f, 221f)]);
+        return Skin(side.Select(p => Ring(p.X, p.Y)).ToList());
+    }
+
+    /// <summary>
+    /// A 355 ml can: 66.2 mm across and 122.2 tall. Its bottom is flat here, where a real one is hollowed: the hollow
+    /// would be a wide roof over nothing on the first layers of a print.
+    /// </summary>
+    private static Mesh SodaCan()
+    {
+        const float r = 33.1f, high = 122.2f, lid = high - 3.4f;
+        Vector2[] side =
+        [
+            new(24f, 0), new(25f, 0.8f), new(29f, 5f), new(32f, 9f), new(r, 13f), new(r, 104f), new(32f, 107.5f), new(28.4f, 114f), new(26.6f, 117f), new(26.4f, 118.4f),
+            new(27.6f, 119.6f), new(27.9f, 121f), new(27.7f, high), new(26.7f, high), new(25.6f, lid)
+        ];
+        var can = Skin(side.Select(p => Ring(p.X, p.Y)).ToList());
+
+        // The tab, sunk a little into the lid, with the hole for a finger.
+        static List<Vector2> Oval(float wide, float along, float at) => [.. Enumerable.Range(0, 48).Select(i =>
+        {
+            float a = MathF.Tau * i / 48f;
+            return new Vector2(wide / 2f * MathF.Cos(a), at + (along - wide) / 2f * MathF.Sign(MathF.Sin(a)) * (MathF.Abs(MathF.Sin(a)) > 1e-3f ? 1f : 0f) + wide / 2f * MathF.Sin(a));
+        })];
+        Mesh At(Mesh flat, float z) => MeshTransform.Transformed(flat, Matrix4x4.CreateTranslation(0, 0, z));
+        var tab = ManifoldCsg.Subtract(At(Prism(Oval(15f, 25f, 6f), 2.2f), lid - 0.6f), At(Prism(Oval(8f, 10f, 11f), 6f), lid + 0.01f));
+        return tab is { TriangleCount: > 0 } && ManifoldCsg.Union(can, tab) is { TriangleCount: > 0 } whole ? whole : throw new InvalidOperationException("The can could not be joined.");
+    }
+
+    /// <summary>Up the outside, over the lip and down the inside to its floor.</summary>
+    private static Mesh Vase()
+    {
+        const float wall = 2.2f, floor = 3f;
+        var outside = Eased([new(25f, 0), new(29f, 8f), new(39f, 34f), new(42f, 56f), new(35f, 84f), new(23.5f, 108f), new(21f, 121f), new(26f, 138.8f)], 6);
+        var inside = outside.Where(p => p.Y > floor + 1f).Select(p => p with { X = p.X - wall }).Reverse().ToList();
+        inside.Add(new Vector2(inside[^1].X - 1.5f, floor));
+        return Skin([.. outside.Select(p => Ring(p.X, p.Y)), Ring(25.6f, 140f), Ring(24.4f, 140f), .. inside.Select(p => Ring(p.X, p.Y))]);
     }
 
     /// <summary>

@@ -34,7 +34,7 @@ public class ReadyShapesTests
 
         Assert.True(health.IsPrintable, $"{shape}: {health.Describe()}");
         Assert.Equal(0, box.Min.Z, 1e-3f);
-        Assert.InRange(box.Size.Length(), 20f, 120f);
+        Assert.InRange(box.Size.Length(), 20f, 250f);
         Assert.InRange(mesh.TriangleCount, 8, 25_000);
         Assert.Single(MeshComponents.Split(mesh));
         Assert.NotEqual("", ReadyShapes.About(shape));
@@ -85,6 +85,21 @@ public class ReadyShapesTests
     }
 
     /// <summary>It rested on the one point its wire begins at, however flat that was cut.</summary>
+    /// <summary>Somebody will make a holder round it, so it has to be the size of one.</summary>
+    [Fact]
+    public void ACanIsTheSizeOfARealOneAndAVaseIsOpenAtTheTop()
+    {
+        var can = ReadyShapes.Create(ReadyShape.SodaCan).ComputeBounds().Size;
+        Assert.Equal(66.2f, can.X, 0.1f);
+        Assert.Equal(122.2f, can.Z, 0.1f);
+
+        // What it holds: a rod down its neck to just over the floor meets nothing, and to the plate it meets the floor.
+        var vase = ReadyShapes.Create(ReadyShape.Vase);
+        Mesh Rod(float low) => MeshTransform.Transformed(Primitives.Prism(15, 200, 48), Matrix4x4.CreateTranslation(0, 0, low + 100));
+        Assert.Equal(0, FastCraft3D.Geometry.Csg.ManifoldCsg.Intersect(vase, Rod(3.1f))?.TriangleCount ?? 0);
+        Assert.InRange(FastCraft3D.Geometry.Csg.ManifoldCsg.Intersect(vase, Rod(-10))!.ComputeSignedVolume(), 1900, 2300);
+    }
+
     [Fact]
     public void TheSpringStandsOnACoilAndNotOnItsEnd()
     {

@@ -92,7 +92,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
     private const string Commands = """
         Runs one command; most work on the selection.
         Insert: insert (Cube, Cylinder, Cone, Sphere, Pyramid, Wedge, Torus, Hexagon, Tetrahedron, or a ready-made
-          Star, Heart, Arrow, WavyRibbon, Egg, Cove, FlaredCone, Hourglass, SpinningTop, ToolHandle, Spring, TwistedColumn, Brilliant, Crystals, Die,
+          Star, Heart, Arrow, WavyRibbon, Egg, Cove, FlaredCone, Hourglass, SpinningTop, SodaBottle, SodaCan (355 ml, true size), Vase, ToolHandle, Spring, TwistedColumn, Brilliant, Crystals, Die,
           Octahedron, Dodecahedron, Icosahedron, TrefoilKnot, MobiusStrip),
           custom, text, sketch, hole, library (a part's id from library()).
         Edit: copy, cut, paste, duplicate (argument InPlace keeps it where it is), delete, undo, redo,
@@ -797,10 +797,15 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
             ["about"] = WebSession.Library.FirstOrDefault(g => g.Id == part)?.Summary,
             ["settings"] = settings,
         };
+        if (Caution(part) is { } caution) answer["caution"] = caution;
         if (Later(part, settings.Select(s => (string)s!["label"]!)) is { Count: > 0 } later) answer["appear_later"] = later;
         await PutDown();
         return answer;
     });
+
+    /// <summary>What the part must not be used for, to be passed on to whoever asked for it.</summary>
+    private static string? Caution(string part) =>
+        FastCraft3D.Generators.GeneratorRegistry.Find(part)?.Caution is { } caution ? $"Tell the person: {caution}" : null;
 
     /// <summary>
     /// The settings a part has that its panel does not show as it opens, each with what it takes and
@@ -935,6 +940,7 @@ internal sealed partial class McpTools(string folder, WebSession? window = null)
         var made = state!["picks"]!.AsArray().Select(p => (string)p!).ToList();
         var answer = Said();
         answer["made"] = Shorts(made);
+        if (Caution(part) is { } caution) answer["caution"] = caution;
         if (instead.Count > 0) answer["not_as_given"] = instead;
         var objects = state["objects"]!.AsArray().OfType<JsonObject>().Where(o => made.Contains((string)o["id"]!)).ToList();
         if (objects.Count > 0)

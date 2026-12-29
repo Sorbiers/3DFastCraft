@@ -198,7 +198,7 @@ public class LanguageTests
     public void EveryPhraseOfTheLibraryIsInThePack(string code)
     {
         var pack = Phrases.Load(code)!;
-        var said = GeneratorRegistry.All.SelectMany(g => new[] { g.Title, g.Category, g.Summary }
+        var said = GeneratorRegistry.All.SelectMany(g => new[] { g.Title, g.Category, g.Summary, g.Caution }
             .Concat(g.Presets.Select(p => p.Name))
             .Concat(g.Parameters.SelectMany(p => new[] { p.Label, p.Hint, p.Group, p.Unit }.Concat(p.Choices.Select(c => c.Label)))));
 
@@ -258,6 +258,30 @@ public class LanguageTests
             Assert.StartsWith(scale[..(scale.IndexOf('(') + 1)], said);
             Assert.NotEqual("9 x 6 x 3 m at 1:" + scale, pack.Of("9 x 6 x 3 m at 1:" + scale));
         }
+    }
+
+    /// <summary>What they say of what was made, and why something cannot be: put together from numbers, so not among the settings above.</summary>
+    [Theory]
+    [InlineData("fr")]
+    [InlineData("ru")]
+    [InlineData("de")]
+    [InlineData("es")]
+    public void WhatTheSceneryAndCablePartsSayIsInThePack(string code)
+    {
+        var pack = Phrases.Load(code)!;
+        var said = new List<string>();
+        foreach (string id in new[] { "scenery.pole", "scenery.sign", "electrical.box", "clip.organizer" })
+        {
+            var g = GeneratorRegistry.Find(id)!;
+            foreach (var settings in Sweep.Quick(g).Concat(g.Presets.Select(p => p.Settings)))
+            {
+                var made = g.Make(settings, Printer.Default);
+                said.AddRange(made.Notes.Concat(made.Parts.Select(p => p.Name)).Concat(g.Readouts(settings, 87)));
+                if (made.Refusal is { } refusal) said.Add(refusal);
+            }
+        }
+        var missing = said.Distinct().Where(s => pack.Of(s) == s && s != "Lid").Order().ToList();
+        Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
     }
 
     [Theory]

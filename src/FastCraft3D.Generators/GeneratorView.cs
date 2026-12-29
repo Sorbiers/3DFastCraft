@@ -377,14 +377,14 @@ public sealed class GeneratorView : UserControl
     {
         var panel = new StackPanel();
 
-        if (notice is not null)
+        foreach (string note in new[] { generator.Caution, notice }.OfType<string>())
             panel.Children.Add(new Border
             {
                 Margin = new Thickness(0, 0, 0, 8),
                 Padding = new Thickness(8, 5, 8, 5),
                 CornerRadius = new CornerRadius(3),
                 BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap }.With(TextBlock.ForegroundProperty, "InkNote")
+                Child = new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap }.With(TextBlock.ForegroundProperty, "InkNote")
             }.With(Border.BorderBrushProperty, "EdgeNote").With(Border.BackgroundProperty, "Note"));
 
         if (generator.Summary.Length > 0)

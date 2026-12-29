@@ -111,11 +111,25 @@ public sealed class CableClip : Generator<CableClip.Settings>
     public override string Summary => "Snap-in clips for cables, side by side on a strip, to screw or stick down.";
 
     public sealed record Settings(
-        [Length("Cable", 2, 20, Hint = "The cable's diameter")] float Cable = 6f,
+        [Length("Cable", 2, 45, Hint = "The cable's diameter, or the pipe's")] float Cable = 6f,
         [Count("Cables", 1, 8)] int Count = 1,
         [Wall("Wall", 1, 4)] float Wall = 1.6f,
         [Length("Width", 4, 30, Hint = "Along the cable")] float Width = 8f,
         [Choice("Screw")] ScrewHole Screw = ScrewHole.M3);
+
+    protected override IEnumerable<(string Name, Settings Settings)> Shipped =>
+    [
+        ("USB cable, 4 mm", Default with { Cable = 4 }),
+        ("Network cable, 6 mm", Default),
+        ("TV cable, 7 mm", Default with { Cable = 7 }),
+        ("Power cord, 8 mm", Default with { Cable = 8 }),
+        ("Three network cables", Default with { Count = 3 }),
+        ("Conduit, 16 mm", Default with { Cable = 16, Wall = 2.4f, Width = 12, Screw = ScrewHole.M4 }),
+        ("Conduit, 20 mm", Default with { Cable = 20, Wall = 2.4f, Width = 14, Screw = ScrewHole.M4 }),
+        ("Conduit, 25 mm", Default with { Cable = 25, Wall = 2.8f, Width = 16, Screw = ScrewHole.M4 }),
+        ("Conduit, 1/2 inch", Default with { Cable = 21.4f, Wall = 2.4f, Width = 14, Screw = ScrewHole.M4 }),
+        ("Conduit, 3/4 inch", Default with { Cable = 26.8f, Wall = 2.8f, Width = 16, Screw = ScrewHole.M4 }),
+    ];
 
     private static float HoleOf(ScrewHole screw) => screw switch { ScrewHole.M3 => 3.4f, ScrewHole.M4 => 4.5f, _ => 0f };
 
@@ -143,29 +157,37 @@ public sealed class CableClip : Generator<CableClip.Settings>
         float left = -outer - tab, right = (s.Count - 1) * pitch + outer + tab;
 
         // In the plane: the strip along X at the bottom, the rings standing on it; up along Z by the width.
-        var pieces = new List<Mesh> { Shapes.Box(left, 0, 0, right, s.Wall, s.Width) };
-        var cuts = new List<Mesh>();
-
-        for (int i = 0; i < s.Count; i++)
+        // A corner of a ring now and then falls within a hair of the strip's top, and the two are welded into an edge
+        // of four faces: three sizes in a thousand. Rings of a few more sides have their corners somewhere else.
+        Mesh Made(int more)
         {
-            // Sunk a little into the strip, so trimming the underside flat cuts across each ring
-            // rather than meeting it on a tangent.
-            var centre = new Vector2(i * pitch, outer - 0.3f);
-            pieces.Add(Shapes.Cylinder(outer, 0, s.Width, centre));
-            cuts.Add(Shapes.Cylinder(r, -1, s.Width + 1, centre));
+            var pieces = new List<Mesh> { Shapes.Box(left, 0, 0, right, s.Wall, s.Width) };
+            var cuts = new List<Mesh>();
 
-            // The mouth: narrower than the cable, so it snaps in and stays.
-            float mouth = s.Cable * 0.75f / 2f;
-            cuts.Add(Shapes.Box(centre.X - mouth, centre.Y, -1, centre.X + mouth, centre.Y + outer + 1, s.Width + 1));
+            for (int i = 0; i < s.Count; i++)
+            {
+                // Sunk a little into the strip, so trimming the underside flat cuts across each ring
+                // rather than meeting it on a tangent.
+                var centre = new Vector2(i * pitch, outer - 0.3f);
+                pieces.Add(Shapes.Cylinder(outer, 0, s.Width, centre, Shapes.Sides(outer) + more));
+                cuts.Add(Shapes.Cylinder(r, -1, s.Width + 1, centre, Shapes.Sides(r) + more));
+
+                // The mouth: narrower than the cable, so it snaps in and stays.
+                float mouth = s.Cable * 0.75f / 2f;
+                cuts.Add(Shapes.Box(centre.X - mouth, centre.Y, -1, centre.X + mouth, centre.Y + outer + 1, s.Width + 1));
+            }
+
+            if (hole > 0)
+                foreach (float x in new[] { left + tab / 2f, right - tab / 2f })
+                    cuts.Add(Shapes.RodAlongY(hole / 2f, -1, s.Wall + 1, x, s.Width / 2f));
+
+            // Nothing of the rings below the strip: the strip is what stands on the wall.
+            token.ThrowIfCancellationRequested();
+            return Shapes.Subtract(Shapes.Intersect(Shapes.Union(pieces), Shapes.Box(left - 1, 0, -1, right + 1, 1000, s.Width + 1)), cuts);
         }
 
-        if (hole > 0)
-            foreach (float x in new[] { left + tab / 2f, right - tab / 2f })
-                cuts.Add(Shapes.RodAlongY(hole / 2f, -1, s.Wall + 1, x, s.Width / 2f));
-
-        // Nothing of the rings below the strip: the strip is what stands on the wall.
-        token.ThrowIfCancellationRequested();
-        var clip = Shapes.Subtract(Shapes.Intersect(Shapes.Union(pieces), Shapes.Box(left - 1, 0, -1, right + 1, 1000, s.Width + 1)), cuts);
+        var clip = Made(0);
+        for (int more = 2; more <= 8 && !clip.CheckHealth().IsWatertight; more += 2) clip = Made(more);
 
         return new Generated([new GeneratedPart("Cable clip", clip, Role: "clip")],
             ["Printed standing, as it lies here: the strip's underside goes against the wall."]);
