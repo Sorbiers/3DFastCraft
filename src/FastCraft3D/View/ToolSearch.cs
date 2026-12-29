@@ -36,10 +36,10 @@ public static class ToolSearch
         ["Insert/Torus"] = ("ring, donut, doughnut, hoop, new shape", null),
         ["Insert/Hexagon"] = ("six sides, hex, nut, prism, new shape", null),
         ["Insert/Tetrahedron"] = ("triangle pyramid, four sides, new shape", null),
-        ["Insert/Shape..."] = ("ready made shapes, star, heart, arrow, egg, cove, molding, fillet strip, flared cone, curved cone, trumpet, hourglass, hyperboloid, handle, file handle, knife handle, spring, coil, helix, twisted column, brilliant, diamond, gem, crystal, octahedron, dodecahedron, icosahedron, dice, polyhedron, knot, moebius, mobius strip, new shape", "Shapes"),
+        ["Insert/Shape..."] = ("ready made shapes, star, heart, arrow, egg, cove, molding, fillet strip, flared cone, curved cone, trumpet, hourglass, hyperboloid, handle, file handle, knife handle, spring, coil, helix, twisted column, brilliant, diamond, gem, crystal, octahedron, dodecahedron, icosahedron, dice, die, rounded cube, spinning top, toy, wave, wavy, ribbon, polyhedron, knot, moebius, mobius strip, new shape", "Shapes"),
         ["Insert/Custom"] = ("rounded box, rounded cube, smoother cylinder, segments, half sphere", "Custom shape"),
         ["Insert/Text"] = ("letters, words, writing, name tag, sign, label, font, keychain", null),
-        ["Insert/Sketch"] = ("draw, drawing, outline, extrude, revolve, lathe, freehand, profile, polygon", null),
+        ["Insert/Sketch"] = ("draw, drawing, outline, extrude, revolve, lathe, freehand, profile, polygon, picture under, background picture, reference image, trace, trace a photo, vectorize, vectorise, logo to outline, floor plan, house plan, home plan, walls, rooms", null),
         ["Insert/Import"] = ("open file, load, stl, obj, 3mf, glb, bring in, download", null),
         ["Insert/Library"] = ("ready made, catalogue, templates, presets, generators", null),
 

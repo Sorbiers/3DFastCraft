@@ -194,6 +194,24 @@ public class RibbonRowTests(ITestOutputHelper output)
         model.BeginSurfaceInfoCommand.Execute(null);
         model.PickSurfaceInfo(box, new(1, 2, 10), System.Numerics.Vector3.UnitZ);
         model.SketchSurfaceCommand.Execute(null);
+
+        // With a picture under it and its walls found, where the panel is at its longest.
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        string file = Path.Combine(Path.GetTempPath(), $"plan-{Guid.NewGuid():N}.png");
+        try
+        {
+            SketchPictureTests.Save(WallTraceTests.Plan(), file);
+            model.LoadSketchPicture(file);
+            SketchPictureTests.Finish(() => model.PictureRead);
+            model.SketchTraceCommand.Execute(null);
+            SketchPictureTests.Finish(() => model.Traced);
+        }
+        finally { File.Delete(file); }
+        model.SketchSizing = true;
+        model.PlaceSizePoint(new(0, 0));
+        model.PlaceSizePoint(new(50, 0));
+        model.SketchRealLength = "23' 6\"";
+        Assert.True(model.HasSketchTrace);
         Settle();
 
         foreach (int width in new[] { 300, 700, 1080 })
@@ -210,7 +228,7 @@ public class RibbonRowTests(ITestOutputHelper output)
 
                 var flow = (Panel)panel.Child;
                 var sections = flow.Children.OfType<Border>().Where(b => b.IsVisible).ToList();
-                Assert.Equal(6, sections.Count);
+                Assert.Equal(7, sections.Count);
                 var places = sections.Select(b => new Rect(b.TranslatePoint(new Point(), flow), b.RenderSize)).ToList();
                 for (int i = 0; i < places.Count; i++)
                     for (int j = i + 1; j < places.Count; j++)

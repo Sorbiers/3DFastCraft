@@ -289,7 +289,7 @@ public class ViewportRevivalTests(ITestOutputHelper output)
         return Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
 
-    private static DPFCanvas? Canvas(DependencyObject root)
+    internal static DPFCanvas? Canvas(DependencyObject root)
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
@@ -300,7 +300,7 @@ public class ViewportRevivalTests(ITestOutputHelper output)
         return null;
     }
 
-    private static void Wait(Func<bool> until, double seconds = 5)
+    internal static void Wait(Func<bool> until, double seconds = 5)
     {
         var frame = new DispatcherFrame();
         var end = DateTime.UtcNow.AddSeconds(seconds);
@@ -311,7 +311,7 @@ public class ViewportRevivalTests(ITestOutputHelper output)
         clock.Stop();
     }
 
-    private static void OnAWindow(Action<Window, Viewport3DX, IEffectsManager> test)
+    internal static void OnAWindow(Action<Window, Viewport3DX, IEffectsManager> test)
     {
         Exception? fault = null;
         var thread = new Thread(() =>

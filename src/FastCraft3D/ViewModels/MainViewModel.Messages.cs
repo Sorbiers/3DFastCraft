@@ -66,7 +66,7 @@ public sealed partial class MainViewModel
     /// <summary>How a message begins that asks for something, for the tools that leave the plate free and so are never in hand.</summary>
     private static readonly string[] GuideWords = ["Click ", "Drag ", "Point at ", "Slide ", "Pick ", "Press ", "Hold "];
 
-    private bool showConfirmations = true, showGuides = true;
+    private bool showConfirmations, showGuides;
     private string guide = "";
     private DispatcherTimer? guideTimer;
     private bool wasInHand;

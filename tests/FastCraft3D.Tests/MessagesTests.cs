@@ -18,7 +18,7 @@ public class MessagesTests
         ExceptionDispatchInfo? error = null;
         var thread = new Thread(() =>
         {
-            try { body(new MainViewModel()); }
+            try { body(new MainViewModel { ShowConfirmations = true, ShowGuides = true }); }
             catch (Exception ex) { error = ExceptionDispatchInfo.Capture(ex); }
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -117,9 +117,10 @@ public class MessagesTests
     });
 
     [Fact]
-    public void EitherCanBeTurnedOffAndStaysOff() => WithModel(model =>
+    public void BothAreOffUntilTurnedOnAndEachByItself() => WithModel(model =>
     {
-        Assert.True(model.ShowConfirmations && model.ShowGuides);
+        var fresh = new MainViewModel();
+        Assert.False(fresh.ShowConfirmations || fresh.ShowGuides);
         model.Scene.Objects.Add(new SceneObject("Box", Primitives.Box(20, 20, 20)));
         model.ShowConfirmations = model.ShowGuides = false;
         model.InsertCommand.Execute("Cube");
@@ -145,7 +146,7 @@ public class MessagesTests
         Assert.False(next.ShowConfirmations);
         Assert.True(next.ShowGuides);
         next.ApplySettings(System.Text.Json.JsonSerializer.Deserialize<RememberedSettings>("{}"));
-        Assert.True(next.ShowConfirmations && next.ShowGuides);
+        Assert.False(next.ShowConfirmations || next.ShowGuides);
     });
 
     [Theory]

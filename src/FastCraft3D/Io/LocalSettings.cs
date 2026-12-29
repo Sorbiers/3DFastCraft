@@ -37,15 +37,15 @@ namespace FastCraft3D.Io;
 /// <param name="Slicer">The program Open in slicer last used; none until it has been.</param>
 /// <param name="ChatAddress">Where LM Studio answers for the AI chat; none for its usual address on this computer.</param>
 /// <param name="ChatModel">The model chosen in the AI chat, by LM Studio's key; none for whichever is loaded.</param>
-/// <param name="HideSizeLabels">No sizes on the part while resizing. That way round as a file from before it reads false, and they are to show.</param>
+/// <param name="ShowSizeLabels">Sizes on the part while resizing. Off unless asked for, as a file without it reads. It was HideSizeLabels, and on.</param>
 /// <param name="ChatProvider">Who answers in the AI chat, by name; none for LM Studio. Their keys are not here: see AiKeys.</param>
 /// <param name="ChatOther">The address of a service of the person's own finding.</param>
 /// <param name="ChatModels">The model chosen at each service but LM Studio.</param>
 /// <param name="PrinterModel">The printer picked from the list, by name; none for a size typed.</param>
 /// <param name="Theme">Light, Dark or Windows, by name; none, as a file from before there was a choice reads, for light.</param>
 /// <param name="Language">The language it is shown in, by code; none for whichever Windows is in.</param>
-/// <param name="HideConfirmations">What was done is not said again over the view. That way round as HideSizeLabels is, and for its reason.</param>
-/// <param name="HideGuides">Nor what a tool asks for.</param>
+/// <param name="ShowConfirmations">What was done is said again over the view. Off unless asked for.</param>
+/// <param name="ShowGuides">And what a tool asks for. Off likewise.</param>
 public readonly record struct RememberedSettings(
     float PlateWidth, float PlateDepth, float PlateHeight, string Unit,
     bool ShowAxes = true, bool ShowZAxis = false, bool ShowGridLabels = false, bool FoldProperties = false,
@@ -53,9 +53,9 @@ public readonly record struct RememberedSettings(
     bool SingleSelection = false, float SidePanelWidth = 0f, string[]? CustomButtons = null,
     LightSettings? Light = null, LightPreset[]? LightPresets = null, bool LockFreeMove = false,
     bool? ProjectFileDefault = null, string? Mode = null, string? Slicer = null,
-    string? ChatAddress = null, string? ChatModel = null, bool HideSizeLabels = false,
+    string? ChatAddress = null, string? ChatModel = null, bool ShowSizeLabels = false,
     string? ChatProvider = null, string? ChatOther = null, Dictionary<string, string>? ChatModels = null, string? PrinterModel = null, string? Theme = null, string? Language = null,
-    bool HideConfirmations = false, bool HideGuides = false);
+    bool ShowConfirmations = false, bool ShowGuides = false);
 
 /// <summary>A light kept under a name, to be picked from the Light section.</summary>
 public sealed record LightPreset(string Name, LightSettings Light)

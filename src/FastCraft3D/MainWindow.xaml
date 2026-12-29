@@ -2499,6 +2499,95 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- A picture to draw over. What it can do comes with it: with none there is one button. -->
+                        <Border Style="{StaticResource PanelSection}" AutomationProperties.AutomationId="SketchPicturePart">
+                            <StackPanel>
+                                <TextBlock Text="Picture" Style="{StaticResource PanelHeading}" />
+                                <TextBlock Text="{Binding SketchPictureName}" view:Lang.Skip="True" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,8"
+                                           Visibility="{Binding HasSketchPicture, Converter={StaticResource BoolToVisibility}}" />
+                                <WrapPanel>
+                                    <Button Content="Load picture" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchLoadPictureCommand}"
+                                            AutomationProperties.AutomationId="SketchLoadPicture"
+                                            ToolTip="Lay a picture under the sketch to draw over: a floor plan, a logo, a photo of a part. It is not saved with the project." />
+                                    <Button Content="Remove" Style="{StaticResource PanelButton}" Margin="0,0,10,8" Command="{Binding SketchRemovePictureCommand}"
+                                            Visibility="{Binding HasSketchPicture, Converter={StaticResource BoolToVisibility}}"
+                                            ToolTip="Take the picture away. What was drawn over it stays." />
+                                </WrapPanel>
+
+                                <StackPanel Visibility="{Binding HasSketchPicture, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel.Resources>
+                                        <Style TargetType="Slider">
+                                            <Setter Property="Template" Value="{DynamicResource SliderFace}" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                        </Style>
+                                    </StackPanel.Resources>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <TextBlock Text="Opacity" Style="{StaticResource FieldLabel}" Width="86" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SketchPictureOpacity, StringFormat={}{0:P0}}" Width="48" TextAlignment="Right" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
+                                        <Slider Minimum="0.05" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding SketchPictureOpacity, Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="SketchPictureOpacity" />
+                                    </DockPanel>
+                                    <WrapPanel>
+                                        <ToggleButton Style="{StaticResource PanelToggle}" Content="Move the picture" Margin="0,0,10,8"
+                                                      IsChecked="{Binding SketchMovesPicture, Mode=TwoWay}" AutomationProperties.AutomationId="SketchMovesPicture"
+                                                      ToolTip="Then drag on the plate. Off, the picture stays where it is while you draw." />
+                                        <ToggleButton Style="{StaticResource PanelToggle}" Content="Set the size" Margin="0,0,10,8"
+                                                      IsChecked="{Binding SketchSizing, Mode=TwoWay}" AutomationProperties.AutomationId="SketchSizing"
+                                                      ToolTip="Click both ends of something on the picture whose length you know - a dimension on a plan - and say how long it is" />
+                                    </WrapPanel>
+
+                                    <StackPanel Margin="0,4,0,6" Visibility="{Binding HasSizeLine, Converter={StaticResource BoolToVisibility}}">
+                                        <WrapPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                                <TextBlock Text="Real length" Style="{StaticResource FieldLabel}" Margin="0,0,8,0" ToolTip="How long it is in the world. With no unit it is in the unit the app is set to." />
+                                                <TextBox Width="96" Style="{StaticResource FieldBox}" AutomationProperties.AutomationId="SketchRealLength"
+                                                         Text="{Binding SketchRealLength, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Enter" Command="{Binding SketchApplySizeCommand}" />
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                                <TextBlock Text="Scale 1:" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" ToolTip="How many times smaller than the world the model is: 50 makes a 10 m house 200 mm long. It is the scale of the project, as on the View tab." />
+                                                <ComboBox Style="{StaticResource FieldList}" Width="118" IsEditable="True" ItemsSource="{Binding ModelScales}"
+                                                          AutomationProperties.AutomationId="SketchScale" SelectionChanged="OnScaleChosen"
+                                                          Text="{Binding ModelScaleText, UpdateSourceTrigger=LostFocus}" />
+                                            </StackPanel>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding SketchSizeSaid}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,8" />
+                                        <Button Content="Apply" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding SketchApplySizeCommand}"
+                                                AutomationProperties.AutomationId="SketchApplySize" />
+                                    </StackPanel>
+
+                                    <view:Choices Margin="0,0,0,10">
+                                        <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicLine}" view:Pictogram.Lines="{StaticResource PicLineLines}" Content="Straight" view:Lang.As="trace" GroupName="TraceAs"
+                                                     IsChecked="{Binding TraceStraight, Mode=TwoWay}" AutomationProperties.AutomationId="TraceStraight"
+                                                     ToolTip="Trace with straight sides and sharp corners: a floor plan, a bracket, a drawing made with a ruler" />
+                                        <RadioButton Style="{StaticResource PictureRadio}" view:Pictogram.Solid="{StaticResource PicCurve}" view:Pictogram.Lines="{StaticResource PicCurveLines}" Content="Curved" view:Lang.As="trace" GroupName="TraceAs"
+                                                     IsChecked="{Binding TraceCurved, Mode=TwoWay}" AutomationProperties.AutomationId="TraceCurved"
+                                                     ToolTip="Trace the edges as they are: a logo, letters, a round shape" />
+                                    </view:Choices>
+                                    <Button Content="Trace" Style="{StaticResource PanelButton}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding SketchTraceCommand}"
+                                            AutomationProperties.AutomationId="SketchTrace"
+                                            ToolTip="Draw what is dark in the picture as outlines. For a whole house with its doors and windows, take House from a plan in the Library." />
+                                    <StackPanel Margin="0,4,0,0" Visibility="{Binding HasTraceSettings, Converter={StaticResource BoolToVisibility}}">
+                                        <DockPanel Margin="0,0,0,8" ToolTip="Thinner lines are left out. Up when lettering or thin lines come in, down when something is missing.">
+                                            <TextBlock Text="Thinnest line" Style="{StaticResource FieldLabel}" Width="86" TextWrapping="Wrap" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TraceThinnestSaid}" Width="56" TextAlignment="Right" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
+                                            <Slider Minimum="1" Maximum="{Binding TraceThickest}" SmallChange="0.5" LargeChange="2" Value="{Binding TraceThinnest, Mode=TwoWay}"
+                                                    AutomationProperties.AutomationId="TraceThinnest" />
+                                        </DockPanel>
+                                        <DockPanel ToolTip="How dark a line is. Down for gray lines, up when a colored background comes in.">
+                                            <TextBlock Text="Darkness" Style="{StaticResource FieldLabel}" Width="86" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TraceDarkness, StringFormat={}{0:P0}}" Width="56" TextAlignment="Right" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
+                                            <Slider Minimum="0.05" Maximum="0.95" SmallChange="0.02" LargeChange="0.1" Value="{Binding TraceDarkness, Mode=TwoWay}"
+                                                    AutomationProperties.AutomationId="TraceDarkness" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource PanelSection}">
                             <StackPanel>
                                 <TextBlock Text="Outline" Style="{StaticResource PanelHeading}" />

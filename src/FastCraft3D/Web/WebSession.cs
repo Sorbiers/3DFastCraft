@@ -144,10 +144,11 @@ internal sealed class WebSession
 
     /// <remarks>
     /// Without terrain: it is read from a LiDAR file on this PC, gigabytes that a browser or a
-    /// model has no way to hand over, so offering it there only led to a refusal.
+    /// model has no way to hand over, so offering it there only led to a refusal. Without the house from a
+    /// plan as well: it is a window with a picture to click on, and a browser is shown panels of numbers.
     /// </remarks>
     internal static IReadOnlyList<Generator> Library { get; } = GeneratorRegistry.All
-        .Where(g => g.Listed && g is not Generators.Lithophanes.IOpensTool { Tool: "terrain" }).ToList();
+        .Where(g => g.Listed && g is not Generators.Lithophanes.IOpensTool { Tool: "terrain" or "house-plan" }).ToList();
 
     private static readonly string[] Colours =
         ["#E8813A", "#8E63D6", "#4FC79A", "#D6455C", "#45BFD6", "#E87BA8", "#7ACB4F", "#EFD34D"];

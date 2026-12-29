@@ -40,6 +40,7 @@ public class DialogLookTests
         [typeof(ExportSessionDialog)] = () => new ExportSessionDialog(12),
         [typeof(FeedbackDialog)] = () => new FeedbackDialog("Advanced"),
         [typeof(FilamentsDialog)] = () => new FilamentsDialog([new(new Vector3(1, 0, 0), "PLA red"), new(new Vector3(0, 0, 1), "PETG blue")]),
+        [typeof(HousePlanDialog)] = () => HousePlanDialogTests.Open(HousePlanTests.House()),
         [typeof(ModeDialog)] = () => new ModeDialog(),
         [typeof(PlatesDialog)] = () => new PlatesDialog(PlateOverview.Of(PlatesTests.Several(), new(200, 200, 200)), new(200, 200, 200), 2, mm => $"{mm:0.#} mm"),
         [typeof(PrinterProfilesDialog)] = () => new PrinterProfilesDialog(new PrinterProfiles([Printer.Default with { Name = "PLA" }], "PLA")),

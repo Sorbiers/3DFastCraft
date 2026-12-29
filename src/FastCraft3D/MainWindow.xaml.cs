@@ -37,6 +37,9 @@ public partial class MainWindow : Window
 
     private bool sketchDragging;
 
+    /// <summary>The picture under the sketch being dragged, the same way.</summary>
+    private (Vector2 Start, Vector2 From)? sketchPictureDrag;
+
     /// <summary>The face under the sketch being dragged: where its middle was when the drag began, and the pointer.</summary>
     private (Vector2 Start, Vector2 From)? sketchFaceDrag;
 
@@ -1485,7 +1488,16 @@ public partial class MainWindow : Window
         {
             if (TryIntersectPlane(screen, 0f, out var onPlate))
             {
-                if (viewModel is { HasSketchFace: true, SketchMovesFace: true })
+                if (viewModel.SketchSizing)
+                {
+                    viewModel.PlaceSizePoint(new Vector2(onPlate.X, onPlate.Y));
+                }
+                else if (viewModel.SketchMovesPicture)
+                {
+                    sketchPictureDrag = (viewModel.SketchPictureAt, new(onPlate.X, onPlate.Y));
+                    View.CaptureMouse();
+                }
+                else if (viewModel is { HasSketchFace: true, SketchMovesFace: true })
                 {
                     sketchFaceDrag = (new(viewModel.SketchFaceX, viewModel.SketchFaceY), new(onPlate.X, onPlate.Y));
                     View.CaptureMouse();
@@ -2050,6 +2062,12 @@ public partial class MainWindow : Window
 
         if (viewModel.IsSketchMode && TryIntersectPlane(e.GetPosition(View), 0f, out var onPlate))
         {
+            if (sketchPictureDrag is { } pulled)
+            {
+                viewModel.DragSketchPicture(pulled.Start, pulled.From, new Vector2(onPlate.X, onPlate.Y));
+                return;
+            }
+
             if (sketchFaceDrag is { } drag)
             {
                 viewModel.DragSketchFace(drag.Start, drag.From, new Vector2(onPlate.X, onPlate.Y));
@@ -2153,6 +2171,11 @@ public partial class MainWindow : Window
         if (viewModel.IsSketchMode)
         {
             if (View.IsMouseCaptured) View.ReleaseMouseCapture();
+            if (sketchPictureDrag is not null)
+            {
+                sketchPictureDrag = null;
+                return;
+            }
             if (sketchFaceDrag is not null)
             {
                 sketchFaceDrag = null;
@@ -2765,6 +2788,8 @@ public partial class MainWindow : Window
             if (e.PropertyName != "ConnectorPoints") renderer?.ShowHandFace(viewModel.HandView?.Face);
         }
 
+        if (e.PropertyName is nameof(MainViewModel.SketchPicture)) renderer?.ShowSketchPicture(viewModel.SketchPicture);
+        if (e.PropertyName is nameof(MainViewModel.SketchSizeLines)) renderer?.ShowSketchSize(viewModel.SketchSizeLines);
         if (e.PropertyName is nameof(MainViewModel.SketchBackdrop)) renderer?.ShowSketchBackdrop(viewModel.SketchBackdrop);
         if (e.PropertyName is nameof(MainViewModel.SketchFaceSurface))
             renderer?.ShowSketchFace(viewModel.SketchFaceLines, viewModel.SketchFaceSurface, viewModel.SketchFaceColour);

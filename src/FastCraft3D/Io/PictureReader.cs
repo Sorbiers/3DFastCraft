@@ -99,6 +99,31 @@ public static class PictureReader
         return Ink(pixels, width, height, atMostWide);
     }
 
+    /// <summary>A picture to draw over: a copy to show, and its ink to find walls in.</summary>
+    public sealed record Shown(string Name, byte[] Png, Greyscale Ink);
+
+    /// <summary>
+    /// Reads one to lay under a sketch. The copy shown is no more than 2048 on its longer side: a graphics card has
+    /// a limit, and a photo of forty megapixels held up every move of the pointer.
+    /// </summary>
+    public static Shown Show(string file)
+    {
+        using var stream = File.OpenRead(file);
+        var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        var colours = new FormatConvertedBitmap(Upright(frame), PixelFormats.Bgra32, null, 0);
+        int width = colours.PixelWidth, height = colours.PixelHeight, longer = Math.Max(width, height);
+
+        BitmapSource copy = longer > 2048 ? new TransformedBitmap(colours, new ScaleTransform(2048.0 / longer, 2048.0 / longer)) : colours;
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(copy));
+        using var png = new MemoryStream();
+        encoder.Save(png);
+
+        var pixels = new byte[width * height * 4];
+        colours.CopyPixels(pixels, width * 4, 0);
+        return new Shown(Path.GetFileName(file), png.ToArray(), Ink(pixels, width, height, longer > 1600 ? Math.Max(1, width * 1600 / longer) : width));
+    }
+
     /// <summary>The same from pixels already in hand, which is what the tests use.</summary>
     public static Greyscale Ink(byte[] bgra, int width, int height, int atMostWide)
     {

@@ -226,6 +226,7 @@ public sealed partial class MainViewModel
         set
         {
             if (sketchMovesFace == value || value && sketchFace is null) return;
+            if (value) PutPictureDown();
             Set(ref sketchMovesFace, value);
 
             if (value)

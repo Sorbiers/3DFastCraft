@@ -33,6 +33,19 @@ public sealed partial class MainViewModel
 
     public IReadOnlyList<Generator> Generators => GeneratorRegistry.All;
 
+    /// <summary>The last of the Library's entries used that opens a tool of its own.</summary>
+    internal string? LastToolUsed { get; private set; }
+
+    /// <summary>
+    /// Puts an entry that opens a tool of its own under Recently used. Those do not come through InsertGenerated,
+    /// which does it for all the others, and so were never there however often they were used.
+    /// </summary>
+    private void UsedFromLibrary(string id)
+    {
+        LastToolUsed = id;
+        if (!LeavesTheComputerAlone) LibraryMemory.Shared.Used(id);
+    }
+
     /// <summary>Opens the catalogue in the side panel, and the generator chosen from it.</summary>
     public System.Windows.Input.ICommand OpenLibraryCommand =>
         openLibrary ??= Track(RelayCommand.Simple(OpenLibrary));
@@ -53,6 +66,7 @@ public sealed partial class MainViewModel
             // An entry for a tool of the app's own opens the tool, not a panel of numbers.
             if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "lithophane" }) InsertLithophaneCommand.Execute(null);
             else if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "terrain" }) ChooseTerrain();
+            else if (p is FastCraft3D.Generators.Lithophanes.IOpensTool { Tool: "house-plan" }) InsertHousePlan();
             else if (p is Generator generator) InsertGenerated(generator);
         }));
 

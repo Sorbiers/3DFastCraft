@@ -9,15 +9,18 @@ public enum ReadyShape
     Star,
     Heart,
     Arrow,
+    WavyRibbon,
     Egg,
     Cove,
     FlaredCone,
     Hourglass,
+    SpinningTop,
     ToolHandle,
     Spring,
     TwistedColumn,
     Brilliant,
     Crystals,
+    Die,
     Octahedron,
     Dodecahedron,
     Icosahedron,
@@ -30,8 +33,8 @@ public enum ReadyShape
 /// they are and resize like anything else. They have no settings on purpose - a shape made to numbers is a
 /// generator, and belongs in the Library.
 ///
-/// Every one is laid face by face and closed by construction, but for the crystals, which are joined through
-/// Manifold. All stand on Z = 0 about the Z axis.
+/// Every one is laid face by face and closed by construction, but for the crystals and the die, which are made
+/// through Manifold. All stand on Z = 0 about the Z axis.
 /// </summary>
 public static class ReadyShapes
 {
@@ -42,7 +45,9 @@ public static class ReadyShapes
     /// <summary>What it is called on the plate and in the panel.</summary>
     public static string Name(ReadyShape shape) => shape switch
     {
+        ReadyShape.WavyRibbon => "Wavy ribbon",
         ReadyShape.FlaredCone => "Flared cone",
+        ReadyShape.SpinningTop => "Spinning top",
         ReadyShape.ToolHandle => "Tool handle",
         ReadyShape.TwistedColumn => "Twisted column",
         ReadyShape.TrefoilKnot => "Trefoil knot",
@@ -55,15 +60,18 @@ public static class ReadyShapes
         ReadyShape.Star => "Five points, flat",
         ReadyShape.Heart => "Flat, with rounded lobes",
         ReadyShape.Arrow => "A flat block arrow",
+        ReadyShape.WavyRibbon => "A strip standing on its edge, bent to and fro",
         ReadyShape.Egg => "Thicker at the bottom, as a real one stands",
         ReadyShape.Cove => "A strip with a quarter round hollow: a molding, or a fillet for an inside corner",
         ReadyShape.FlaredCone => "A cone with a curved side, like the bell of a trumpet",
         ReadyShape.Hourglass => "Narrow at the waist, wide at both ends: a hyperboloid",
+        ReadyShape.SpinningTop => "A toy to twirl by its stem",
         ReadyShape.ToolHandle => "For a file, a chisel or a screwdriver. The Library makes one to your sizes, with the hole for the tang in it.",
         ReadyShape.Spring => "Five turns, with flat ends to stand on",
         ReadyShape.TwistedColumn => "Four lobes winding up between two round ends",
         ReadyShape.Brilliant => "A round cut gem with 57 facets",
         ReadyShape.Crystals => "Five pointed crystals grown together",
+        ReadyShape.Die => "A cube with its edges and corners rounded off, a die for 6",
         ReadyShape.Octahedron => "Eight triangles, a die for 8",
         ReadyShape.Dodecahedron => "Twelve pentagons, a die for 12",
         ReadyShape.Icosahedron => "Twenty triangles, a die for 20",
@@ -88,15 +96,18 @@ public static class ReadyShapes
             ReadyShape.Star => Prism(StarOutline(5, 13f, 5.2f), 6f),
             ReadyShape.Heart => Prism(HeartOutline(25f), 6f),
             ReadyShape.Arrow => Prism([new(-15, -4), new(3, -4), new(3, -10), new(15, 0), new(3, 10), new(3, 4), new(-15, 4)], 6f),
+            ReadyShape.WavyRibbon => Prism(RibbonOutline(5, 7f, 12f, 3f), 14f),
             ReadyShape.Egg => Egg(),
             ReadyShape.Cove => Cove(20f, 1f, 40f),
             ReadyShape.FlaredCone => FlaredCone(),
             ReadyShape.Hourglass => Hourglass(),
+            ReadyShape.SpinningTop => SpinningTop(),
             ReadyShape.ToolHandle => ToolHandle(HandleForm.Usual),
             ReadyShape.Spring => Spring(20.8f, 1.4f * 2f, 5f, 30.72f),
             ReadyShape.TwistedColumn => TwistedColumn(),
             ReadyShape.Brilliant => Brilliant(),
             ReadyShape.Crystals => Crystals(),
+            ReadyShape.Die => Die(),
             ReadyShape.Octahedron => OnAFace([new(1, 0, 0), new(-1, 0, 0), new(0, 1, 0), new(0, -1, 0), new(0, 0, 1), new(0, 0, -1)], 14f),
             ReadyShape.Dodecahedron => OnAFace(DodecahedronCorners(), 13f),
             ReadyShape.Icosahedron => OnAFace(IcosahedronCorners(), 13f),
@@ -134,6 +145,48 @@ public static class ReadyShapes
                 13f * MathF.Cos(t) - 5f * MathF.Cos(2 * t) - 2f * MathF.Cos(3 * t) - MathF.Cos(4 * t)));
         }
         return loop;
+    }
+
+    /// <summary>A strip of one thickness that goes up and down, with half circles between and round ends.</summary>
+    /// <param name="legs">How many times it goes up or down.</param>
+    /// <param name="apart">From the middle of one leg to the middle of the next.</param>
+    /// <param name="straight">How long a leg is between its bends.</param>
+    private static List<Vector2> RibbonOutline(int legs, float apart, float straight, float thick)
+    {
+        const int bend = 24, end = 12;
+        float half = thick / 2f, first = -(legs - 1) * apart / 2f;
+
+        // Along its middle, each point with the way across the strip there; then up one side of it and back by the other.
+        var middle = new List<(Vector2 At, Vector2 Across)>();
+        for (int leg = 0; leg < legs; leg++)
+        {
+            float x = first + leg * apart, up = leg % 2 == 0 ? 1f : -1f;
+            middle.Add((new(x, -up * straight / 2f), new(-up, 0)));
+            middle.Add((new(x, up * straight / 2f), new(-up, 0)));
+            if (leg == legs - 1) break;
+            for (int i = 1; i < bend; i++)
+            {
+                float a = MathF.PI * i / bend;
+                Vector2 outward = new(-MathF.Cos(a), up * MathF.Sin(a));
+                middle.Add((new Vector2(x + apart / 2f, up * straight / 2f) + apart / 2f * outward, up * outward));
+            }
+        }
+
+        var loop = middle.Select(m => m.At + half * m.Across).ToList();
+        Round(middle[^1].At, middle[^1].Across);
+        loop.AddRange(middle.AsEnumerable().Reverse().Select(m => m.At - half * m.Across));
+        Round(middle[0].At, -middle[0].Across);
+        return loop;
+
+        // Half a circle on from the side it is at, to the other.
+        void Round(Vector2 at, Vector2 from)
+        {
+            for (int i = 1; i < end; i++)
+            {
+                float a = -MathF.PI * i / end, c = MathF.Cos(a), s = MathF.Sin(a);
+                loop.Add(at + half * new Vector2(from.X * c - from.Y * s, from.X * s + from.Y * c));
+            }
+        }
     }
 
     private static Mesh Prism(IReadOnlyList<Vector2> outline, float height)
@@ -265,6 +318,30 @@ public static class ReadyShapes
             float z = half * (i / 24f - 1f);
             return Ring(waist * MathF.Sqrt(1f + z * z / (c * c)), z);
         }).ToList());
+    }
+
+    private static Mesh SpinningTop()
+    {
+        // From the point it turns on, out to the rim and in again to the stem: how wide, how high.
+        Vector2[] side =
+        [
+            new(0, 0), new(1.2f, 0.5f), new(1.9f, 1.7f), new(2.6f, 3.4f), new(4.4f, 5.4f), new(8.4f, 7.4f), new(12.4f, 9.4f), new(14f, 11.2f),
+            new(13.2f, 12.8f), new(9.6f, 14f), new(5.8f, 15.6f), new(3.4f, 18.4f), new(2.5f, 22.4f), new(2.4f, 27f), new(2.6f, 30f), new(2.2f, 31.6f), new(1.2f, 32.4f), new(0, 32.6f)
+        ];
+        const int steps = 5;
+        var rings = new List<Vector3[]>();
+        for (int i = 0; i + 1 < side.Length; i++)
+        {
+            Vector2 a = side[Math.Max(0, i - 1)], b = side[i], c = side[i + 1], d = side[Math.Min(side.Length - 1, i + 2)];
+            for (int s = 0; s < steps; s++)
+            {
+                float u = s / (float)steps;
+                var p = 0.5f * (2f * b + (c - a) * u + (2f * a - 5f * b + 4f * c - d) * u * u + (3f * b - a - 3f * c + d) * u * u * u);
+                rings.Add(Ring(MathF.Max(0f, p.X), p.Y));
+            }
+        }
+        rings.Add(Ring(0, side[^1].Y));
+        return Skin(rings);
     }
 
     /// <summary>
@@ -467,6 +544,12 @@ public static class ReadyShapes
         for (int j = 0; j < 16; j++) Facet(G(j), B(j), B((j + 1) % 16), G((j + 1) % 16));
         return mesh.Welded();
     }
+
+    /// <summary>What a cube and a ball have in common. The ball is a little short of the middles of the edges, so none is left sharp.</summary>
+    private static Mesh Die() =>
+        ManifoldCsg.Intersect(Primitives.Box(20f, 20f, 20f), Primitives.Sphere(13.6f, 128, 64)) is { TriangleCount: > 0 } die
+            ? die
+            : throw new InvalidOperationException("The die could not be cut.");
 
     private static Mesh Crystals()
     {

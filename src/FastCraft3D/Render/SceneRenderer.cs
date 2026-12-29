@@ -1030,6 +1030,54 @@ public sealed class SceneRenderer : IDisposable
     public void ShowSketchBackdrop(IReadOnlyList<Geometry.Drawings.Line2>? lines) =>
         ShowUnderSketch(ref sketchBackdrop, lines, 0.03f, View.Theme.IsDark ? Color.FromRgb(0xA8, 0xB2, 0xBE) : Color.FromRgb(0x4A, 0x52, 0x5C), 1.0);
 
+    private MeshGeometryModel3D? sketchPicture;
+    private byte[]? sketchPicturePng;
+    private LineGeometryModel3D? sketchSize;
+
+    /// <summary>
+    /// A picture under the sketch, or null to take it away. Its own colors, whatever the lamps are at. Moved and
+    /// faded without being read again: that happens at every step of a drag.
+    /// </summary>
+    public void ShowSketchPicture(ViewModels.PictureOnPlate? picture)
+    {
+        Invalidate();
+        if (sketchPicture is not null && !ReferenceEquals(sketchPicturePng, picture?.Png))
+        {
+            root.Children.Remove(sketchPicture);
+            sketchPicture.Dispose();
+            sketchPicture = null;
+        }
+        sketchPicturePng = picture?.Png;
+        if (picture is null) return;
+
+        if (sketchPicture is null)
+        {
+            // One by one about the middle, the top of the picture away from you.
+            sketchPicture = new MeshGeometryModel3D
+            {
+                Geometry = new MeshGeometry3D
+                {
+                    Positions = new Vector3Collection([new(-0.5f, -0.5f, 0), new(0.5f, -0.5f, 0), new(0.5f, 0.5f, 0), new(-0.5f, 0.5f, 0)]),
+                    Normals = new Vector3Collection(Enumerable.Repeat(new SharpDX.Vector3(0, 0, 1), 4)),
+                    TextureCoordinates = new Vector2Collection([new(0, 1), new(1, 1), new(1, 0), new(0, 0)]),
+                    Indices = new IntCollection([0, 1, 2, 0, 2, 3])
+                },
+                Material = new DiffuseMaterial { DiffuseMap = new TextureModel(new System.IO.MemoryStream(picture.Png)), EnableUnLit = true },
+                IsTransparent = true,
+                IsHitTestVisible = false
+            };
+            root.Children.Add(sketchPicture);
+        }
+
+        ((DiffuseMaterial)sketchPicture.Material).DiffuseColor = new SharpDX.Color4(1, 1, 1, picture.Opacity);
+        var place = new System.Windows.Media.Media3D.Matrix3D(picture.Size.X, 0, 0, 0, 0, picture.Size.Y, 0, 0, 0, 0, 1, 0, picture.At.X, picture.At.Y, 0.025, 1);
+        sketchPicture.Transform = new System.Windows.Media.Media3D.MatrixTransform3D(place);
+    }
+
+    /// <summary>The length being marked on the picture, in the orange of what is being drawn.</summary>
+    public void ShowSketchSize(IReadOnlyList<Geometry.Drawings.Line2>? lines) =>
+        ShowUnderSketch(ref sketchSize, lines, 0.07f, Color.FromRgb(0xE8, 0x76, 0x2C), 2.2);
+
     private LineGeometryModel3D? sketchFace;
 
     private MeshGeometryModel3D? sketchSurface;

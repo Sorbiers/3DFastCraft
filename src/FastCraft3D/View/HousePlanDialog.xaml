@@ -1,0 +1,177 @@
+<Window x:Class="FastCraft3D.View.HousePlanDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:view="clr-namespace:FastCraft3D.View"
+        Title="House from a plan" Width="1160" Height="840" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
+        ShowInTaskbar="False" Background="{DynamicResource Window}" Foreground="{DynamicResource InkPlain}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Dialogs.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="PlanLabel" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="0,0,8,0" />
+            </Style>
+            <Style x:Key="PlanHeading" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+                <Setter Property="Margin" Value="0,14,0,8" />
+            </Style>
+            <Style x:Key="PlanRow" TargetType="DockPanel">
+                <Setter Property="Margin" Value="0,0,0,6" />
+                <Setter Property="LastChildFill" Value="True" />
+            </Style>
+            <Style x:Key="PlanSwatch" TargetType="Border">
+                <Setter Property="Width" Value="12" />
+                <Setter Property="Height" Value="12" />
+                <Setter Property="CornerRadius" Value="2" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="320" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Margin="0,0,14,0">
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                    <Border x:Name="DoorSwatch" Style="{StaticResource PlanSwatch}" />
+                    <TextBlock Text="Door" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                    <Border x:Name="WindowSwatch" Style="{StaticResource PlanSwatch}" />
+                    <TextBlock Text="Window" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                    <Border x:Name="OpenSwatch" Style="{StaticResource PlanSwatch}" />
+                    <TextBlock Text="Open passage" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                    <Border x:Name="WallSwatch" Style="{StaticResource PlanSwatch}" />
+                    <TextBlock Text="Wall" view:Lang.As="house" VerticalAlignment="Center" />
+                </StackPanel>
+            </WrapPanel>
+            <TextBlock x:Name="HintText" DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" />
+            <Border BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+                <view:PlanView x:Name="Plan" />
+            </Border>
+        </DockPanel>
+
+        <DockPanel Grid.Column="1">
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                <Button x:Name="AddButton" Content="Add" Style="{StaticResource MainButton}" Click="OnAccept" MinWidth="88" Padding="10,6" Margin="0,0,8,0"
+                        AutomationProperties.AutomationId="PlanAdd" />
+                <Button Content="Cancel" IsCancel="True" MinWidth="80" Padding="10,6" />
+            </StackPanel>
+            <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" Padding="10,8" CornerRadius="3"
+                    Background="{DynamicResource Well}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock x:Name="FoundText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+                    <TextBlock x:Name="SizeText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Margin="0,4,0,0" />
+                    <TextBlock x:Name="NoteText" TextWrapping="Wrap" Foreground="{DynamicResource InkWarn}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,10,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Picture" Click="OnChoose" MinWidth="80" Padding="10,5" AutomationProperties.AutomationId="PlanPicture"
+                                ToolTip="Another floor plan. Walls drawn as thick, filled lines are found; walls of two thin lines are not." />
+                        <TextBlock x:Name="NameText" view:Lang.Skip="True" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="110" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkSoft}" />
+                        <Button Content="Tips" Click="OnTips" MinWidth="56" Padding="10,5" Margin="10,0,0,0" AutomationProperties.AutomationId="PlanTips"
+                                ToolTip="Which plans come out best" />
+                    </StackPanel>
+                    <Border x:Name="TipsPart" Visibility="Collapsed" Margin="0,10,0,0" Padding="10,8,10,4" CornerRadius="3"
+                            Background="{DynamicResource Note}" BorderBrush="{DynamicResource EdgeNote}" BorderThickness="1">
+                        <StackPanel>
+                            <StackPanel.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="Foreground" Value="{DynamicResource InkNote}" />
+                                    <Setter Property="Margin" Value="0,0,0,6" />
+                                </Style>
+                            </StackPanel.Resources>
+                            <TextBlock Text="Walls: thick, filled and dark. Walls drawn as two thin lines are not found." />
+                            <TextBlock Text="Windows: a break in an outside wall with something drawn in it. One line along the wall is enough, or a gray fill." />
+                            <TextBlock Text="Doors: an empty break in a wall, with or without the swing." />
+                            <TextBlock Text="Picture: a screenshot or a flat scan, 1000 pixels wide or more. Not a photo taken at an angle." />
+                            <TextBlock Text="Crop it to one floor, without titles and legends." />
+                            <TextBlock Text="A door or a window came out wrong? Click it to change it. A wall is missing? Move the sliders under Finding." />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Size" Style="{StaticResource PlanHeading}" />
+                    <CheckBox x:Name="MeasureCheck" Content="Measure on the plan" Margin="0,0,0,8" Checked="OnMeasuring" Unchecked="OnMeasuring" AutomationProperties.AutomationId="PlanMeasure"
+                              ToolTip="Click both ends of something on the plan whose length you know - a dimension - and type how long it is" />
+                    <DockPanel x:Name="LengthRow" Style="{StaticResource PlanRow}" Visibility="Collapsed">
+                        <TextBox x:Name="LengthBox" DockPanel.Dock="Right" Width="96" TextChanged="OnLengthTyped" AutomationProperties.AutomationId="PlanLength" />
+                        <TextBlock Text="Real length" Style="{StaticResource PlanLabel}" />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource PlanRow}">
+                        <ComboBox x:Name="ScaleBox" DockPanel.Dock="Right" Width="136" IsEditable="True" AutomationProperties.AutomationId="PlanScale" />
+                        <TextBlock Text="Scale 1:" Style="{StaticResource PlanLabel}" ToolTip="How many times smaller than the world the model is: 50 makes a 10 m house 200 mm long. It becomes the scale of the project." />
+                    </DockPanel>
+
+                    <TextBlock Text="Heights" Style="{StaticResource PlanHeading}" ToolTip="In the real house, from its floor" />
+                    <DockPanel Style="{StaticResource PlanRow}">
+                        <TextBox x:Name="WallBox" DockPanel.Dock="Right" Width="96" TextChanged="OnTyped" AutomationProperties.AutomationId="PlanWall" />
+                        <TextBlock Text="Wall height" Style="{StaticResource PlanLabel}" />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource PlanRow}">
+                        <TextBox x:Name="DoorBox" DockPanel.Dock="Right" Width="96" TextChanged="OnTyped" AutomationProperties.AutomationId="PlanDoor" />
+                        <TextBlock Text="Door height" Style="{StaticResource PlanLabel}" />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource PlanRow}">
+                        <TextBox x:Name="SillBox" DockPanel.Dock="Right" Width="96" TextChanged="OnTyped" AutomationProperties.AutomationId="PlanSill" />
+                        <TextBlock Text="Window sill" Style="{StaticResource PlanLabel}" ToolTip="From the floor to the bottom of the windows" />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource PlanRow}">
+                        <TextBox x:Name="WindowBox" DockPanel.Dock="Right" Width="96" TextChanged="OnTyped" AutomationProperties.AutomationId="PlanWindow" />
+                        <TextBlock Text="Window height" Style="{StaticResource PlanLabel}" />
+                    </DockPanel>
+                    <CheckBox x:Name="FloorCheck" Content="With a floor" Margin="0,8,0,8" Checked="OnFloor" Unchecked="OnFloor" AutomationProperties.AutomationId="PlanFloor" />
+                    <DockPanel x:Name="FloorRow" Style="{StaticResource PlanRow}">
+                        <TextBlock DockPanel.Dock="Right" Text="mm" view:Units.Label="True" VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" Margin="6,0,0,0" />
+                        <TextBox x:Name="FloorBox" view:Units.Length="True" DockPanel.Dock="Right" Width="70" TextChanged="OnTyped" AutomationProperties.AutomationId="PlanFloorThickness" />
+                        <TextBlock Text="Floor thickness" Style="{StaticResource PlanLabel}" ToolTip="On the model, as it prints" />
+                    </DockPanel>
+
+                    <TextBlock Text="Doors and windows" Style="{StaticResource PlanHeading}" />
+                    <ComboBox x:Name="FillBox" HorizontalAlignment="Stretch" Margin="0,0,0,8" SelectionChanged="OnFill" AutomationProperties.AutomationId="PlanFill"
+                              ToolTip="From the Library, each a part of its own and a little smaller than its opening. Select one and press Edit settings to change it.">
+                        <ComboBoxItem Content="Openings only" />
+                        <ComboBoxItem Content="Standing in their places" />
+                        <ComboBoxItem Content="Laid flat on a plate of their own" />
+                    </ComboBox>
+                    <CheckBox x:Name="GlassCheck" Content="Glass in the windows" Margin="0,0,0,8" Checked="OnFloor" Unchecked="OnFloor" AutomationProperties.AutomationId="PlanGlass"
+                              ToolTip="Thin panes of their own, on filament 2: print them in a clear one" />
+
+                    <TextBlock Text="Finding" Style="{StaticResource PlanHeading}" />
+                    <DockPanel Style="{StaticResource PlanRow}">
+                        <TextBox x:Name="WidestBox" DockPanel.Dock="Right" Width="96" TextChanged="OnTyped" AutomationProperties.AutomationId="PlanWidestDoor" />
+                        <TextBlock Text="Widest door" Style="{StaticResource PlanLabel}" ToolTip="A break in a wall up to this wide is a door. Wider, it is a window in an outside wall and an open passage inside." />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource PlanRow}" ToolTip="Thinner lines are not walls. Up when lettering or furniture comes in, down when a wall is missing.">
+                        <Slider x:Name="ThinnestSlider" DockPanel.Dock="Right" Width="160" Minimum="2" Maximum="40" SmallChange="0.5" LargeChange="2" Template="{DynamicResource SliderFace}"
+                                VerticalAlignment="Center" ValueChanged="OnSlide" AutomationProperties.AutomationId="PlanThinnest" />
+                        <TextBlock Text="Thinnest wall" Style="{StaticResource PlanLabel}" />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource PlanRow}" ToolTip="How dark a wall is. Down for gray walls, up when colored floors come in.">
+                        <Slider x:Name="DarkSlider" DockPanel.Dock="Right" Width="160" Minimum="0.05" Maximum="0.95" SmallChange="0.02" LargeChange="0.1" Template="{DynamicResource SliderFace}"
+                                VerticalAlignment="Center" ValueChanged="OnSlide" AutomationProperties.AutomationId="PlanDarkness" />
+                        <TextBlock Text="Darkness" Style="{StaticResource PlanLabel}" />
+                    </DockPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

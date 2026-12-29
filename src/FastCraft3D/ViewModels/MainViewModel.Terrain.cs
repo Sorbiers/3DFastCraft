@@ -24,7 +24,9 @@ public partial class MainViewModel
             Filter = "LiDAR point cloud (*.las;*.laz)|*.las;*.laz|All files (*.*)|*.*",
             Title = "Terrain from a point cloud"
         };
-        if (dialog.ShowDialog() == true) ImportFiles(dialog.FileNames);
+        if (dialog.ShowDialog() != true) return;
+        UsedFromLibrary("terrain.lidar");
+        ImportFiles(dialog.FileNames);
     }
 
     /// <summary>

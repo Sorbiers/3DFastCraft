@@ -6073,6 +6073,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             Raise(nameof(ModelScaleText));
             Raise(nameof(RealUnit));
             RaiseReal();
+            Raise(nameof(SketchSizeSaid));
             RefreshSelection();
             SettingChanged();
         }
@@ -6129,9 +6130,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         slicerPath = settings.Slicer;
         chatAddress = settings.ChatAddress;
         chatModel = settings.ChatModel;
-        ShowSizeLabels = !settings.HideSizeLabels;
-        ShowConfirmations = !settings.HideConfirmations;
-        ShowGuides = !settings.HideGuides;
+        ShowSizeLabels = settings.ShowSizeLabels;
+        ShowConfirmations = settings.ShowConfirmations;
+        ShowGuides = settings.ShowGuides;
         chatProvider = Enum.TryParse<Chat.AiProvider>(settings.ChatProvider, out var provider) && Enum.IsDefined(provider) ? provider : Chat.AiProvider.LmStudio;
         chatOther = settings.ChatOther;
         chatModels = settings.ChatModels is { } models ? new(models) : [];
@@ -6144,11 +6145,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
         new(plateWidth, plateDepth, plateHeight, unit.Label, showAxes, showZAxis, showGridLabels, !showProperties,
             uiLevel == UiLevel.Beginner, showShadows, showReflections, !stickySelection,
             sidePanelWidth, customButtons.ToArray(), light, OwnLightPresets, lockFreeMove, projectFileDefault,
-            uiLevel.ToString(), slicerPath, chatAddress, chatModel, !showSizeLabels,
+            uiLevel.ToString(), slicerPath, chatAddress, chatModel, showSizeLabels,
             chatProvider == Chat.AiProvider.LmStudio ? null : chatProvider.ToString(), chatOther, chatModels.Count > 0 ? new(chatModels) : null, printerModel,
-            theme == View.ThemeChoice.Light ? null : theme.ToString(), language, !showConfirmations, !showGuides);
+            theme == View.ThemeChoice.Light ? null : theme.ToString(), language, showConfirmations, showGuides);
 
-    private bool showSizeLabels = true;
+    private bool showSizeLabels;
 
     /// <summary>Whether width, depth and height are written on the part while Resize is chosen.</summary>
     public bool ShowSizeLabels
@@ -7581,6 +7582,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public bool CancelActiveTool()
     {
+        if (openPanel is null && isSketchMode && PutPictureDown()) return true;
+
         // In a sketch the first Escape drops the outline half drawn, as it would in any drawing
         // program; the next leaves the sketch.
         // An arc waiting to be bent: Escape takes back only where it ends, not the outline behind it.
@@ -8131,6 +8134,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
             o.Position = o.Position with { Z = o.Position.Z - o.WorldBounds.Min.Z };
 
             Undo.Execute(Added($"Insert {dialog.PictureName}", [o]));
+            UsedFromLibrary("lithophane.picture");
             RefreshSelection();
 
             var grid = Lithophane.Grid(picture.Width, picture.Height, options);
@@ -8267,9 +8271,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
                 sketchCursor = null;
                 sketchDragged = null;
                 LeaveSketchFace();
+                PutPictureDown();
                 if (!sketchLeavesForSolid) ViewRestoreRequested?.Invoke();
             }
             DrawnFromAbove = DrawFromAbove();
+            Raise(nameof(SketchPicture));
+            Raise(nameof(SketchSizeLines));
 
             Raise(nameof(IsToolRunning));
             RaiseToolInHand();
@@ -8289,6 +8296,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void SetSketchTool(SketchTool tool)
     {
+        PutPictureDown();
         bool dropped = sketchTool != tool && sketch.Retool(sketchTool, tool);
         sketchTool = tool;
         Raise(nameof(SketchLine));
@@ -8407,6 +8415,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
 
     public void MoveSketchCursor(Vector2 onPlate)
     {
+        if (PictureTakesPointer(onPlate)) return;
         if (sketch.IsDrawingStroke) sketch.ExtendStroke(onPlate);
         sketchCursor = Snapped(onPlate);
         SketchReadout = sketch.Readout(sketchCursor.Value, sketchTool);
@@ -8537,6 +8546,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged
     private void RaiseSketch()
     {
         Raise(nameof(CurrentSketch));
+        Raise(nameof(HasTraceSettings));
         SketchChanged?.Invoke();
         System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }
