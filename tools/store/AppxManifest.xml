@@ -17,8 +17,14 @@
     <Logo>Images\StoreLogo.png</Logo>
   </Properties>
 
+  <!-- One for each language the app has, those in src/FastCraft3D/Languages after English: the Store lists them
+       as supported. The first is the one for anybody whose own is not here. -->
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="fr" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="ru" />
   </Resources>
 
   <!-- The oldest is the csproj's SupportedOSPlatformVersion: Windows 10, 1809. -->
