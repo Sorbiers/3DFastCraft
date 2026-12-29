@@ -15,3 +15,6 @@ docs/ip-notes.md
 # Plans are kept on this PC and never committed
 /docs/roadmap.md
 /docs/roadmap.old.md
+
+# What the testers are sent, before a release and not for GitHub.
+docs/qa-*.md
