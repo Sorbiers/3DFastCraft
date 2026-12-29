@@ -93,7 +93,7 @@ Expect a closed part, and the view back where it was after leaving the sketch.
 
 ## A7. Languages (new)
 
-Settings > Language: French and Russian. Look for English left over, cut-off words, buttons too narrow, on every tab and in Settings, Library
+Settings > Language: French, Russian, German and Spanish. Look for English left over, cut-off words, buttons too narrow, on every tab and in Settings, Library
 and Blueprint. Change back to English. Also in the browser version.
 
 ## A8. New file types (new)

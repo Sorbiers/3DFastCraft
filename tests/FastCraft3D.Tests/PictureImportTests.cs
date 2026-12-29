@@ -135,7 +135,7 @@ public class PictureImportTests
             foreach (var kind in Enum.GetValues<PictureBase>())
                 Assert.True(PictureImport.Build(dialog.Shapes, new(50f, 2f, false, kind)) is [var made] && made.Mesh.CheckHealth().IsPrintable, $"{kind}");
             ((ComboBox)dialog.FindName("BaseBox")).SelectedIndex = 3;
-            foreach (string? language in new[] { null, "ru", "fr" })
+            foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
             {
                 Lang.SetCurrent(dialog, language is null ? null : Phrases.Load(language));
                 Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);

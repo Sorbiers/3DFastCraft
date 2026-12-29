@@ -170,6 +170,8 @@ public class LanguageTests
     [Theory]
     [InlineData("fr")]
     [InlineData("ru")]
+    [InlineData("de")]
+    [InlineData("es")]
     public void EveryPhraseOfTheMarkupIsInThePack(string code)
     {
         var pack = Pack(code);
@@ -190,6 +192,8 @@ public class LanguageTests
     [Theory]
     [InlineData("fr")]
     [InlineData("ru")]
+    [InlineData("de")]
+    [InlineData("es")]
     public void EveryPhraseOfTheLibraryIsInThePack(string code)
     {
         var pack = Phrases.Load(code)!;
@@ -220,6 +224,8 @@ public class LanguageTests
     [Theory]
     [InlineData("fr")]
     [InlineData("ru")]
+    [InlineData("de")]
+    [InlineData("es")]
     public void APackHasNoPhraseTwiceAndPutsInOnlyWhatTheEnglishHas(string code)
     {
         // Pack reads it as a list, for a dictionary would quietly keep the last of two.

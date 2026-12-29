@@ -221,9 +221,10 @@ public class HousePlanDialogTests
         {
             SketchPictureTests.Finish(() => dialog.Work);
             SketchPictureTests.Finish(() => dialog.Styles);
-            ((FrameworkElement)dialog.FindName("LengthRow")).Visibility = Visibility.Visible;
+            // For a picture of a plan of one's own, as it opens; otherwise with all there can be in it.
+            if (own is null) ((FrameworkElement)dialog.FindName("LengthRow")).Visibility = Visibility.Visible;
             ((FrameworkElement)dialog.FindName("TipsPart")).Visibility = Environment.GetEnvironmentVariable("FC_PLAN") is null ? Visibility.Visible : Visibility.Collapsed;
-            foreach (string? language in new[] { null, "ru", "fr" })
+            foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
             {
                 Lang.SetCurrent(dialog, language is null ? null : Phrases.Load(language));
                 Settle();

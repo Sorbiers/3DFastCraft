@@ -215,7 +215,7 @@ public class RibbonRowTests(ITestOutputHelper output)
         Settle();
 
         foreach (int width in new[] { 300, 700, 1080 })
-            foreach (string? language in new[] { null, "ru", "fr" })
+            foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
             {
                 window.Width = root.Width = width + 100;
                 side.Width = width;
@@ -279,7 +279,7 @@ public class RibbonRowTests(ITestOutputHelper output)
             Assert.Equal(its.Order(), Shown().Intersect(jobs.SelectMany(j => j.Its)).Order());
 
             foreach (int width in new[] { 300, 1080 })
-                foreach (string? language in new[] { null, "ru", "fr" })
+                foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
                 {
                     model.ShowSurfaceDetails = tile == "SurfaceClones";
                     window.Width = root.Width = width + 100;
@@ -320,7 +320,7 @@ public class RibbonRowTests(ITestOutputHelper output)
         {
             var box = new Border { Background = (Brush)new ThemeTones()["Panel"], Padding = new Thickness(10), Child = panel };
             stack.Children.Insert(0, box);
-            foreach (string? language in new[] { null, "ru", "fr" })
+            foreach (string? language in new[] { null, "ru", "fr", "de", "es" })
             {
                 Lang.SetCurrent(side, language is null ? null : FastCraft3D.Io.Phrases.Load(language));
                 Settle();
