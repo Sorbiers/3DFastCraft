@@ -326,6 +326,9 @@ internal static class WebPanel
         {
             string text => text,
             TextBlock block => Said(block),
+            // No words of its own: its name is the label before it. Looked for in the template, a switch
+            // gave the "Off" or "On" it stands at for a name, and a model could not set it by the real one.
+            null => "",
             // Drawn from a template, or put together of several: every word on it, in order.
             _ => string.Join(" - ", Below<TextBlock>(control).Select(Said).Where(t => t.Length > 0))
         };
